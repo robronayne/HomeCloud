@@ -49,13 +49,15 @@ helm upgrade grafana ./helm/grafana -n monitoring
 
 ### Admin Credentials
 
-Default credentials (change in production):
+The login comes from the `grafana-login` item in Vaultwarden. The [cluster-secrets](../cluster-secrets/README.md) chart copies it into the `grafana-admin` secret, and the Grafana pod waits until that secret exists.
 
-```yaml
-config:
-  adminUser: admin
-  adminPassword: admin
+To change the password, edit the item in Vaultwarden, wait until the new value has synced (up to 20 minutes), then restart Grafana:
+
+```bash
+kubectl rollout restart -n monitoring deploy/grafana
 ```
+
+Each start sets the password from the secret, so a password changed inside Grafana is overwritten. The username is only used when Grafana creates its database, so keep it as `admin`.
 
 ### Datasource
 
@@ -103,8 +105,7 @@ Grafana is accessible directly from your localhost:
 
 ```
 URL: http://master:32000
-Username: admin
-Password: admin
+Login: the grafana-login item in Vaultwarden
 ```
 
 ### Via Port-Forward
@@ -222,8 +223,7 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 | `metadata.namespace` | Namespace for deployment | `monitoring` |
 | `service.type` | Service type | `NodePort` |
 | `service.nodePort` | NodePort for external access | `32000` |
-| `config.adminUser` | Admin username | `admin` |
-| `config.adminPassword` | Admin password | `admin` |
+| `config.adminSecretName` | Secret with the admin login | `grafana-admin` |
 | `persistence.size` | Storage size | `5Gi` |
 
 ## Related Documentation

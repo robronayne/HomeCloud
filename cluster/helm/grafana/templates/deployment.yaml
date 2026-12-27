@@ -44,6 +44,30 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: {{ .Values.deployment.restartPolicy }}
+      initContainers:
+      # Grafana reads the admin password only when it creates its database, so apply it here
+      - name: set-admin-password
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.securityContext.container }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        env:
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.config.adminSecretName }}
+              key: password
+        command:
+        - sh
+        - -ec
+        - |
+          [ -f /var/lib/grafana/grafana.db ] || exit 0
+          printf %s "$ADMIN_PASSWORD" | grafana cli admin reset-admin-password --password-from-stdin
+        volumeMounts:
+        - name: grafana-storage
+          mountPath: /var/lib/grafana
       containers:
       - name: grafana
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -54,9 +78,15 @@ spec:
         {{- end }}
         env:
         - name: GF_SECURITY_ADMIN_USER
-          value: {{ .Values.config.adminUser | quote }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.config.adminSecretName }}
+              key: username
         - name: GF_SECURITY_ADMIN_PASSWORD
-          value: {{ .Values.config.adminPassword | quote }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.config.adminSecretName }}
+              key: password
         - name: GF_PATHS_PROVISIONING
           value: "/etc/grafana/provisioning"
         {{- if .Values.proxy.enabled }}
