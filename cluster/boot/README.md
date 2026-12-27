@@ -80,12 +80,14 @@
    - Automatically finds the Pi's IP address by scanning for Raspberry Pi devices
    - Adds the hostname to your local `/etc/hosts` file for easy access
    - Copies your SSH key to the Pi (you'll be prompted for the password you set in Imager)
+   - Enables passwordless `sudo` for `pi`, which the Ansible playbooks need
    - Configures SSH security: disables password authentication and enables key-only login
+   - Checks that the SSH settings are in effect, and stops with an error if they are not
    - Updates your local `~/.ssh/config` for simplified SSH access
    
-   **You will be prompted once for:**
-   - Your sudo password (to update `/etc/hosts`)
-   - The Pi's password (the one you set in Raspberry Pi Imager)
+   **You will be prompted for:**
+   - Your Mac's sudo password (to update `/etc/hosts`)
+   - The Pi's password (the one you set in Raspberry Pi Imager), once to copy the SSH key and once to enable passwordless `sudo` if the image does not already allow it
    
    After completion, you can connect with: `ssh <hostname>` (e.g., `ssh master`)
    
@@ -102,9 +104,13 @@
 
 - SSH Key Generation: The script checks if an SSH key already exists in your home directory. If not, it generates one to facilitate secure SSH connections.
 
-- Disabling Password Authentication for SSH: The script modifies the SSH configuration to disable password-based authentication and challenge-response authentication methods, forcing the use of SSH keys for login.
+- Disabling Password Authentication for SSH: The script writes `/etc/ssh/sshd_config.d/10-hardening.conf`, which disables password and keyboard-interactive logins and forces the use of SSH keys. The `10-` prefix matters: `sshd` uses the first value it reads, and Raspberry Pi OS ships `50-cloud-init.conf` with password logins enabled. Settings added to the end of `sshd_config` are ignored.
 
 - Limiting SSH Authentication Attempts: To mitigate brute-force attacks, the script also limits the number of authentication attempts to 3.
+
+- Passwordless sudo: The script writes `/etc/sudoers.d/010_pi-nopasswd` so Ansible can run as root. Anyone holding the cluster SSH key therefore has full control of the node, so keep `~/.ssh/cluster_key` private.
+
+To apply these settings to a Pi that is already set up, run `init_host.sh <hostname>` again. It is safe to re-run.
 
 6. **Next Steps: Configuring Ansible for Deployment:**
 

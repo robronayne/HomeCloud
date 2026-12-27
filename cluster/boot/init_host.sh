@@ -146,28 +146,55 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "Copying SSH key to $HOST_IP..."
 ssh-copy-id -i "$SSH_KEY_PATH" -o ConnectTimeout=10 -o StrictHostKeyChecking=no "$USER_NAME@$HOST_IP"
 
-# Now configure SSH security on the remote host
+##################################
+# Configure sudo and SSH Security on Remote Host
+##################################
+
+SSH_OPTS=(-i "${SSH_KEY_PATH%.pub}" -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o LogLevel=ERROR)
+
+# Ansible needs passwordless sudo. Newer Raspberry Pi OS images no longer enable it by default.
+if ! LC_ALL=C ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$USER_NAME@$HOST_IP" 'sudo -n true' 2>/dev/null; then
+  echo "Enabling passwordless sudo on $HOST_NAME (enter the Pi's password again)..."
+  if ! LC_ALL=C ssh -t "${SSH_OPTS[@]}" "$USER_NAME@$HOST_IP" \
+    "echo '$USER_NAME ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/010_pi-nopasswd > /dev/null && sudo chmod 440 /etc/sudoers.d/010_pi-nopasswd"; then
+    echo "Error: Could not enable passwordless sudo on $HOST_NAME. SSH has not been hardened."
+    exit 1
+  fi
+fi
+
 echo "Configuring SSH security on $HOST_NAME..."
-LC_ALL=C ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o LogLevel=ERROR "$USER_NAME@$HOST_IP" 'bash -s' << 'EOL' 2>&1 | grep -v -E "(setlocale|locale|warning:|perl:|LANGUAGE|LC_|LANG=|are supported|Falling back|_____)"
+if ! LC_ALL=C ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$USER_NAME@$HOST_IP" 'bash -s' << 'EOL'
+set -e
 
-# Modify SSH configuration to disable password authentication and enhance security
-echo -e "\n# Disable password-based authentication for SSH login
+# sshd uses the first value it reads, and cloud-init ships 50-cloud-init.conf with
+# "PasswordAuthentication yes". This file must sort before it to take effect.
+sudo tee /etc/ssh/sshd_config.d/10-hardening.conf > /dev/null << 'CONF'
 PasswordAuthentication no
-
-# Disable challenge-response authentication methods (another form of password-based login)
-ChallengeResponseAuthentication no
-
-# Limit the number of authentication attempts per connection to 3
-MaxAuthTries 3" | sudo tee -a /etc/ssh/sshd_config > /dev/null
+KbdInteractiveAuthentication no
+MaxAuthTries 3
+CONF
 
 # Disable the locale warning message for all users
 sudo touch /var/lib/cloud/instance/locale-check.skip 2>/dev/null || true
 
-# Restart SSH service to apply changes
+# Validate the config before restarting, so a mistake cannot lock us out
+sudo sshd -t
 sudo systemctl enable ssh 2>/dev/null
-sudo systemctl restart ssh 2>/dev/null
+sudo systemctl restart ssh
 
+# Confirm the settings sshd is actually using
+EFFECTIVE=$(sudo sshd -T)
+for setting in "passwordauthentication no" "kbdinteractiveauthentication no" "maxauthtries 3"; do
+  if ! grep -qx "$setting" <<< "$EFFECTIVE"; then
+    echo "Error: sshd is not using '$setting'"
+    exit 1
+  fi
+done
 EOL
+then
+  echo "Error: SSH hardening failed on $HOST_NAME. Password logins may still be enabled."
+  exit 1
+fi
 
 ##################################
 # Verify SSH Key Copy Success
