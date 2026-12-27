@@ -20,9 +20,6 @@
 - name: Deploy Node Exporter
   import_playbook: deploy_node_exporter.yaml
 
-- name: Deploy No-IP
-  import_playbook: deploy_noip.yaml
-
 - name: Deploy S3 Storage
   import_playbook: deploy_s3_storage.yaml
 

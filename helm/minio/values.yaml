@@ -13,7 +13,7 @@ metadata:
   labels:
     app.kubernetes.io/name: minio
     app.kubernetes.io/component: object-storage
-    app.kubernetes.io/part-of: salt
+    app.kubernetes.io/part-of: storage
   annotations: {}
 
 # ==============================================================================
@@ -149,22 +149,6 @@ config:
     - name: argo-logs
       policy: none
       purge: false
-
-# ==============================================================================
-# SALT APP BUCKETS
-# ==============================================================================
-saltBuckets:
-  enabled: true
-  buckets:
-    - name: session-media
-      policy: download  # Public read access
-      description: "Photos and videos from surf sessions"
-    - name: avatars
-      policy: download  # Public read access
-      description: "User profile pictures"
-    - name: board-photos
-      policy: download  # Public read access
-      description: "Surfboard images"
 
 # ==============================================================================
 # HEALTH CHECKS

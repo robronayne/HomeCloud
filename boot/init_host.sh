@@ -51,27 +51,6 @@ else
   echo -e "SSH config already contains an entry for $HOST_NAME.\n"
 fi
 
-# Prompt user to enable public DNS
-read -r -p "Do you want to enable public DNS for this host (surflocal<hostname>.ddns.net)? (y/n): " enable_dns
-
-# If user chooses to enable DNS
-if [[ "$enable_dns" == "y" || "$enable_dns" == "Y" ]]; then
-  # Get the DNS hostname
-  DNS_HOST_NAME="surflocal$HOST_NAME.ddns.net"
-
-  # Check if entry already exists
-  if ! grep -q "Host $DNS_HOST_NAME" "$SSH_CONFIG_FILE"; then
-    echo -e "\nHost $DNS_HOST_NAME
-      HostName $DNS_HOST_NAME
-      Port 2222
-      User $USER_NAME
-      IdentityFile ~/.ssh/cluster_key" >> "$SSH_CONFIG_FILE"
-    echo -e "SSH config updated for $DNS_HOST_NAME.\n"
-  else
-    echo -e "SSH config already contains an entry for $DNS_HOST_NAME.\n"
-  fi
-fi
-
 # Set proper permissions for SSH config file
 chmod 600 "$SSH_CONFIG_FILE"
 

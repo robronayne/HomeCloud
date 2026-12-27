@@ -22,12 +22,7 @@ Scheduled Workflows:
   {{- end }}
 {{- end }}
 
-{{- if .Values.minio.enabled }}
-MinIO Buckets:
-  {{- range .Values.minio.buckets }}
-  - {{ . }}
-  {{- end }}
-{{- end }}
+Artifact storage: MinIO (separate chart in helm/minio), bucket argo-logs
 
 To view workflows:
 

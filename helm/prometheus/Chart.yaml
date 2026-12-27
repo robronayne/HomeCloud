@@ -10,7 +10,7 @@ keywords:
   - metrics
   - observability
 maintainers:
-  - name: Salt Platform
+  - name: HomeCloud
 home: https://prometheus.io/
 sources:
   - https://github.com/prometheus/prometheus

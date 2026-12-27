@@ -46,21 +46,5 @@ spec:
           fi
           {{- end }}
           
-          {{- if .Values.saltBuckets.enabled }}
-          # Create Salt app buckets and ensure correct policies
-          {{- range .Values.saltBuckets.buckets }}
-          if ! mc ls minio/{{ .name }} > /dev/null 2>&1; then
-            echo "Creating {{ .name }} bucket..."
-            mc mb minio/{{ .name }}
-          else
-            echo "{{ .name }} bucket already exists"
-          fi
-          {{- if eq .policy "download" }}
-          echo "Setting public read access on {{ .name }}..."
-          mc anonymous set download minio/{{ .name }}
-          {{- end }}
-          {{- end }}
-          {{- end }}
-          
           echo "All buckets are ready!"
           mc ls minio/
