@@ -20,7 +20,7 @@ The GitHub Actions workflow:
 
 It logs in with the `DOCKER_USERNAME` and `DOCKER_PASSWORD` repository secrets. `DOCKER_PASSWORD` is a Docker Hub access token with **Read & Write** permission.
 
-The cluster pulls the image with its own read-only token. See the [Argo Workflows README](../helm/argo-workflows/README.md#create-the-docker-hub-pull-secret).
+The cluster pulls the image with the `dockerhub` secret, which [cluster-secrets](../helm/cluster-secrets/README.md) copies from Vaultwarden.
 
 ## Swell Scraper
 
@@ -53,12 +53,11 @@ docker build -f web-scraper.Dockerfile \
   --build-arg DB_USER=<DB_USER> \
   --build-arg DB_PASSWORD=<DB_PASSWORD> \
   --build-arg DB_NAME=surf_analytics \
-  --build-arg API_KEY=<API_KEY> \
-  --build-arg JOB_NAME=wind_scraper_hourly.py \
+  --build-arg OPENWEATHER_API_KEY=<OPENWEATHER_API_KEY> \
   -t web-scraper:test .
 
 # Run locally
-docker run --rm web-scraper:test
+docker run --rm web-scraper:test python /app/jobs/wind_scraper_hourly.py
 ```
 
 **Or test directly on a cluster node:**
@@ -89,20 +88,20 @@ Logs are automatically uploaded to the `argo-logs` Garage bucket in JSON format.
 ### Secrets Management
 
 **Build-time secrets** (GitHub Actions):
-- Database credentials and API keys are stored in GitHub repository secrets
-- Automatically injected during Docker image builds
+- `DB_PASSWORD_ARGO` and `OPENWEATHER_API_KEY` are stored as GitHub repository secrets
+- Each build writes them into the image, so **the image must stay private**
+- To change one, update the GitHub secret and rebuild. Changing it in Vaultwarden has no effect on the scrapers
 
 **Runtime secrets** (Kubernetes):
-- Database connection details configured in Argo Workflow templates
 - Garage access keys come from the `garage-creds` Kubernetes secret
-- API keys passed as environment variables to workflow pods
+- The image is pulled with the `dockerhub` Kubernetes secret
 
 ### Database Configuration
 
 The PostgreSQL database is hosted on a dedicated Raspberry Pi node:
 - **Host**: `postgres` (resolved via CoreDNS)
 - **Database**: `surf_analytics`
-- **Connection**: Configured in Argo Workflow templates
+- **Connection**: Built into the image, see [Secrets Management](#secrets-management)
 - **Monitoring**: PostgreSQL Exporter provides metrics to Prometheus
 
 ## Testing

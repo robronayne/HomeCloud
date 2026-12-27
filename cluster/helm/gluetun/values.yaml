@@ -21,7 +21,8 @@ image:
 config:
   provider: protonvpn
   serverCountries: United States
-  # Created by hand, see README.md. Must hold the key "wireguard-private-key".
+  # Synced from Vaultwarden by the cluster-secrets chart. Must hold the key
+  # "wireguard-private-key".
   secretName: protonvpn
 
 # ==============================================================================

@@ -152,6 +152,8 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 ```
 
+The pod waits for its admin login, which arrives in step 7.
+
 #### 4. Deploy Argo Workflows
 
 ```bash

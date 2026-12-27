@@ -95,7 +95,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and Vaultwarden, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
@@ -124,6 +124,7 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 
 | Service | URL |
 |---------|-----|
-| Grafana | `http://master:32000` |
+| Vaultwarden | `https://master` |
+| Grafana | `http://master:32000` (login in Vaultwarden) |
 | Garage S3 API | `http://master:31000` |
 | Prometheus | `kubectl port-forward -n monitoring svc/prometheus 9090:9090` |

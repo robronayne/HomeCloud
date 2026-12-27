@@ -42,14 +42,31 @@ helm upgrade vaultwarden ./helm/vaultwarden -n vault --set config.signupsAllowed
 
 ## Backups
 
-All data is in `/mnt/ssd/vaultwarden` on the master node. **Losing that SSD loses every password**, so keep copies elsewhere:
+Backups run only when you run them; nothing is scheduled. Run one after important changes. It is saved to `/mnt/ssd/vaultwarden-backups` on the master node, and is well under 1 MB:
 
 ```bash
 kubectl exec -n vault deploy/vaultwarden -- /vaultwarden backup
-ssh pi@master "sudo tar cz -C /mnt/ssd vaultwarden" > vaultwarden-$(date +%F).tgz
+ssh pi@master 'sudo sh -ec "
+  umask 077; mkdir -p /mnt/ssd/vaultwarden-backups; cd /mnt/ssd
+  tar czf vaultwarden-backups/vaultwarden-$(date +%F-%H%M).tgz --exclude=db.sqlite3* --exclude=tmp --exclude=icon_cache vaultwarden
+  rm vaultwarden/db_2*.sqlite3
+  ls -lh vaultwarden-backups"'
 ```
 
-Passwords in the backup are encrypted with your master password. To restore, stop the pod, unpack the archive, rename the newest `db_*.sqlite3` to `db.sqlite3`, delete `db.sqlite3-wal` and `db.sqlite3-shm`, and start the pod.
+Passwords in the backup are encrypted with each account's master password.
+
+**These backups are on the same SSD as the live data**, so they help with mistakes and bad upgrades, but not if the SSD fails. To keep a copy on your Mac as well:
+
+```bash
+ssh pi@master "sudo tar c -C /mnt/ssd vaultwarden-backups" | tar x -C ~
+```
+
+To restore:
+
+1. Stop Vaultwarden: `kubectl scale -n vault deploy/vaultwarden --replicas=0`
+2. In `/mnt/ssd/vaultwarden`, delete `db.sqlite3`, `db.sqlite3-wal`, and `db.sqlite3-shm`
+3. Unpack the archive from `/mnt/ssd/vaultwarden-backups` in `/mnt/ssd`, and rename `db_*.sqlite3` to `db.sqlite3`. The files must belong to user and group `1000`
+4. Start it again with `--replicas=1`
 
 ## Renewing the Certificate
 

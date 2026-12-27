@@ -20,6 +20,8 @@ This chart deploys:
 
 ### Create the Docker Hub Pull Secret
 
+Do this by hand only on a new cluster. Once [cluster-secrets](../cluster-secrets/README.md) is installed, the login comes from the `dockerhub-login` item in Vaultwarden, so change the token there.
+
 Create a **Read-only** access token at https://app.docker.com/settings/personal-access-tokens, then:
 
 ```bash
