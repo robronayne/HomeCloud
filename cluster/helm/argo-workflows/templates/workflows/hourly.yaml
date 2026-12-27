@@ -46,6 +46,14 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.logStorage.secretName }}
                   key: secretkey
+            {{- if $.Values.proxy.enabled }}
+            - name: HTTP_PROXY
+              value: {{ $.Values.proxy.url | quote }}
+            - name: HTTPS_PROXY
+              value: {{ $.Values.proxy.url | quote }}
+            - name: NO_PROXY
+              value: {{ $.Values.proxy.noProxy | quote }}
+            {{- end }}
           {{- with $.Values.workflows.hourly.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
