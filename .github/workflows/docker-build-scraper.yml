@@ -9,6 +9,9 @@ on:
       - 'cluster/web-scraping/**'  # When changes are made to the scraper directory
   workflow_dispatch:   # Allow manual trigger
 
+env:
+  IMAGE_NAME: robronayne/web-scraper
+
 jobs:
   build-and-tag:
     runs-on: ubuntu-latest
@@ -54,7 +57,6 @@ jobs:
 
           # Tag the image with prefix and commit hash
           IMAGE_TAG="${TAG_PREFIX}-${COMMIT_HASH}"
-          IMAGE_NAME="surflocally/web-scraper"
           
           echo "Building Docker image with tag ${IMAGE_TAG}"
 
