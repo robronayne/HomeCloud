@@ -24,7 +24,7 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: garage, gluetun, prometheus, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, gluetun, vaultwarden, cluster-secrets, prometheus, grafana, argo-workflows
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
