@@ -59,6 +59,14 @@ spec:
           value: {{ .Values.config.adminPassword | quote }}
         - name: GF_PATHS_PROVISIONING
           value: "/etc/grafana/provisioning"
+        {{- if .Values.proxy.enabled }}
+        - name: HTTP_PROXY
+          value: {{ .Values.proxy.url | quote }}
+        - name: HTTPS_PROXY
+          value: {{ .Values.proxy.url | quote }}
+        - name: NO_PROXY
+          value: {{ .Values.proxy.noProxy | quote }}
+        {{- end }}
         ports:
         - containerPort: {{ .Values.service.targetPort }}
           name: http

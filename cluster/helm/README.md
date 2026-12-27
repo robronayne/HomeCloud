@@ -9,6 +9,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
+- **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
 
 ## Quick Links
 
@@ -168,6 +169,10 @@ helm upgrade --install garage ./helm/garage -n storage --create-namespace
 This deploys:
 - Garage object storage with the `argo-logs` bucket
 - The access keys, in the `storage` and `argo` namespaces
+
+#### 6. Deploy Gluetun
+
+Argo jobs and Grafana reach the internet only through this proxy. It needs a ProtonVPN key, so follow the [Gluetun README](./gluetun/README.md).
 
 ### Upgrading Existing Deployments
 

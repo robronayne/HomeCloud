@@ -18,6 +18,10 @@ spec:
   startingDeadlineSeconds: 0
   workflowSpec:
     entrypoint: hourly-job
+    {{- with $.Values.workflows.hourly.image.pullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     ttlStrategy:
       secondsAfterCompletion: 3600
     templates:
@@ -42,6 +46,14 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.logStorage.secretName }}
                   key: secretkey
+            {{- if $.Values.proxy.enabled }}
+            - name: HTTP_PROXY
+              value: {{ $.Values.proxy.url | quote }}
+            - name: HTTPS_PROXY
+              value: {{ $.Values.proxy.url | quote }}
+            - name: NO_PROXY
+              value: {{ $.Values.proxy.noProxy | quote }}
+            {{- end }}
           {{- with $.Values.workflows.hourly.resources }}
           resources:
             {{- toYaml . | nindent 12 }}

@@ -16,7 +16,11 @@ The GitHub Actions workflow:
 5. Determines the target branch and assigns a tag prefix (`qa` for `qa`, `prod` for `main`).
 6. Builds the Docker images with appropriate build arguments (database credentials, API keys, etc.).
 7. Tags images with `<prefix>-latest` and `<prefix>-<commit-hash>`.
-8. Pushes the built images to Docker Hub.
+8. Pushes the built images to the private `robronayne/web-scraper` repository on Docker Hub.
+
+It logs in with the `DOCKER_USERNAME` and `DOCKER_PASSWORD` repository secrets. `DOCKER_PASSWORD` is a Docker Hub access token with **Read & Write** permission.
+
+The cluster pulls the image with its own read-only token. See the [Argo Workflows README](../helm/argo-workflows/README.md#create-the-docker-hub-pull-secret).
 
 ## Swell Scraper
 
@@ -61,7 +65,8 @@ docker run --rm web-scraper:test
 
 ```bash
 ssh worker1
-docker run --rm surflocally/web-scraper:prod-latest python /app/jobs/swell_scraper_hourly.py
+docker login -u robronayne  # the image is private
+docker run --rm robronayne/web-scraper:prod-latest python /app/jobs/swell_scraper_hourly.py
 ```
 
 ## Deployment
