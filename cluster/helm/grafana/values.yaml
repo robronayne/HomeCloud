@@ -181,3 +181,12 @@ scheduling:
   tolerations: []
   affinity: {}
   priorityClassName: ""
+
+# ==============================================================================
+# OUTBOUND PROXY
+# ==============================================================================
+# Sends internet traffic through ProtonVPN, provided by the gluetun chart
+proxy:
+  enabled: true
+  url: http://gluetun.vpn.svc.cluster.local:8888
+  noProxy: localhost,127.0.0.1,.svc.cluster.local
