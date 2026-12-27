@@ -1,0 +1,15 @@
+apiVersion: v2
+name: gluetun
+description: ProtonVPN gateway for outbound cluster traffic
+type: application
+version: 0.1.0
+appVersion: "v3.41.3"
+keywords:
+  - vpn
+  - proxy
+  - egress
+maintainers:
+  - name: HomeCloud
+home: https://github.com/passteque/gluetun
+sources:
+  - https://github.com/passteque/gluetun
