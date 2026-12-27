@@ -13,7 +13,7 @@ Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► Proton
 ```
 
 - **Proxy**: clients set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`. The proxy looks up site names itself, over the VPN.
-- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, and `storage` allows only cluster and LAN addresses.
+- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, `storage`, `vault`, and `external-secrets` allows only cluster and LAN addresses.
 - **Kill switch**: if the VPN drops, requests fail. They never fall back to the home connection.
 
 ### Not Covered
@@ -35,6 +35,8 @@ The key is separate from the OpenVPN login used on the VM.
 
 ### 2. Create the Secret
 
+Do this by hand only on a new cluster. Once [cluster-secrets](../cluster-secrets/README.md) is installed, the key comes from the `protonvpn-wireguard` item in Vaultwarden.
+
 The prompt keeps the key out of your shell history:
 
 ```bash
@@ -46,6 +48,8 @@ unset WG_KEY
 ```
 
 ### 3. Deploy
+
+The lockdown namespaces must exist, so create any that are missing: `kubectl create namespace vault` and `kubectl create namespace external-secrets`.
 
 Run these from `cluster/`. The first install leaves the lockdown off, so the hourly jobs keep working until the proxy is proven:
 
@@ -88,7 +92,7 @@ kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl 
 The current key expires on **December 26, 2027**. After that the VPN stops, and so do the scrapers.
 
 1. Create a new configuration as in [step 1](#1-get-the-wireguard-key)
-2. Run `kubectl delete secret protonvpn -n vpn`, then create it again as in [step 2](#2-create-the-secret)
+2. Put the new key in the `protonvpn-wireguard` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret)
 3. Run `kubectl rollout restart -n vpn deploy/gluetun`
 4. Update the date above and set a new reminder
 

@@ -103,9 +103,8 @@ rbac:
 # CONFIGURATION
 # ==============================================================================
 config:
-  # Admin credentials
-  adminUser: admin
-  adminPassword: admin
+  # Secret with the admin username and password, created by the cluster-secrets chart
+  adminSecretName: grafana-admin
   
   # Datasources
   datasources:

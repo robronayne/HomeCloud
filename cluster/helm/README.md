@@ -10,6 +10,8 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
 - **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
+- **[Vaultwarden Chart](./vaultwarden/README.md)** - Password manager
+- **[Cluster Secrets Chart](./cluster-secrets/README.md)** - Copies secrets from Vaultwarden into Kubernetes
 
 ## Quick Links
 
@@ -150,6 +152,8 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 ```
 
+The pod waits for its admin login, which arrives in step 7.
+
 #### 4. Deploy Argo Workflows
 
 ```bash
@@ -173,6 +177,10 @@ This deploys:
 #### 6. Deploy Gluetun
 
 Argo jobs and Grafana reach the internet only through this proxy. It needs a ProtonVPN key, so follow the [Gluetun README](./gluetun/README.md).
+
+#### 7. Deploy Vaultwarden and Cluster Secrets
+
+Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md).
 
 ### Upgrading Existing Deployments
 

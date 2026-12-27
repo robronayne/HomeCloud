@@ -1,0 +1,77 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: vault
+  labels:
+    app.kubernetes.io/component: password-manager
+    app.kubernetes.io/part-of: secrets
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: vaultwarden/server
+  tag: 1.38.0
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # Turn on only while creating an account, see README.md
+  signupsAllowed: false
+
+# Sends website icon downloads through ProtonVPN, provided by the gluetun chart
+proxy:
+  url: http://gluetun.vpn.svc.cluster.local:8888
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+# The Bitwarden apps and CLI refuse plain HTTP, so Traefik serves this over HTTPS.
+# The certificate is created on first install and kept in the vaultwarden-tls secret.
+ingress:
+  host: master
+  className: traefik
+  certificateDays: 820  # Apple devices reject anything over 825
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Created by the s3_storage Ansible role. The pod will not start if it is missing,
+# so an unmounted SSD never sends data to the SD card.
+persistence:
+  hostPath: /mnt/ssd/vaultwarden
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "256Mi"
+  requests:
+    cpu: "50m"
+    memory: "64Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+nodeSelector:
+  node-role.kubernetes.io/control-plane: "true"

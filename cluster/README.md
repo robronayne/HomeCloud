@@ -19,6 +19,8 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
+| Vaultwarden | `vault` | Helm | Password manager at https://master, and the source of the cluster's secrets |
+| External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
 ## Directory Structure
@@ -43,6 +45,8 @@ cluster/
 │   ├── grafana/                # Dashboards
 │   ├── garage/                 # Object storage
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
+│   ├── vaultwarden/            # Password manager
+│   ├── cluster-secrets/        # Which Vaultwarden items become Kubernetes secrets
 │   ├── prometheus/             # Metrics
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
@@ -91,7 +95,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and Vaultwarden, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
@@ -109,6 +113,7 @@ helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
 # Then set up the VPN gateway: helm/gluetun/README.md
+# Then the password manager: helm/vaultwarden/README.md
 ```
 
 ### 5. Scraper image
@@ -119,6 +124,7 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 
 | Service | URL |
 |---------|-----|
-| Grafana | `http://master:32000` |
+| Vaultwarden | `https://master` |
+| Grafana | `http://master:32000` (login in Vaultwarden) |
 | Garage S3 API | `http://master:31000` |
 | Prometheus | `kubectl port-forward -n monitoring svc/prometheus 9090:9090` |

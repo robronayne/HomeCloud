@@ -54,7 +54,7 @@ workflows:
       repository: robronayne/web-scraper
       tag: prod-latest
       pullPolicy: Always  # prod-latest is overwritten by every build
-      # The repository is private. Created by hand, see README.md.
+      # The repository is private. Synced from Vaultwarden by the cluster-secrets chart.
       pullSecrets:
         - name: dockerhub
     

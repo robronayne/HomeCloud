@@ -1,0 +1,21 @@
+{{- $name := printf "%s-tls" (include "vaultwarden.fullname" .) }}
+{{- $data := (lookup "v1" "Secret" .Values.metadata.namespace $name).data }}
+{{- if not $data }}
+{{- /* The CA key is never stored, so nobody can use this CA to fake other sites */}}
+{{- $days := int .Values.ingress.certificateDays }}
+{{- $ca := genCA "HomeCloud Vaultwarden CA" $days }}
+{{- $cert := genSignedCert .Values.ingress.host nil (list .Values.ingress.host) $days $ca }}
+{{- $data = dict "ca.crt" ($ca.Cert | b64enc) "tls.crt" ($cert.Cert | b64enc) "tls.key" ($cert.Key | b64enc) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "vaultwarden.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: kubernetes.io/tls
+data:
+  {{- toYaml $data | nindent 2 }}
