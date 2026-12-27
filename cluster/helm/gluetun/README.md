@@ -13,7 +13,7 @@ Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► Proton
 ```
 
 - **Proxy**: clients set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`. The proxy looks up site names itself, over the VPN.
-- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, and `storage` allows only cluster and LAN addresses.
+- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, `storage`, `vault`, and `external-secrets` allows only cluster and LAN addresses.
 - **Kill switch**: if the VPN drops, requests fail. They never fall back to the home connection.
 
 ### Not Covered
@@ -46,6 +46,8 @@ unset WG_KEY
 ```
 
 ### 3. Deploy
+
+The lockdown namespaces must exist, so create any that are missing: `kubectl create namespace vault` and `kubectl create namespace external-secrets`.
 
 Run these from `cluster/`. The first install leaves the lockdown off, so the hourly jobs keep working until the proxy is proven:
 
