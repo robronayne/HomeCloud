@@ -25,7 +25,6 @@ helm/
     ├── templates/
     │   ├── _helpers.tpl            # Template helpers and functions
     │   ├── NOTES.txt               # Post-install notes
-    │   ├── namespace.yaml          # Namespace definition (if needed)
     │   ├── configmap.yaml          # ConfigMaps
     │   ├── secret.yaml             # Secrets
     │   ├── deployment.yaml         # Deployments

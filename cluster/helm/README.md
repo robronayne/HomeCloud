@@ -119,7 +119,7 @@ Before adding new deployments with persistent storage:
 
 ## Installation
 
-**Important**: Each chart includes a `namespace.yaml` template with Helm pre-install hooks that automatically create the required namespace.
+**Important**: The charts do not create their own namespaces. Install each one with `-n <namespace> --create-namespace`, as shown below.
 
 ### Fresh Install
 
@@ -181,7 +181,7 @@ After modifying `values.yaml` or templates:
 helm upgrade prometheus ./helm/prometheus -n monitoring
 
 # Upgrade Argo Workflows
-helm upgrade argo-workflows ./helm/argo-workflows
+helm upgrade argo-workflows ./helm/argo-workflows -n argo
 ```
 
 If CRDs need updating:
@@ -355,5 +355,5 @@ If you see "job already exists" error during upgrade:
 
 ```bash
 kubectl delete job -n argo -l helm.sh/hook
-helm upgrade argo-workflows ./helm/argo-workflows
+helm upgrade argo-workflows ./helm/argo-workflows -n argo
 ```

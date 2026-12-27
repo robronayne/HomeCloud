@@ -57,7 +57,6 @@ helm upgrade --install minio . -n storage --create-namespace
 ```
 
 The chart automatically:
-- Creates the `storage` namespace
 - Deploys MinIO server with S3 API
 - Creates PersistentVolume and PersistentVolumeClaim
 - Configures NodePort service for external access

@@ -35,7 +35,6 @@ helm upgrade --install grafana ./helm/grafana -n monitoring --create-namespace
 ```
 
 The chart automatically:
-- Creates the `monitoring` namespace (if not exists)
 - Deploys Grafana with pre-configured dashboards
 - Configures Prometheus datasource
 - Creates PersistentVolumeClaim for storage

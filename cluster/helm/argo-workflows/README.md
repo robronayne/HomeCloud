@@ -63,7 +63,6 @@ helm upgrade --install argo-workflows . -n argo --create-namespace
 ```
 
 The chart automatically:
-- Creates the `argo` namespace (via Helm hook)
 - Deploys Argo Workflows controller
 - Deploys scheduled CronWorkflows
 
@@ -72,7 +71,7 @@ The chart automatically:
 After modifying `values.yaml` or templates:
 
 ```bash
-helm upgrade argo-workflows .
+helm upgrade argo-workflows . -n argo
 ```
 
 If CRDs need updating:
@@ -86,7 +85,7 @@ kubectl apply -k ./.crds/
 Override values:
 
 ```bash
-helm upgrade --install argo-workflows . --create-namespace \
+helm upgrade --install argo-workflows . -n argo --create-namespace \
   --set controller.replicaCount=2 \
   --set workflows.hourly.schedule="0 */2 * * *"
 ```
@@ -232,7 +231,7 @@ Create `templates/workflows/daily.yaml` following the pattern in `hourly.yaml`.
 ### 3. Deploy
 
 ```bash
-helm upgrade argo-workflows .
+helm upgrade argo-workflows . -n argo
 ```
 
 ## Troubleshooting
@@ -280,7 +279,7 @@ helm upgrade argo-workflows .
 vim values.yaml
 
 # Upgrade
-helm upgrade argo-workflows .
+helm upgrade argo-workflows . -n argo
 ```
 
 ### Update CRDs

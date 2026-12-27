@@ -42,7 +42,6 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 ```
 
 The chart automatically:
-- Creates the `monitoring` namespace (via Helm hook)
 - Deploys Prometheus server with configured scrape targets
 - Creates PersistentVolume and PersistentVolumeClaim
 - Configures service for cluster access
