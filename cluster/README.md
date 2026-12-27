@@ -18,6 +18,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
+| Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
 ## Directory Structure
@@ -41,6 +42,7 @@ cluster/
 │   ├── argo-workflows/         # Workflow engine + hourly CronWorkflows
 │   ├── grafana/                # Dashboards
 │   ├── garage/                 # Object storage
+│   ├── gluetun/                # ProtonVPN gateway for outbound traffic
 │   ├── prometheus/             # Metrics
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
@@ -106,6 +108,7 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
+# Then set up the VPN gateway: helm/gluetun/README.md
 ```
 
 ### 5. Scraper image
