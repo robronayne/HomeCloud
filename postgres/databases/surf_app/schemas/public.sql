@@ -8,4 +8,4 @@ CREATE SCHEMA IF NOT EXISTS public;
 GRANT USAGE ON SCHEMA public TO PUBLIC;
 GRANT CREATE ON SCHEMA public TO PUBLIC;
 
-COMMENT ON SCHEMA public IS 'Standard public schema for Salt application data';
+COMMENT ON SCHEMA public IS 'Standard public schema for surf application data';

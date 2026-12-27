@@ -235,21 +235,48 @@
   changed_when: false
 
 #################################
-# SALT APP DATABASE SETUP       #
+# SURF APP DATABASE SETUP       #
 #################################
 
-- name: Create database (salt_app)
+# One-time migration: objects created under the old salt_ prefix are renamed
+# in place so existing data, ownership, and grants are preserved.
+- name: Rename legacy salt_app database to surf_app
   become_user: postgres
   shell: |
-    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'salt_app'" | grep -q 1 || psql -c "CREATE DATABASE salt_app"
+    if psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'salt_app'" | grep -q 1; then
+      psql -c "ALTER DATABASE salt_app RENAME TO surf_app"
+    fi
   args:
     executable: /bin/bash
   changed_when: false
 
-- name: Create schemas for salt_app
+- name: Rename legacy salt_ roles to surf_
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/schemas/{{ item }}
+    if psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = '{{ item.old }}'" | grep -q 1; then
+      psql -c "ALTER ROLE {{ item.old }} RENAME TO {{ item.new }}"
+    fi
+  args:
+    executable: /bin/bash
+  loop:
+    - { old: salt_admin, new: surf_admin }
+    - { old: salt_app, new: surf_app }
+    - { old: salt_read, new: surf_read }
+    - { old: salt_write, new: surf_write }
+  changed_when: false
+
+- name: Create database (surf_app)
+  become_user: postgres
+  shell: |
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'surf_app'" | grep -q 1 || psql -c "CREATE DATABASE surf_app"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create schemas for surf_app
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/schemas/{{ item }}
   args:
     executable: /bin/bash
   loop:
@@ -257,20 +284,20 @@
     - auth.sql
   changed_when: false
 
-- name: Create custom types for salt_app
+- name: Create custom types for surf_app
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/types/{{ item }}
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/types/{{ item }}
   args:
     executable: /bin/bash
   loop:
     - app_role.sql
   changed_when: false
 
-- name: Create salt_app users (with templated passwords)
+- name: Create surf_app users (with templated passwords)
   become_user: postgres
   shell: |
-    psql -d salt_app -c "
+    psql -d surf_app -c "
     DO \$\$
     BEGIN
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.name }}') THEN
@@ -281,62 +308,74 @@
   args:
     executable: /bin/bash
   loop:
-    - { name: 'salt_admin', options: 'LOGIN', password: '{{ salt_admin_password }}' }
-    - { name: 'salt_app', options: 'LOGIN', password: '{{ salt_app_password }}' }
+    - { name: 'surf_admin', options: 'LOGIN', password: '{{ surf_admin_password }}' }
+    - { name: 'surf_app', options: 'LOGIN', password: '{{ surf_app_password }}' }
   no_log: true
   changed_when: false
 
-- name: Create salt_app roles (salt_app database)
+- name: Ensure surf_app user passwords match the vault
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+    psql -c "ALTER USER {{ item.name }} WITH PASSWORD '{{ item.password }}'"
   args:
     executable: /bin/bash
   loop:
-    - salt_read.sql
-    - salt_write.sql
+    - { name: 'surf_admin', password: '{{ surf_admin_password }}' }
+    - { name: 'surf_app', password: '{{ surf_app_password }}' }
+  no_log: true
+  changed_when: false
+
+- name: Create surf_app roles (surf_app database)
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - surf_read.sql
+    - surf_write.sql
   changed_when: false
   ignore_errors: true
 
-- name: Apply salt_read role grants to surf_analytics database
+- name: Apply surf_read role grants to surf_analytics database
   become_user: postgres
   shell: |
-    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/salt_read.sql
+    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/surf_read.sql
   args:
     executable: /bin/bash
   changed_when: false
   ignore_errors: true
 
-- name: Grant roles to salt_app user
+- name: Grant roles to surf_app user
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/users/service_accounts/salt_app.sql
+    psql -d surf_app -f /tmp/postgres_setup/users/service_accounts/surf_app.sql
   args:
     executable: /bin/bash
   changed_when: false
 
-- name: Grant privileges to salt_admin user
+- name: Grant privileges to surf_admin user
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/users/human_users/salt_admin.sql
+    psql -d surf_app -f /tmp/postgres_setup/users/human_users/surf_admin.sql
   args:
     executable: /bin/bash
   changed_when: false
 
-- name: Create salt_app tables (auth schema first)
+- name: Create surf_app tables (auth schema first)
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/tables/{{ item }}
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/tables/{{ item }}
   args:
     executable: /bin/bash
   loop:
     - auth.users.sql
   changed_when: false
 
-- name: Create salt_app tables (public schema)
+- name: Create surf_app tables (public schema)
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/tables/{{ item }}
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/tables/{{ item }}
   args:
     executable: /bin/bash
   loop:
@@ -357,10 +396,10 @@
     - public.forecast_comment_kooks.sql
   changed_when: false
 
-- name: Create salt_app functions
+- name: Create surf_app functions
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/functions/{{ item }}
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/functions/{{ item }}
   args:
     executable: /bin/bash
   loop:
@@ -373,10 +412,10 @@
     - update_forecast_kook_count.sql
   changed_when: false
 
-- name: Create salt_app triggers
+- name: Create surf_app triggers
   become_user: postgres
   shell: |
-    psql -d salt_app -f /tmp/postgres_setup/databases/salt_app/triggers/{{ item }}
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/triggers/{{ item }}
   args:
     executable: /bin/bash
   loop:
