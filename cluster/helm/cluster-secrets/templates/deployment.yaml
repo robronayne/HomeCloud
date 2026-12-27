@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cluster-secrets.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "cluster-secrets.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "cluster-secrets.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cluster-secrets.selectorLabels" . | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      initContainers:
+        - name: download-cli
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: HTTPS_PROXY
+              value: {{ .Values.proxy.url | quote }}
+            - name: CLI_URL
+              value: {{ .Values.cli.url | quote }}
+            - name: CLI_SHA256
+              value: {{ .Values.cli.sha256 | quote }}
+          command:
+            - python
+            - -c
+            - |
+              import hashlib, io, os, urllib.request, zipfile
+              data = urllib.request.urlopen(os.environ["CLI_URL"], timeout=60).read()
+              if hashlib.sha256(data).hexdigest() != os.environ["CLI_SHA256"]:
+                  raise SystemExit("CLI download does not match the expected hash")
+              zipfile.ZipFile(io.BytesIO(data)).extract("bw", "/cli")
+              os.chmod("/cli/bw", 0o755)
+          volumeMounts:
+            - name: cli
+              mountPath: /cli
+      containers:
+        - name: bitwarden-cli
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: NODE_EXTRA_CA_CERTS
+              value: /ca/ca.crt
+            - name: BW_HOST
+              value: {{ .Values.vaultwarden.url | quote }}
+          envFrom:
+            # BW_CLIENTID, BW_CLIENTSECRET, and BW_PASSWORD
+            - secretRef:
+                name: {{ .Values.vaultwarden.credentialsSecretName }}
+          command:
+            - sh
+            - -ec
+            - |
+              /cli/bw config server "$BW_HOST"
+              /cli/bw login --apikey --quiet
+              BW_SESSION=$(/cli/bw unlock --passwordenv BW_PASSWORD --raw)
+              export BW_SESSION
+              exec /cli/bw serve --hostname all --port 8087
+          ports:
+            - name: http
+              containerPort: 8087
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          # Also picks up vault changes, since the CLI does not sync by itself
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - import urllib.request as r; r.urlopen(r.Request("http://127.0.0.1:8087/sync?force=true", method="POST"), timeout=20)
+            periodSeconds: 120
+            timeoutSeconds: 25
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: cli
+              mountPath: /cli
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cli
+          emptyDir: {}
+        - name: tmp
+          emptyDir:
+            medium: Memory
+        - name: ca
+          secret:
+            secretName: {{ .Values.vaultwarden.caSecretName }}
+            items:
+              - key: ca.crt
+                path: ca.crt

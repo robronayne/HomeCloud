@@ -1,0 +1,16 @@
+apiVersion: v2
+name: cluster-secrets
+description: Copies secrets from Vaultwarden into Kubernetes
+type: application
+version: 0.1.0
+appVersion: "2026.11.2"
+keywords:
+  - secrets
+  - external-secrets
+  - bitwarden
+maintainers:
+  - name: HomeCloud
+home: https://external-secrets.io/
+sources:
+  - https://github.com/external-secrets/external-secrets
+  - https://github.com/bitwarden/clients

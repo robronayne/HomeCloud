@@ -1,0 +1,98 @@
+# ==============================================================================
+# SECRETS
+# ==============================================================================
+# The Kubernetes secrets to create. Only names go here, never values.
+#   data:     <key in the Kubernetes secret>: <Vaultwarden item name> and field
+#             (username or password)
+#   template: optional, builds the secret from the data values
+refreshInterval: 15m
+secrets:
+  - name: protonvpn
+    namespace: vpn
+    data:
+      wireguard-private-key:
+        item: protonvpn-wireguard
+        field: password
+
+  - name: grafana-admin
+    namespace: monitoring
+    data:
+      username:
+        item: grafana-login
+        field: username
+      password:
+        item: grafana-login
+        field: password
+
+  - name: dockerhub
+    namespace: argo
+    type: kubernetes.io/dockerconfigjson
+    data:
+      username:
+        item: dockerhub-login
+        field: username
+      password:
+        item: dockerhub-login
+        field: password
+    template:
+      .dockerconfigjson: >-
+        {"auths":{"https://index.docker.io/v1/":{"auth":"{{ printf "%s:%s" .username .password | b64enc }}"}}}
+
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: vault
+  labels:
+    app.kubernetes.io/component: secret-sync
+    app.kubernetes.io/part-of: secrets
+
+# ==============================================================================
+# BITWARDEN CLI
+# ==============================================================================
+# Reads the vault and serves it to External Secrets. The official CLI is downloaded
+# at startup and checked against this hash, since Bitwarden publishes no image.
+image:
+  repository: python
+  tag: 3.13-slim
+  pullPolicy: IfNotPresent
+
+cli:
+  url: https://github.com/bitwarden/clients/releases/download/cli-v2026.11.2/bw-oss-linux-arm64-2026.11.2.zip
+  sha256: 77edb199cba34305152e1d145704d44d64e175870c67872a054ab4e041e48ebb
+
+vaultwarden:
+  url: https://master
+  caSecretName: vaultwarden-tls
+  # Created by hand, see README.md
+  credentialsSecretName: vaultwarden-login
+
+proxy:
+  url: http://gluetun.vpn.svc.cluster.local:8888
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "192Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
