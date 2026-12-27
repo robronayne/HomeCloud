@@ -16,7 +16,19 @@ This chart deploys:
 3. **SSD mounted on master node** at `/mnt/ssd`
 4. **Argo Workflows CRDs installed**
 5. **Garage deployed** from [`../garage`](../garage/README.md) before the first scheduled run. Install it after this chart, since it writes its access keys to the `argo` namespace
-6. **Web scraper Docker image** available
+6. **Docker Hub pull secret**, since the web scraper image is private
+
+### Create the Docker Hub Pull Secret
+
+Create a **Read-only** access token at https://app.docker.com/settings/personal-access-tokens, then:
+
+```bash
+kubectl create namespace argo  # skip if it exists
+printf "Docker Hub token: "; read -rs HUB_TOKEN; echo
+kubectl create secret docker-registry dockerhub -n argo \
+  --docker-username=robronayne --docker-password="$HUB_TOKEN"
+unset HUB_TOKEN
+```
 
 ### Mount SSD Storage
 

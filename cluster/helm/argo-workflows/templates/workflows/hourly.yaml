@@ -18,6 +18,10 @@ spec:
   startingDeadlineSeconds: 0
   workflowSpec:
     entrypoint: hourly-job
+    {{- with $.Values.workflows.hourly.image.pullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     ttlStrategy:
       secondsAfterCompletion: 3600
     templates:

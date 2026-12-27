@@ -51,9 +51,12 @@ workflows:
     timezone: "America/Los_Angeles"
     
     image:
-      repository: surflocally/web-scraper
+      repository: robronayne/web-scraper
       tag: prod-latest
-      pullPolicy: IfNotPresent
+      pullPolicy: Always  # prod-latest is overwritten by every build
+      # The repository is private. Created by hand, see README.md.
+      pullSecrets:
+        - name: dockerhub
     
     jobs:
       - name: swell-scraper-hourly
