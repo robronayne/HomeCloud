@@ -31,11 +31,11 @@ image:
 deployment:
   replicaCount: 1
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate  # Two pods cannot share the data directory
   restartPolicy: Always
+  initContainer:
+    enabled: true
+    image: busybox:latest
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
