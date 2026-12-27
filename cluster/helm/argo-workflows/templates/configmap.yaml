@@ -14,12 +14,12 @@ data:
     # Artifact repository configuration
     artifactRepository:
       s3:
-        bucket: argo-logs
-        endpoint: master:31000
+        bucket: {{ .Values.logStorage.bucket }}
+        endpoint: {{ .Values.logStorage.endpoint }}
         insecure: true
         accessKeySecret:
-          name: minio-creds
+          name: {{ .Values.logStorage.secretName }}
           key: accesskey
         secretKeySecret:
-          name: minio-creds
+          name: {{ .Values.logStorage.secretName }}
           key: secretkey

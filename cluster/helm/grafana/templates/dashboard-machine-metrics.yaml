@@ -16,7 +16,7 @@ data:
       "dashboards/infrastructure/04-memory-usage.json"
       "dashboards/infrastructure/05-microsd-usage-worker-nodes.json"
       "dashboards/infrastructure/06-network-traffic.json"
-      "dashboards/infrastructure/07-minio-ssd-storage-master.json"
+      "dashboards/infrastructure/07-ssd-storage-master.json"
     -}}
     {{ include "grafana.assembleDashboard" (dict "base" "dashboards/infrastructure/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
 {{- end }}

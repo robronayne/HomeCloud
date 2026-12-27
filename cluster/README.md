@@ -6,7 +6,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Host | Role |
 |------|------|
-| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for MinIO and Prometheus data |
+| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and Prometheus data |
 | `worker1`–`worker3` | k3s workers. Run Argo workflow pods |
 | `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter |
 
@@ -15,7 +15,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Service | Namespace | Deployed by | Purpose |
 |---------|-----------|-------------|---------|
 | PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) and `surf_app` (retained app data: users, sessions, spots) |
-| MinIO | `storage` | Helm | S3-compatible storage for Argo workflow logs (100Gi on the master SSD) |
+| Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
@@ -40,7 +40,7 @@ cluster/
 │   ├── STANDARDS.md            # Chart conventions
 │   ├── argo-workflows/         # Workflow engine + hourly CronWorkflows
 │   ├── grafana/                # Dashboards
-│   ├── minio/                  # Object storage
+│   ├── garage/                 # Object storage
 │   ├── prometheus/             # Metrics
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
@@ -59,7 +59,7 @@ cluster/
  Argo CronWorkflow (hourly)
    └─► web-scraper image
          ├─► NOAA buoys / OpenWeather ──► surf_analytics (postgres node)
-         └─► run logs ──────────────────► MinIO bucket argo-logs (master)
+         └─► run logs ──────────────────► Garage bucket argo-logs (master)
 
  node_exporter (:9100, all nodes) ─┐
  postgres_exporter (:9187)        ─┼─► Prometheus ──► Grafana
@@ -89,7 +89,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for MinIO, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
@@ -104,8 +104,8 @@ See [helm/README.md](helm/README.md) for the full walkthrough. In short:
 kubectl apply -k helm/argo-workflows/.crds/
 helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-namespace
 helm upgrade --install grafana ./helm/grafana -n monitoring
-helm upgrade --install minio ./helm/minio -n storage --create-namespace
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
+helm upgrade --install garage ./helm/garage -n storage --create-namespace
 ```
 
 ### 5. Scraper image
@@ -117,6 +117,5 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 | Service | URL |
 |---------|-----|
 | Grafana | `http://master:32000` |
-| MinIO console | `http://master:31001` |
-| MinIO S3 API | `http://master:31000` |
+| Garage S3 API | `http://master:31000` |
 | Prometheus | `kubectl port-forward -n monitoring svc/prometheus 9090:9090` |

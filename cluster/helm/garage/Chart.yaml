@@ -1,0 +1,15 @@
+apiVersion: v2
+name: garage
+description: Garage S3-compatible object storage for Argo Workflows logs
+type: application
+version: 0.1.0
+appVersion: "v2.6.0"
+keywords:
+  - storage
+  - s3
+  - object-storage
+maintainers:
+  - name: HomeCloud
+home: https://garagehq.deuxfleurs.fr/
+sources:
+  - https://git.deuxfleurs.fr/Deuxfleurs/garage

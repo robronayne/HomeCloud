@@ -73,13 +73,13 @@ Scrapers are deployed as CronWorkflows in the Kubernetes cluster:
 - **Namespace**: `argo`
 - **Schedule**: Hourly execution (`0 * * * *`)
 - **Timezone**: America/Los_Angeles
-- **Log Storage**: MinIO S3-compatible storage at `http://master:31000`
+- **Log Storage**: [Garage](../helm/garage/README.md), S3-compatible storage in the cluster
 
 **Active Workflows:**
 - `swell-scraper-hourly`: Collects NOAA buoy data every hour
 - `wind-scraper-hourly`: Fetches OpenWeather API data every hour
 
-Logs are automatically uploaded to the `argo-logs` MinIO bucket in JSON format. See the [Argo Workflows Helm chart](../helm/argo-workflows/README.md) for deployment details.
+Logs are automatically uploaded to the `argo-logs` Garage bucket in JSON format. See the [Argo Workflows Helm chart](../helm/argo-workflows/README.md) for deployment details.
 
 ### Secrets Management
 
@@ -89,7 +89,7 @@ Logs are automatically uploaded to the `argo-logs` MinIO bucket in JSON format. 
 
 **Runtime secrets** (Kubernetes):
 - Database connection details configured in Argo Workflow templates
-- MinIO credentials stored in Kubernetes secrets
+- Garage access keys come from the `garage-creds` Kubernetes secret
 - API keys passed as environment variables to workflow pods
 
 ### Database Configuration

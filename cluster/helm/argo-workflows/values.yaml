@@ -70,8 +70,10 @@ workflows:
         memory: "256Mi"
 
 # ==============================================================================
-# ARTIFACT STORAGE
+# LOG STORAGE
 # ==============================================================================
-# MinIO is deployed as a separate chart in /helm/minio (storage namespace)
-# Argo Workflows uses the argo-logs bucket for artifact storage
-# MinIO endpoint: master:31000
+# Provided by the garage chart, which also creates the secret in this namespace
+logStorage:
+  endpoint: garage.storage.svc.cluster.local:3900
+  bucket: argo-logs
+  secretName: garage-creds

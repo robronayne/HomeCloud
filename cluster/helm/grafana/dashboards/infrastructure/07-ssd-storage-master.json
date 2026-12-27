@@ -61,6 +61,6 @@
       "refId": "A"
     }
   ],
-  "title": "MinIO SSD Storage (Master)",
+  "title": "SSD Storage (Master)",
   "type": "gauge"
 }

@@ -22,7 +22,7 @@ Scheduled Workflows:
   {{- end }}
 {{- end }}
 
-Artifact storage: MinIO (separate chart in helm/minio), bucket argo-logs
+Log storage: Garage (separate chart in helm/garage), bucket {{ .Values.logStorage.bucket }}
 
 To view workflows:
 

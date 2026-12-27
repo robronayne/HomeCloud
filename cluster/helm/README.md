@@ -8,7 +8,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Prometheus Chart](./prometheus/README.md)** - Monitoring and metrics collection
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
-- **[MinIO Chart](./minio/README.md)** - Object storage
+- **[Garage Chart](./garage/README.md)** - Object storage
 
 ## Quick Links
 
@@ -43,36 +43,35 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 **Features:**
 - Scheduled workflow execution
 - Hourly web scraping jobs
-- MinIO integration for log storage
+- Log storage in Garage
 - Workflow artifact management
 
-### MinIO
+### Garage
 **Namespace:** `storage`  
 **Description:** S3-compatible object storage  
-**Documentation:** [minio/README.md](./minio/README.md)
+**Documentation:** [garage/README.md](./garage/README.md)
 
 **Features:**
-- Argo workflow artifact storage
-- Web console for bucket management
-- 100Gi SSD storage
+- Scraper log storage on the master SSD
+- Access keys generated at install
 
 ## Prerequisites
 
 1. **Kubernetes cluster running** (k3s on Raspberry Pi cluster)
 2. **Helm installed** on the master node
 3. **kubectl configured** with cluster access
-4. **SSD mounted on master** (for MinIO storage)
+4. **SSD mounted on master** (for Garage storage)
 
 ### Mount SSD for S3 Storage on Master Node
 
-Before deploying Argo Workflows, ensure the SSD is mounted for MinIO S3 storage:
+Before deploying Garage, mount the SSD:
 
 ```bash
 cd ansible
 ansible-playbook playbooks/deploy_s3_storage.yaml
 ```
 
-This mounts the largest available drive to `/mnt/ssd` on the master node for MinIO object storage.
+This mounts the largest available drive to `/mnt/ssd` on the master node and creates `/mnt/ssd/garage`.
 
 ## Storage Allocation
 
@@ -80,18 +79,17 @@ This mounts the largest available drive to `/mnt/ssd` on the master node for Min
 
 | Deployment | Namespace | Size | Storage Class | Node Affinity |
 |------------|-----------|------|---------------|---------------|
-| MinIO | `storage` | 100Gi | `minio-storage` | Master (SSD) |
+| Garage | `storage` | No limit | None (hostPath) | Master (SSD) |
 | Prometheus | `monitoring` | 10Gi | `local-path` | Any |
 | Grafana | `monitoring` | 5Gi | `local-path` | Any |
 
 ### Storage Classes
 
-- **`minio-storage`**: Manual provisioner using hostPath on master node SSD (`/mnt/ssd/minio-data`). Only MinIO uses this.
 - **`local-path`**: k3s default dynamic provisioner. Stores data on whatever node the pod runs on at `/var/lib/rancher/k3s/storage/`.
 
 ### Check Available Storage
 
-**Master node SSD (MinIO):**
+**Master node SSD (Garage):**
 ```bash
 ssh pi@master "df -h /mnt/ssd"
 ```
@@ -114,7 +112,6 @@ Before adding new deployments with persistent storage:
 1. Check current PV/PVC usage with `kubectl get pv,pvc -A`
 2. Verify available disk space on target nodes
 3. Choose appropriate storage class:
-   - Use `minio-storage` only for MinIO (master SSD)
    - Use `local-path` for general workloads (dynamic provisioning)
 
 ## Installation
@@ -152,17 +149,7 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 ```
 
-#### 4. Deploy MinIO
-
-```bash
-helm upgrade --install minio ./helm/minio -n storage --create-namespace
-```
-
-This deploys:
-- MinIO object storage (100Gi)
-- Argo logs bucket
-
-#### 5. Deploy Argo Workflows
+#### 4. Deploy Argo Workflows
 
 ```bash
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
@@ -170,7 +157,17 @@ helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-nam
 
 This deploys:
 - Argo Workflows controller
-- Scheduled CronWorkflows
+- Scheduled CronWorkflows, which need Garage before they can run
+
+#### 5. Deploy Garage
+
+```bash
+helm upgrade --install garage ./helm/garage -n storage --create-namespace
+```
+
+This deploys:
+- Garage object storage with the `argo-logs` bucket
+- The access keys, in the `storage` and `argo` namespaces
 
 ### Upgrading Existing Deployments
 
@@ -207,25 +204,13 @@ Then visit: http://localhost:9090
 http://prometheus.monitoring.svc.cluster.local:9090
 ```
 
-### MinIO Console
-
-Access the MinIO web console:
-
-```
-URL: http://master:31001
-Username: admin
-Password: <your-minio-secret-key>
-```
-
-### MinIO S3 API
-
-S3-compatible API endpoint:
+### Garage S3 API
 
 ```
 Endpoint: http://master:31000
-Access Key: admin
-Secret Key: <your-minio-secret-key>
 ```
+
+The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
 
 ### Argo Workflows
 
@@ -314,26 +299,20 @@ kubectl logs -n monitoring -l app.kubernetes.io/name=prometheus
 # Argo controller logs
 kubectl logs -n argo -l app.kubernetes.io/component=controller
 
-# MinIO logs
-kubectl logs -n storage -l app.kubernetes.io/name=minio
+# Garage logs
+kubectl logs -n storage deploy/garage
 ```
 
 ## Troubleshooting
 
-### MinIO PVC Pending
+### Garage Pod Stuck in ContainerCreating
 
-If the MinIO PVC is stuck in `Pending` state:
+The pod waits until `/mnt/ssd/garage` exists. Check the SSD is mounted, then rerun the storage playbook:
 
-1. Verify the SSD is mounted on the master node:
-   ```bash
-   ssh pi@master "df -h | grep /mnt/ssd"
-   ```
-
-2. Check PV/PVC binding:
-   ```bash
-   kubectl describe pv minio-pv
-   kubectl describe pvc minio-pvc -n storage
-   ```
+```bash
+ssh pi@master "df -h /mnt/ssd"
+cd ansible && ansible-playbook playbooks/deploy_s3_storage.yaml
+```
 
 ### Argo CRD Issues
 

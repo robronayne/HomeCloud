@@ -83,20 +83,13 @@
     UUID=$(blkid -s UUID -o value /dev/{{ target_disk.name }}1)
     grep -q "$UUID" /etc/fstab || echo "UUID=$UUID  /mnt/ssd  ext4  defaults,noatime  0 2" >> /etc/fstab
 
-- name: Create MinIO data directory
+- name: Create Garage data directory
   file:
-    path: /mnt/ssd/minio-data
+    path: /mnt/ssd/garage
     state: directory
-    mode: '0755'
-    owner: root
-    group: root
-
-- name: Set permissions for MinIO data directory
-  file:
-    path: /mnt/ssd/minio-data
-    state: directory
-    mode: '0777'
-    recurse: yes
+    mode: '0700'
+    owner: "1000"
+    group: "1000"
 
 - name: Display final storage info
   command: "df -h /mnt/ssd"

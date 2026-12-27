@@ -24,7 +24,7 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: minio, prometheus, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, prometheus, grafana, argo-workflows
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -49,7 +49,7 @@ HomeCloud/
 │  photos/                     │    │  master               worker1     worker2     worker3        │
 │  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
 │  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
-│  s3-sync · db-backup         │    │  │ MinIO   :31000 │   │ agent │   │ agent │   │ agent │      │
+│  s3-sync · db-backup         │    │  │ Garage  :31000 │   │ agent │   │ agent │   │ agent │      │
 │          │ daily backup      │    │  │ Prometheus     │   └───────┘   └───────┘   └───────┘      │
 │          ▼                   │    │  │ node_exporter  │   Grafana :32000, Argo controller and    │
 │  AWS Glacier Deep Archive    │    │  └────────────────┘   hourly scraper pods: any node          │
@@ -86,7 +86,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Service | Node | Namespace | Purpose |
 |---------|------|-----------|---------|
 | k3s | master (server), worker1–3 (agents) | | Kubernetes |
-| MinIO | master | `storage` | S3-compatible object storage on the master SSD (100Gi). API :31000, console :31001 |
+| Garage | master | `storage` | S3-compatible object storage on the master SSD. API :31000 |
 | Prometheus | master | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
 | Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards. :32000 |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |

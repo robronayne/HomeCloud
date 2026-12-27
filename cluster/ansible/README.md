@@ -82,7 +82,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
 | `deploy_postgres_exporter.yaml` | Installs PostgreSQL Exporter for Prometheus |
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
-| `deploy_s3_storage.yaml` | Mounts SSD storage for MinIO S3 on master node |
+| `deploy_s3_storage.yaml` | Mounts the SSD on the master and creates the Garage data directory |
 
 ## Roles
 
@@ -98,7 +98,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **node_exporter**: Prometheus Node Exporter installation
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring
-- **s3_storage**: SSD storage mounting for MinIO
+- **s3_storage**: SSD mount and Garage data directory
 
 ## Playbook Details
 

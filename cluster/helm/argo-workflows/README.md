@@ -15,7 +15,7 @@ This chart deploys:
 2. **Helm 3.x installed**
 3. **SSD mounted on master node** at `/mnt/ssd`
 4. **Argo Workflows CRDs installed**
-5. **MinIO deployed** from [`../minio`](../minio/README.md) (workflow logs go to the `argo-logs` bucket)
+5. **Garage deployed** from [`../garage`](../garage/README.md) before the first scheduled run. Install it after this chart, since it writes its access keys to the `argo` namespace
 6. **Web scraper Docker image** available
 
 ### Mount SSD Storage
@@ -110,9 +110,9 @@ workflows:
         enabled: true
 ```
 
-### Artifact Storage
+### Log Storage
 
-MinIO is deployed separately from [`../minio`](../minio/README.md) in the `storage` namespace. Workflows upload their logs to the `argo-logs` bucket at `http://master:31000`.
+Workflows upload their logs to the `argo-logs` bucket in [Garage](../garage/README.md). The `logStorage` values set the endpoint and the secret that holds the access keys.
 
 ### Controller Resources
 
@@ -142,40 +142,13 @@ kubectl get cronworkflows -n argo
 kubectl get workflows -n argo
 ```
 
-### Verify MinIO Buckets
+### Verify Log Uploads
 
 ```bash
-# Install MinIO client
-brew install minio/stable/mc
-
-# Configure alias (use your MinIO credentials)
-mc alias set minio http://master:31000 <access-key> <secret-key>
-
-# List buckets
-mc ls minio
+kubectl exec -n storage deploy/garage -- /garage bucket info argo-logs
 ```
 
-## Accessing Services
-
-### MinIO Console
-
-Web interface for bucket management:
-
-```
-URL: http://master:31001
-Username: admin
-Password: <your-minio-secret-key>
-```
-
-### MinIO S3 API
-
-Programmatic access:
-
-```
-Endpoint: http://master:31000
-Access Key: admin
-Secret Key: <your-minio-secret-key>
-```
+The [Garage README](../garage/README.md) shows how to read the logs.
 
 ## Managing Workflows
 
@@ -326,10 +299,10 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 
 - [Helm Chart Standards](../STANDARDS.md)
 - [Argo Workflows Documentation](https://argoproj.github.io/argo-workflows/)
-- [MinIO Documentation](https://min.io/docs/minio/kubernetes/upstream/)
+- [Garage Chart](../garage/README.md)
 
 ## Notes
 
 - **Argo UI**: Not deployed in this configuration
-- **Logging**: Workflows upload logs to MinIO via boto3
+- **Logging**: Workflows upload logs to Garage via boto3
 - **Future**: OpenSearch integration planned for log analysis
