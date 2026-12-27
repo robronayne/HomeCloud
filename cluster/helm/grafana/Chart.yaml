@@ -1,0 +1,16 @@
+apiVersion: v2
+name: grafana
+description: Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster
+type: application
+version: 0.1.0
+appVersion: "10.2.3"
+keywords:
+  - monitoring
+  - grafana
+  - dashboards
+  - visualization
+maintainers:
+  - name: HomeCloud
+home: https://grafana.com/
+sources:
+  - https://github.com/grafana/grafana

@@ -1,0 +1,436 @@
+#################################
+# BASIC INSTALLATION            #
+#################################
+
+- name: Install PostgreSQL
+  apt:
+    name: postgresql
+    state: present
+
+- name: Find PostgreSQL version directory
+  command: "ls /etc/postgresql/"
+  register: postgresql_version_dir
+  changed_when: false
+
+#################################
+# MOUNT LARGEST PARTITION       #
+#################################
+
+- name: Find the largest available drive
+  command: lsblk -b -o NAME,TYPE,SIZE,FSAVAIL,FSTYPE,MOUNTPOINT --json
+  register: lsblk_output
+  changed_when: false
+
+- name: Parse available partitions
+  set_fact:
+    largest_partition: "{{ (lsblk_output.stdout | from_json).blockdevices 
+                          | selectattr('children', 'defined')
+                          | map(attribute='children') 
+                          | flatten 
+                          | selectattr('fsavail', 'defined') 
+                          | selectattr('fsavail', 'ne', 'null') 
+                          | sort(attribute='fsavail', reverse=True) 
+                          | first | default({}, true) }}"
+
+- name: Ensure mount directory exists
+  file:
+    path: /mnt/postgres_data
+    state: directory
+    mode: '0755'
+
+- name: Create a symlink for the device as /dev/database
+  file:
+    src: "/dev/{{ largest_partition.name }}"
+    dest: /dev/database
+    state: link
+    force: yes
+
+- name: Format the drive (if not already formatted)
+  command: "mkfs.ext4 -F /dev/{{ largest_partition.name }}"
+  when: largest_partition.fstype == ""
+
+- name: Mount the device at /mnt/postgres_data
+  mount:
+    path: /mnt/postgres_data
+    src: "/dev/{{ largest_partition.name }}"
+    fstype: ext4
+    state: mounted
+
+- name: Persist mount in /etc/fstab
+  lineinfile:
+    path: /etc/fstab
+    line: "/dev/database  /mnt/postgres_data  ext4  defaults,noatime  0 1"
+    state: present
+
+#################################
+# MOVE DATA TO NEW LOCATION     #
+#################################
+
+- name: Move existing PostgreSQL data directory to the new location
+  command: "mv /var/lib/postgresql /mnt/postgres_data/"
+  args:
+    creates: "/mnt/postgres_data/postgresql"
+
+- name: Update PostgreSQL data directory permissions
+  file:
+    path: /mnt/postgres_data/postgresql
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0700'
+    recurse: yes
+
+- name: Update PostgreSQL configuration to use new data directory
+  lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version_dir.stdout }}/main/postgresql.conf"
+    regexp: '^data_directory ='
+    line: "data_directory = '/mnt/postgres_data/postgresql/{{ postgresql_version_dir.stdout }}/main'"
+    state: present
+
+#################################
+# ALLOWED CONNECTIONS           #
+#################################
+
+- name: Configure PostgreSQL to listen on localhost and private network
+  lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version_dir.stdout }}/main/postgresql.conf"
+    regexp: '^#?listen_addresses'
+    line: "listen_addresses = 'localhost,{{ hostvars['postgres']['ansible_default_ipv4']['address'] }}'"
+
+- name: Allow local socket connections for postgres user (peer auth)
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "local   all             postgres                                peer"
+    insertafter: "^# TYPE"
+    state: present
+
+- name: Allow local socket connections for other users (password auth)
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "local   all             all                                     scram-sha-256"
+    insertafter: "^local.*postgres.*peer"
+    state: present
+
+- name: Allow localhost connections in pg_hba.conf
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "host    all             all             127.0.0.1/32        scram-sha-256"
+    state: present
+
+- name: Allow cluster node connections in pg_hba.conf
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "host    all             all             {{ hostvars[item]['ansible_default_ipv4']['address'] }}/32        scram-sha-256"
+    state: present
+  loop:
+    - master
+    - worker1
+    - worker2
+    - worker3
+    - postgres
+
+#################################
+# SYSTEMD SERVICE               #
+#################################
+
+- name: Restart PostgreSQL service to apply configuration changes
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    enabled: yes
+    state: restarted
+
+- name: Confirm PostgreSQL service is running
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    state: started
+
+#################################
+# DATABASE SETUP                #
+#################################
+
+- name: Copy SQL files to remote host
+  synchronize:
+    src: "{{ playbook_dir }}/../../postgres/"
+    dest: /tmp/postgres_setup/
+    mode: push
+
+- name: Create database (surf_analytics)
+  become_user: postgres
+  shell: |
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'surf_analytics'" | grep -q 1 || psql -c "CREATE DATABASE surf_analytics"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create schemas
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/schemas/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - reference.sql
+    - ingested.sql
+  changed_when: false
+
+- name: Create users (with templated passwords)
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -c "
+    DO \$\$
+    BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.name }}') THEN
+            CREATE USER {{ item.name }} WITH {{ item.options }} PASSWORD '{{ item.password }}';
+        END IF;
+    END
+    \$\$;"
+  args:
+    executable: /bin/bash
+  loop:
+    - { name: 'platform_admin', options: 'LOGIN SUPERUSER', password: '{{ platform_admin_password }}' }
+    - { name: 'argo_runner', options: 'LOGIN', password: '{{ argo_runner_password }}' }
+  no_log: true
+  changed_when: false
+
+- name: Create roles
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - argo_read.sql
+    - argo_write.sql
+  changed_when: false
+
+- name: Grant roles to argo_runner
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -c "GRANT argo_read TO argo_runner; GRANT argo_write TO argo_runner;"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create reference tables (order matters - buoy_info and spot_info first)
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - reference.buoy_info.sql
+    - reference.spot_info.sql
+    - reference.spot_buoy_link.sql
+  changed_when: false
+
+- name: Create ingested tables
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - ingested.swell_data.sql
+    - ingested.wind_data.sql
+  changed_when: false
+
+#################################
+# SURF APP DATABASE SETUP       #
+#################################
+
+# One-time migration: objects created under the old salt_ prefix are renamed
+# in place so existing data, ownership, and grants are preserved.
+- name: Rename legacy salt_app database to surf_app
+  become_user: postgres
+  shell: |
+    if psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'salt_app'" | grep -q 1; then
+      psql -c "ALTER DATABASE salt_app RENAME TO surf_app"
+    fi
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Rename legacy salt_ roles to surf_
+  become_user: postgres
+  shell: |
+    if psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = '{{ item.old }}'" | grep -q 1; then
+      psql -c "ALTER ROLE {{ item.old }} RENAME TO {{ item.new }}"
+    fi
+  args:
+    executable: /bin/bash
+  loop:
+    - { old: salt_admin, new: surf_admin }
+    - { old: salt_app, new: surf_app }
+    - { old: salt_read, new: surf_read }
+    - { old: salt_write, new: surf_write }
+  changed_when: false
+
+- name: Create database (surf_app)
+  become_user: postgres
+  shell: |
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'surf_app'" | grep -q 1 || psql -c "CREATE DATABASE surf_app"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create schemas for surf_app
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/schemas/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - public.sql
+    - auth.sql
+  changed_when: false
+
+- name: Create custom types for surf_app
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/types/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - app_role.sql
+  changed_when: false
+
+- name: Create surf_app users (with templated passwords)
+  become_user: postgres
+  shell: |
+    psql -d surf_app -c "
+    DO \$\$
+    BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.name }}') THEN
+            CREATE USER {{ item.name }} WITH {{ item.options }} PASSWORD '{{ item.password }}';
+        END IF;
+    END
+    \$\$;"
+  args:
+    executable: /bin/bash
+  loop:
+    - { name: 'surf_admin', options: 'LOGIN', password: '{{ surf_admin_password }}' }
+    - { name: 'surf_app', options: 'LOGIN', password: '{{ surf_app_password }}' }
+  no_log: true
+  changed_when: false
+
+- name: Ensure surf_app user passwords match the vault
+  become_user: postgres
+  shell: |
+    psql -c "ALTER USER {{ item.name }} WITH PASSWORD '{{ item.password }}'"
+  args:
+    executable: /bin/bash
+  loop:
+    - { name: 'surf_admin', password: '{{ surf_admin_password }}' }
+    - { name: 'surf_app', password: '{{ surf_app_password }}' }
+  no_log: true
+  changed_when: false
+
+- name: Create surf_app roles (surf_app database)
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - surf_read.sql
+    - surf_write.sql
+  changed_when: false
+  ignore_errors: true
+
+- name: Apply surf_read role grants to surf_analytics database
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/surf_read.sql
+  args:
+    executable: /bin/bash
+  changed_when: false
+  ignore_errors: true
+
+- name: Grant roles to surf_app user
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/users/service_accounts/surf_app.sql
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Grant privileges to surf_admin user
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/users/human_users/surf_admin.sql
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create surf_app tables (auth schema first)
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - auth.users.sql
+  changed_when: false
+
+- name: Create surf_app tables (public schema)
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - public.profiles.sql
+    - public.user_roles.sql
+    - public.spots.sql
+    - public.boards.sql
+    - public.sessions.sql
+    - public.session_media.sql
+    - public.session_likes.sql
+    - public.session_kooks.sql
+    - public.session_comments.sql
+    - public.follows.sql
+    - public.favorite_spots.sql
+    - public.saved_locations.sql
+    - public.forecast_comments.sql
+    - public.forecast_comment_likes.sql
+    - public.forecast_comment_kooks.sql
+  changed_when: false
+
+- name: Create surf_app functions
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/functions/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - update_updated_at_column.sql
+    - handle_new_user.sql
+    - has_role.sql
+    - update_shaka_count.sql
+    - update_kook_count.sql
+    - update_forecast_shaka_count.sql
+    - update_forecast_kook_count.sql
+  changed_when: false
+
+- name: Create surf_app triggers
+  become_user: postgres
+  shell: |
+    psql -d surf_app -f /tmp/postgres_setup/databases/surf_app/triggers/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - users_updated_at.sql
+    - profiles_updated_at.sql
+    - boards_updated_at.sql
+    - sessions_updated_at.sql
+    - new_user_profile.sql
+    - session_likes_update_shaka.sql
+    - session_kooks_update_kook.sql
+    - forecast_comment_likes_update_shaka.sql
+    - forecast_comment_kooks_update_kook.sql
+  changed_when: false
+
+- name: Clean up temporary SQL files
+  file:
+    path: /tmp/postgres_setup
+    state: absent
