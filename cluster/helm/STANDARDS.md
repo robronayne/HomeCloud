@@ -467,7 +467,7 @@ Each chart must have a README with:
 See the following charts for reference implementations:
 - `prometheus/` - Monitoring infrastructure
 - `argo-workflows/` - Workflow orchestration
-- `argo-workflows/charts/minio/` - Object storage subchart
+- `minio/` - Object storage
 
 ## Best Practices
 

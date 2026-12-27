@@ -2,117 +2,109 @@
 
 ![HomeCloud Logo](HomeCloud.png)
 
-**Self-hosted home cloud solution for cost-effective media management and backups.**
+**Self-hosted home cloud.** Photo backup and a media stack on a Windows VM, and a Raspberry Pi Kubernetes cluster for object storage, monitoring, and scheduled data jobs.
 
-> **⚠️ Legal Disclaimer**  
-> This project provides infrastructure for managing your personal media library. Users are solely responsible for ensuring their use complies with all applicable laws and regulations. This software is intended for managing legally obtained content only, including personal media, home videos, purchased content, and content from legitimate sources. The project maintainers do not condone or support copyright infringement.
-
----
-
-## Project Goals
-
-Build a complete home media server and backup solution with minimal monthly costs:
-
-- **Photos & Videos**: D: drive (Cloud SSD) primary + daily cold storage backup (~$0.20/month for 100GB)
-- **Movies, TV, Books, Music**: Local storage on 26TB SSD (no cloud costs)
-- **Total Cost**: ~$0.20/month (just cold storage backup) vs $10-20/month for commercial services
-
-### Architecture
-
-- **Photos**: D: drive Cloud SSD (primary) + Glacier Deep Archive (daily backup, 2 regions)
-- **Everything Else**: 26TB SSD only (movies, TV, books, music - replaceable if lost)
-- **Auto-Start**: All services start automatically on Windows boot
+> **Legal notice**
+> This project provides infrastructure for managing a personal media library. It is intended for legally obtained content only: personal media, home videos, purchased content, and content from legitimate sources. Users are responsible for complying with applicable laws and terms of service.
 
 ---
 
-## Project Structure
+## Repository Structure
+
+The repository is split by where things run.
 
 ```
 HomeCloud/
-├── photos/                   # Photos & Videos (cold storage backup)
-│   ├── terraform/            # AWS S3 infrastructure
-│   ├── docker/               # Immich server
-│   └── README.md             # Setup guide
+├── vm/                       # Services on the Windows VM (Docker Compose)
+│   ├── photos/               # Immich, plus Terraform for AWS cold storage
+│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
+│   ├── scripts/              # start_servers.ps1: launches Docker Desktop and both stacks
+│   └── README.md
 │
-├── movies/                   # Movies & TV Shows (26TB SSD)
-│   ├── docker-compose.yml    # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent
-│   └── README.md             # Setup guide
+├── cluster/                  # Raspberry Pi k3s cluster
+│   ├── boot/                 # Flash and first-boot scripts for each Pi
+│   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
+│   ├── helm/                 # Charts: minio, prometheus, grafana, argo-workflows
+│   ├── postgres/             # surf_analytics schema, roles, and users
+│   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
+│   └── README.md
 │
-├── books/                    # Books & Audiobooks (26TB SSD)
-│   ├── docker/               # LazyLibrarian, Calibre
-│   └── README.md             # Setup guide
-│
-├── music/                    # Music (26TB SSD)
-│   ├── docker/               # Navidrome
-│   └── README.md             # Setup guide
-│
-├── scripts/                  # Windows startup scripts
-│   └── start-all.bat         # Start all Docker containers on boot
-│
+├── networking/               # (planned) Tailscale, nginx, DNS
+├── .github/workflows/        # Lint checks and scraper image build
+├── HomeCloud.png
 └── README.md
 ```
-
----
-
-## Services
-
-| Category | Service | Purpose | Storage |
-|----------|---------|---------|---------|
-| **Photos** | Immich | Photo/video backup | D: drive (Cloud SSD) + Glacier (daily backup) |
-| **Movies** | Emby | Media server for streaming | 26TB SSD |
-| **Movies** | Ombi | Request management | 26TB SSD |
-| **Movies** | Sonarr | TV show library management | 26TB SSD |
-| **Movies** | Radarr | Movie library management | 26TB SSD |
-| **Movies** | Prowlarr | Indexer management | 26TB SSD |
-| **Movies** | qBittorrent | Download client | 26TB SSD |
-| **Books** | LazyLibrarian | Book management | 26TB SSD |
-| **Books** | Calibre | eBook server | 26TB SSD |
-| **Music** | Navidrome | Music streaming | 26TB SSD |
-
----
 
 ## Architecture
 
 ```
-Windows Computer + D: Drive (Cloud SSD)
-───────────────────────────────────────
-┌───────────────────────────────────────────┐
-│  Docker Containers (Auto-start on boot)   │
-│                                           │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐    │
-│  │ Immich  │  │  Emby   │  │Navidrome│    │
-│  │ Photos  │  │ Movies  │  │  Music  │    │
-│  └────┬────┘  └────┬────┘  └────┬────┘    │
-│       │            │            │         │
-│       │            └─────┬──────┘         │
-│       │                  │                │
-│       │      D: Drive (Cloud SSD)        │
-│       │      D:\immich\upload             │
-│       │                                   │
-│       │ Monthly Cold Storage Backup       │
-│       └──────────────────┐                │
-└───────────────────────────────────────────┘
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │ AWS Glacier │
-                    │ Deep Archive│
-                    │             │
-                    │ Bucket 1    │
-                    │ us-west-1   │
-                    │             │
-                    │ Bucket 2    │
-                    │ us-west-2   │
-                    └─────────────┘
+                     Remote access (planned)
+          Tailscale private network · nginx reverse proxy
+                                 │
+               ┌─────────────────┴─────────────────┐
+               ▼                                   ▼
+┌──────────────────────────────┐    ┌──────────────────────────────────────────────────────────────┐
+│ Windows VM (Docker Compose)  │    │ Raspberry Pi cluster (k3s)                                   │
+│                              │    │                                                              │
+│  photos/                     │    │  master               worker1     worker2     worker3        │
+│  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
+│  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
+│  s3-sync · db-backup         │    │  │ MinIO   :31000 │   │ agent │   │ agent │   │ agent │      │
+│          │ daily backup      │    │  │ Prometheus     │   └───────┘   └───────┘   └───────┘      │
+│          ▼                   │    │  │ node_exporter  │   Grafana :32000, Argo controller and    │
+│  AWS Glacier Deep Archive    │    │  └────────────────┘   hourly scraper pods: any node          │
+│  us-west-1 · us-west-2       │    │                                                              │
+│                              │    │  postgres (bare metal, outside k3s)                          │
+│  movies/                     │    │  ┌─────────────────────────────────────────┐                 │
+│  emby :8096 · ombi :5000     │    │  │ PostgreSQL  surf_analytics        :5432 │                 │
+│  sonarr :8989 · radarr :7878 │    │  │ postgres_exporter · node_exporter       │                 │
+│  prowlarr :9696              │    │  └─────────────────────────────────────────┘                 │
+│  qbittorrent :8080 → gluetun │    │                                                              │
+│  (ProtonVPN)                 │    │  Every node runs node_exporter; Prometheus scrapes them all. │
+└──────────────────────────────┘    └──────────────────────────────────────────────────────────────┘
 ```
 
-**Key Points:**
-- D: drive (Cloud SSD) is primary storage for photos at `D:\immich\upload`
-- Daily backup to Glacier Deep Archive (photos + database, 2 regions)
-- Movies, TV, books, music stored on 26TB SSD only (replaceable content)
-- All services auto-start on Windows boot
-- Monthly cost: ~$0.20 for 100GB cold storage backup (daily backups)
+## Services
 
----
+### Windows VM
 
-See individual service directories for setup instructions.
+Runs with Docker Compose and auto-starts on boot. See [vm/README.md](vm/README.md).
+
+| Service | Port | Purpose | Storage |
+|---------|------|---------|---------|
+| Immich (+ PostgreSQL, Redis) | 2283 | Photo and video backup with mobile auto-upload | `D:\immich`, daily backup to Glacier Deep Archive in two regions |
+| Emby | 8096 | Media server | `D:\movies`, `D:\tv` |
+| Ombi | 5000 | Request manager for Emby | |
+| Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `D:\tv`, `D:\movies` |
+| Prowlarr | 9696 | Indexer manager for Sonarr and Radarr | |
+| qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `D:\downloads` |
+
+### Raspberry Pi Cluster
+
+Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first four; PostgreSQL runs bare metal on the fifth. See [cluster/README.md](cluster/README.md).
+
+| Service | Node | Namespace | Purpose |
+|---------|------|-----------|---------|
+| k3s | master (server), worker1–3 (agents) | | Kubernetes |
+| MinIO | master | `storage` | S3-compatible object storage on the master SSD (100Gi). API :31000, console :31001 |
+| Prometheus | master | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
+| Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards. :32000 |
+| Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
+| PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) and `surf_app` (retained app data) |
+| Node Exporter | all | bare metal | Host metrics for Prometheus |
+| PostgreSQL Exporter | postgres | bare metal | Database metrics for Prometheus |
+
+## Networking (planned)
+
+Nothing in this repository exposes services beyond the home network yet. The plan is:
+
+- **Tailscale** for private remote access to the VM and the cluster
+- **nginx** as a reverse proxy in front of VM and cluster services
+- Internal DNS for the cluster nodes
+
+These will live under `networking/` when they are built out.
+
+## CI
+
+- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`.
+- `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

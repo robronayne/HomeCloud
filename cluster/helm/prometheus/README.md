@@ -1,6 +1,6 @@
 # Prometheus Helm Chart
 
-Prometheus monitoring system and time series database for the Salt Kubernetes cluster.
+Prometheus monitoring system and time series database for the Raspberry Pi Kubernetes cluster.
 
 ## Overview
 

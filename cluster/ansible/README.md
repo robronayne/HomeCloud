@@ -79,7 +79,6 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_helm.yaml` | Installs Helm package manager on master node |
 | `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes |
 | `deploy_node_exporter.yaml` | Installs Prometheus Node Exporter for metrics |
-| `deploy_noip.yaml` | Configures No-IP Dynamic DNS client |
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
 | `deploy_postgres_exporter.yaml` | Installs PostgreSQL Exporter for Prometheus |
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
@@ -97,7 +96,6 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **k3s_master**: K3s master node setup
 - **k3s_worker**: K3s worker node configuration
 - **node_exporter**: Prometheus Node Exporter installation
-- **noip**: No-IP Dynamic DNS client setup
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring
 - **s3_storage**: SSD storage mounting for MinIO

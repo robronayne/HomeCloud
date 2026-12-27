@@ -44,7 +44,7 @@ To test scrapers locally:
 
 ```bash
 # Build image
-docker build -f web_scraper.Dockerfile \
+docker build -f web-scraper.Dockerfile \
   --build-arg DB_HOST=<RASPBERRY_PI_IP> \
   --build-arg DB_USER=<DB_USER> \
   --build-arg DB_PASSWORD=<DB_PASSWORD> \

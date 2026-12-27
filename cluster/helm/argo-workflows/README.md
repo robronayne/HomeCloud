@@ -6,9 +6,7 @@ Workflow orchestration engine for scheduling and executing parallel jobs on Kube
 
 This chart deploys:
 - Argo Workflows controller for workflow orchestration
-- MinIO for S3-compatible object storage
 - Scheduled CronWorkflows for hourly data scraping
-- Automated MinIO bucket creation
 - RBAC resources with service accounts
 
 ## Prerequisites
@@ -17,7 +15,8 @@ This chart deploys:
 2. **Helm 3.x installed**
 3. **SSD mounted on master node** at `/mnt/ssd`
 4. **Argo Workflows CRDs installed**
-5. **Web scraper Docker image** available
+5. **MinIO deployed** from [`../minio`](../minio/README.md) (workflow logs go to the `argo-logs` bucket)
+6. **Web scraper Docker image** available
 
 ### Mount SSD Storage
 
@@ -60,14 +59,12 @@ clusterworkflowtemplates.argoproj.io
 #### Step 2: Deploy Chart
 
 ```bash
-helm upgrade --install argo-workflows . --create-namespace
+helm upgrade --install argo-workflows . -n argo --create-namespace
 ```
 
 The chart automatically:
 - Creates the `argo` namespace (via Helm hook)
 - Deploys Argo Workflows controller
-- Deploys MinIO with 100Gi storage
-- Creates MinIO buckets (via Helm hook)
 - Deploys scheduled CronWorkflows
 
 ### Upgrading Existing Deployment
@@ -114,16 +111,9 @@ workflows:
         enabled: true
 ```
 
-### MinIO Configuration
+### Artifact Storage
 
-```yaml
-minio:
-  enabled: true
-  ports:
-    nodeApi: 31000
-  buckets:
-    - argo-logs
-```
+MinIO is deployed separately from [`../minio`](../minio/README.md) in the `storage` namespace. Workflows upload their logs to the `argo-logs` bucket at `http://master:31000`.
 
 ### Controller Resources
 
@@ -264,19 +254,6 @@ helm upgrade argo-workflows .
    kubectl get cronworkflow <name> -n argo -o yaml | grep schedule
    ```
 
-### MinIO PVC Pending
-
-1. Verify SSD is mounted:
-   ```bash
-   ssh master "df -h | grep /mnt/ssd"
-   ```
-
-2. Check PV/PVC status:
-   ```bash
-   kubectl get pv,pvc -n argo
-   kubectl describe pvc argo-workflows-minio-pvc -n argo
-   ```
-
 ### Workflow Fails
 
 1. Check workflow status:
@@ -312,15 +289,6 @@ helm upgrade argo-workflows .
 kubectl apply -k ./.crds/
 ```
 
-### Bucket Creator Job Already Exists
-
-If you see "job already exists" error during upgrade:
-
-```bash
-kubectl delete job -n argo -l helm.sh/hook
-helm upgrade argo-workflows .
-```
-
 ## Uninstalling
 
 ```bash
@@ -329,9 +297,6 @@ helm uninstall argo-workflows
 
 # Remove CRDs (optional)
 kubectl delete -k ./.crds/
-
-# Remove PVs (optional)
-kubectl delete pv argo-workflows-minio-pv
 ```
 
 ## Values Reference
@@ -346,8 +311,6 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 | `controller.replicaCount` | Controller replicas | `1` |
 | `workflows.hourly.schedule` | Cron schedule | `0 * * * *` |
 | `workflows.hourly.timezone` | Timezone for schedules | `America/Los_Angeles` |
-| `minio.enabled` | Enable MinIO subchart | `true` |
-| `minio.buckets` | Buckets to create | `[argo-logs]` |
 
 ## Components
 
@@ -355,12 +318,6 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 - Orchestrates workflow execution
 - Manages CronWorkflows
 - Handles workflow lifecycle
-
-### MinIO
-- S3-compatible object storage
-- 100Gi SSD storage
-- Workflow log storage
-- Artifact repository
 
 ### Scheduled Workflows
 - **swell-scraper-hourly**: Hourly swell data collection

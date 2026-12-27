@@ -1,6 +1,6 @@
 # MinIO Helm Chart
 
-MinIO object storage for Argo Workflows artifact repository in the Salt Kubernetes cluster.
+MinIO object storage for Argo Workflows artifact repository in the Raspberry Pi Kubernetes cluster.
 
 ## Overview
 
@@ -45,19 +45,19 @@ ansible-playbook playbooks/deploy_s3_storage.yaml
 6. **Persists configuration** - Adds entry to `/etc/fstab` for automatic mounting on reboot
 7. **Creates MinIO directory** - Sets up `/mnt/ssd/minio-data` with proper permissions
 
-See `@/Users/robronayne/Desktop/Git/Salt/ansible/roles/s3_storage/tasks/main.yaml` for implementation details.
+See [`ansible/roles/s3_storage/tasks/main.yaml`](../../ansible/roles/s3_storage/tasks/main.yaml) for implementation details.
 
 ## Installation
 
 ### Quick Start
 
 ```bash
-cd helm/argo-workflows/charts/minio
-helm upgrade --install minio . -n argo --create-namespace
+cd cluster/helm/minio
+helm upgrade --install minio . -n storage --create-namespace
 ```
 
 The chart automatically:
-- Creates the `argo` namespace
+- Creates the `storage` namespace
 - Deploys MinIO server with S3 API
 - Creates PersistentVolume and PersistentVolumeClaim
 - Configures NodePort service for external access
@@ -68,7 +68,7 @@ The chart automatically:
 Override values during installation:
 
 ```bash
-helm upgrade --install minio . -n argo \
+helm upgrade --install minio . -n storage \
   --set resources.limits.memory=4Gi \
   --set persistence.size=200Gi
 ```
@@ -127,13 +127,13 @@ service:
 
 ```bash
 # Check pods
-kubectl get pods -n argo
+kubectl get pods -n storage
 
 # Check services
-kubectl get svc -n argo
+kubectl get svc -n storage
 
 # Check PV/PVC
-kubectl get pv,pvc -n argo
+kubectl get pv,pvc -n storage
 ```
 
 ### Verify Storage Mount
@@ -150,7 +150,7 @@ ssh master 'df -h | grep minio'
 **Port-forward method:**
 
 ```bash
-kubectl port-forward -n argo svc/minio 9001:9001
+kubectl port-forward -n storage svc/minio 9001:9001
 ```
 
 Then visit: http://localhost:9001
@@ -170,7 +170,7 @@ http://<master-node-ip>:31001
 **Port-forward method:**
 
 ```bash
-kubectl port-forward -n argo svc/minio 9000:9000
+kubectl port-forward -n storage svc/minio 9000:9000
 ```
 
 **Direct access via NodePort:**
@@ -183,7 +183,7 @@ http://<master-node-ip>:31000
 
 From within the cluster:
 ```
-http://minio.argo.svc.cluster.local:9000
+http://minio.storage.svc.cluster.local:9000
 ```
 
 ## Usage Examples
@@ -267,7 +267,7 @@ All timestamps are in UTC for consistency across the cluster.
 
 1. Port-forward the MinIO service:
    ```bash
-   kubectl port-forward -n argo svc/minio 9001:9001
+   kubectl port-forward -n storage svc/minio 9001:9001
    ```
 
 2. Open browser to http://localhost:9001
@@ -295,7 +295,7 @@ aws --profile minio --endpoint-url http://localhost:9000 s3 cp s3://argo-logs/sw
 Modify `values.yaml` and upgrade:
 
 ```bash
-helm upgrade minio . -n argo
+helm upgrade minio . -n storage
 ```
 
 ### Increase Storage Size
@@ -310,7 +310,7 @@ persistence:
 Then upgrade:
 
 ```bash
-helm upgrade minio . -n argo
+helm upgrade minio . -n storage
 ```
 
 Note: You may need to manually resize the PV and underlying storage.
@@ -321,7 +321,7 @@ Note: You may need to manually resize the PV and underlying storage.
 
 1. Check pod status:
    ```bash
-   kubectl describe pod -n argo -l app.kubernetes.io/name=minio
+   kubectl describe pod -n storage -l app.kubernetes.io/name=minio
    ```
 
 2. Verify storage mount on master node:
@@ -331,7 +331,7 @@ Note: You may need to manually resize the PV and underlying storage.
 
 3. Check PV/PVC binding:
    ```bash
-   kubectl get pv,pvc -n argo
+   kubectl get pv,pvc -n storage
    ```
 
 ### Storage Not Mounting
@@ -356,7 +356,7 @@ Note: You may need to manually resize the PV and underlying storage.
 
 1. Verify service is running:
    ```bash
-   kubectl get svc -n argo minio
+   kubectl get svc -n storage minio
    ```
 
 2. Check NodePort is accessible:
@@ -366,13 +366,13 @@ Note: You may need to manually resize the PV and underlying storage.
 
 3. Verify credentials in secret:
    ```bash
-   kubectl get secret -n argo minio-creds -o yaml
+   kubectl get secret -n storage minio-creds -o yaml
    ```
 
 ## Uninstalling
 
 ```bash
-helm uninstall minio -n argo
+helm uninstall minio -n storage
 ```
 
 **Note:** PVs and storage data are not automatically deleted. To remove:
@@ -394,7 +394,7 @@ ssh master 'sudo rm -rf /mnt/ssd/minio-data/*'
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `metadata.namespace` | Namespace for deployment | `argo` |
+| `metadata.namespace` | Namespace for deployment | `storage` |
 | `deployment.replicaCount` | Number of replicas | `1` |
 | `resources.limits.memory` | Memory limit | `2Gi` |
 | `resources.limits.cpu` | CPU limit | `1000m` |
@@ -406,7 +406,7 @@ ssh master 'sudo rm -rf /mnt/ssd/minio-data/*'
 
 ## Related Documentation
 
-- [Helm Chart Standards](../../STANDARDS.md)
-- [Argo Workflows Chart](../../README.md)
+- [Helm Chart Standards](../STANDARDS.md)
+- [Argo Workflows Chart](../argo-workflows/README.md)
 - [MinIO Documentation](https://min.io/docs/minio/kubernetes/upstream/)
-- [Ansible S3 Storage Role](../../../ansible/roles/s3_storage/)
+- [Ansible S3 Storage Role](../../ansible/roles/s3_storage/)
