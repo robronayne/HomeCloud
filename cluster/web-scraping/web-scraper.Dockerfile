@@ -27,8 +27,8 @@ ENV MINIO_ENDPOINT=${MINIO_ENDPOINT}
 WORKDIR /app
 
 # Install dependencies from requirements.txt
-COPY web-scraping/requirements.txt /app/requirements.txt
+COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 # Copy the entire jobs directory into the container
-COPY web-scraping/jobs /app/jobs
+COPY jobs /app/jobs

@@ -15,14 +15,14 @@ jobs:
 
       - name: Lint Helm charts
         run: |
-          if [ ! -d helm/ ]; then
+          if [ ! -d cluster/helm/ ]; then
             echo "::warning::Helm directory not found. Skipping Helm chart linting."
             exit 0  # Exit gracefully if directory not found
           else
             curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
             chmod 700 get_helm.sh
             ./get_helm.sh
-            find helm/ -type f -name '*.yml' -exec helm lint {} +
+            for chart in cluster/helm/*/; do helm lint "$chart"; done
           fi
 
   bash-lint:
