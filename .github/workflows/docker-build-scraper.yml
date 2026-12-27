@@ -69,9 +69,6 @@ jobs:
                        --build-arg DB_PASSWORD=${{ secrets.DB_PASSWORD_ARGO }} \
                        --build-arg DB_NAME="surf_analytics" \
                        --build-arg OPENWEATHER_API_KEY=${{ secrets.OPENWEATHER_API_KEY }} \
-                       --build-arg MINIO_ACCESS_KEY=${{ secrets.MINIO_ACCESS_KEY }} \
-                       --build-arg MINIO_SECRET_KEY=${{ secrets.MINIO_SECRET_KEY }} \
-                       --build-arg MINIO_ENDPOINT="http://master:31000" \
                        -t ${IMAGE_NAME}:${IMAGE_TAG} \
                        -t ${IMAGE_NAME}:${TAG_PREFIX}-latest \
                        -f cluster/web-scraping/web-scraper.Dockerfile cluster/web-scraping --push
