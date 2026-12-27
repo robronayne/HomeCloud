@@ -14,7 +14,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Service | Namespace | Deployed by | Purpose |
 |---------|-----------|-------------|---------|
-| PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) and `surf_app` (retained app data: users, sessions, spots) |
+| PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
 | Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
@@ -44,9 +44,9 @@ cluster/
 │   ├── prometheus/             # Metrics
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
-│   ├── databases/              # surf_analytics (ingested data), surf_app (app data)
-│   ├── roles/                  # argo_read/write, surf_read/write
-│   └── users/                  # platform_admin, argo_runner, surf_admin, surf_app
+│   ├── databases/              # surf_analytics (ingested data)
+│   ├── roles/                  # argo_read, argo_write
+│   └── users/                  # platform_admin, argo_runner
 └── web-scraping/               # Scraper image run by Argo
     ├── jobs/                   # swell_scraper_hourly.py, wind_scraper_hourly.py, tests
     ├── web-scraper.Dockerfile
