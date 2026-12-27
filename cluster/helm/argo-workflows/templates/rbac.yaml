@@ -76,3 +76,34 @@ roleRef:
   kind: ClusterRole
   name: {{ include "argo-workflows.fullname" . }}-controller
   apiGroup: rbac.authorization.k8s.io
+
+---
+# Workflow pods run as the default service account and must report their results
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "argo-workflows.fullname" . }}-executor
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "argo-workflows.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "argo-workflows.fullname" . }}-executor
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "argo-workflows.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Values.metadata.namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "argo-workflows.fullname" . }}-executor
+  apiGroup: rbac.authorization.k8s.io
