@@ -17,7 +17,7 @@ if (-not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
 
 # Start Emby (Movies Service)
 Write-Output "`nStarting Emby container..."
-Set-Location "C:\Users\Rob\Desktop\HomeCloud\movies"
+Set-Location "C:\Users\Rob\Desktop\HomeCloud\vm\movies"
 docker compose up -d
 if ($LASTEXITCODE -eq 0) {
     Write-Output "✓ Emby container started successfully."
@@ -27,7 +27,7 @@ if ($LASTEXITCODE -eq 0) {
 
 # Start Immich (Photos Service)
 Write-Output "`nStarting Immich containers..."
-Set-Location "C:\Users\Rob\Desktop\HomeCloud\photos\docker"
+Set-Location "C:\Users\Rob\Desktop\HomeCloud\vm\photos\docker"
 docker compose up -d
 if ($LASTEXITCODE -eq 0) {
     Write-Output "✓ Immich containers started successfully."

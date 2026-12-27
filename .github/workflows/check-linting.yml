@@ -1,0 +1,77 @@
+name: Code Linting Check
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  helm-lint:
+    name: Helm Chart Lint Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+
+      - name: Lint Helm charts
+        run: |
+          if [ ! -d cluster/helm/ ]; then
+            echo "::warning::Helm directory not found. Skipping Helm chart linting."
+            exit 0  # Exit gracefully if directory not found
+          else
+            curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+            chmod 700 get_helm.sh
+            ./get_helm.sh
+            for chart in cluster/helm/*/; do helm lint "$chart"; done
+          fi
+
+  bash-lint:
+    name: Bash Script Lint Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+
+      - name: Install ShellCheck
+        run: sudo apt install shellcheck
+
+      - name: Lint Bash scripts
+        id: bash-lint
+        run: |
+          find . -type f -name '*.sh' -exec shellcheck -e SC2087 -e SC2034 {} +
+
+  check-newlines:
+    name: Check Newlines
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+
+      - name: Check for newline at end of files and fail if missing
+        id: newline-check
+        run: |
+          files_missing_newline=$(find . -type f \
+            ! -path './.git/*' \
+            ! -path '*/node_modules/*' \
+            ! -path '*/venv/*' \
+            ! -path '*/dist/*' \
+            ! -path '*.ico' \
+            ! -path '*.png' \
+            ! -path '*.jpg' \
+            ! -path '*.jpeg' \
+            ! -path '*.svg' \
+            ! -path '*.gif' \
+            ! -path '*.webp' \
+            ! -path '*.woff' \
+            ! -path '*.woff2' \
+            ! -path '*.ttf' \
+            ! -path '*.eot' \
+            ! -path '*.lock' \
+            ! -path '*.css' \
+            ! -path '*.html' \
+            -exec sh -c 'tail -c1 < "$1" | read -r _ || echo "$1"' sh {} \;)
+          if [ -n "$files_missing_newline" ]; then
+            echo "::error::One or more files are missing a newline character at the end."
+            echo "$files_missing_newline"
+           exit 1
+          fi

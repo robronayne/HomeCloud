@@ -1,0 +1,20 @@
+---
+- name: Install k3s on master node
+  shell: curl -sfL https://get.k3s.io | sh -s - server --cluster-init --write-kubeconfig-mode 644
+  register: master_init
+
+- name: Enable and start k3s service
+  systemd:
+    name: k3s
+    enabled: yes
+    state: started
+
+- name: Get join token
+  shell: cat /var/lib/rancher/k3s/server/node-token
+  register: k3s_token
+  changed_when: false
+
+- name: Set k3s_join_token fact globally
+  set_fact:
+    k3s_join_token: "{{ k3s_token.stdout }}"
+  delegate_to: localhost

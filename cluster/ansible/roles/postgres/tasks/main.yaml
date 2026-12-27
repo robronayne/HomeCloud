@@ -1,0 +1,236 @@
+#################################
+# BASIC INSTALLATION            #
+#################################
+
+- name: Install PostgreSQL
+  apt:
+    name: postgresql
+    state: present
+
+- name: Find PostgreSQL version directory
+  command: "ls /etc/postgresql/"
+  register: postgresql_version_dir
+  changed_when: false
+
+#################################
+# MOUNT LARGEST PARTITION       #
+#################################
+
+- name: Find the largest available drive
+  command: lsblk -b -o NAME,TYPE,SIZE,FSAVAIL,FSTYPE,MOUNTPOINT --json
+  register: lsblk_output
+  changed_when: false
+
+- name: Parse available partitions
+  set_fact:
+    largest_partition: "{{ (lsblk_output.stdout | from_json).blockdevices 
+                          | selectattr('children', 'defined')
+                          | map(attribute='children') 
+                          | flatten 
+                          | selectattr('fsavail', 'defined') 
+                          | selectattr('fsavail', 'ne', 'null') 
+                          | sort(attribute='fsavail', reverse=True) 
+                          | first | default({}, true) }}"
+
+- name: Ensure mount directory exists
+  file:
+    path: /mnt/postgres_data
+    state: directory
+    mode: '0755'
+
+- name: Create a symlink for the device as /dev/database
+  file:
+    src: "/dev/{{ largest_partition.name }}"
+    dest: /dev/database
+    state: link
+    force: yes
+
+- name: Format the drive (if not already formatted)
+  command: "mkfs.ext4 -F /dev/{{ largest_partition.name }}"
+  when: largest_partition.fstype == ""
+
+- name: Mount the device at /mnt/postgres_data
+  mount:
+    path: /mnt/postgres_data
+    src: "/dev/{{ largest_partition.name }}"
+    fstype: ext4
+    state: mounted
+
+- name: Persist mount in /etc/fstab
+  lineinfile:
+    path: /etc/fstab
+    line: "/dev/database  /mnt/postgres_data  ext4  defaults,noatime  0 1"
+    state: present
+
+#################################
+# MOVE DATA TO NEW LOCATION     #
+#################################
+
+- name: Move existing PostgreSQL data directory to the new location
+  command: "mv /var/lib/postgresql /mnt/postgres_data/"
+  args:
+    creates: "/mnt/postgres_data/postgresql"
+
+- name: Update PostgreSQL data directory permissions
+  file:
+    path: /mnt/postgres_data/postgresql
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0700'
+    recurse: yes
+
+- name: Update PostgreSQL configuration to use new data directory
+  lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version_dir.stdout }}/main/postgresql.conf"
+    regexp: '^data_directory ='
+    line: "data_directory = '/mnt/postgres_data/postgresql/{{ postgresql_version_dir.stdout }}/main'"
+    state: present
+
+#################################
+# ALLOWED CONNECTIONS           #
+#################################
+
+# Naming a specific IP fails if PostgreSQL starts before the network is up, or if the
+# address changes. pg_hba.conf controls who can connect.
+- name: Configure PostgreSQL to listen on all interfaces
+  lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version_dir.stdout }}/main/postgresql.conf"
+    regexp: '^#?listen_addresses'
+    line: "listen_addresses = '*'"
+
+- name: Allow local socket connections for postgres user (peer auth)
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "local   all             postgres                                peer"
+    insertafter: "^# TYPE"
+    state: present
+
+- name: Allow local socket connections for other users (password auth)
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "local   all             all                                     scram-sha-256"
+    insertafter: "^local.*postgres.*peer"
+    state: present
+
+- name: Allow localhost connections in pg_hba.conf
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "host    all             all             127.0.0.1/32        scram-sha-256"
+    state: present
+
+- name: Allow connections from the local network in pg_hba.conf
+  lineinfile:
+    path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
+    line: "host    all             all             samenet                 scram-sha-256"
+    state: present
+
+#################################
+# SYSTEMD SERVICE               #
+#################################
+
+- name: Restart PostgreSQL service to apply configuration changes
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    enabled: yes
+    state: restarted
+
+- name: Confirm PostgreSQL service is running
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    state: started
+
+#################################
+# DATABASE SETUP                #
+#################################
+
+- name: Copy SQL files to remote host
+  synchronize:
+    src: "{{ playbook_dir }}/../../postgres/"
+    dest: /tmp/postgres_setup/
+    mode: push
+
+- name: Create database (surf_analytics)
+  become_user: postgres
+  shell: |
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'surf_analytics'" | grep -q 1 || psql -c "CREATE DATABASE surf_analytics"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create schemas
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/schemas/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - reference.sql
+    - ingested.sql
+  changed_when: false
+
+- name: Create users (with templated passwords)
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -c "
+    DO \$\$
+    BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.name }}') THEN
+            CREATE USER {{ item.name }} WITH {{ item.options }} PASSWORD '{{ item.password }}';
+        END IF;
+    END
+    \$\$;"
+  args:
+    executable: /bin/bash
+  loop:
+    - { name: 'platform_admin', options: 'LOGIN SUPERUSER', password: '{{ platform_admin_password }}' }
+    - { name: 'argo_runner', options: 'LOGIN', password: '{{ argo_runner_password }}' }
+  no_log: true
+  changed_when: false
+
+- name: Create roles
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - argo_read.sql
+    - argo_write.sql
+  changed_when: false
+
+- name: Grant roles to argo_runner
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -c "GRANT argo_read TO argo_runner; GRANT argo_write TO argo_runner;"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Create reference tables (order matters - buoy_info and spot_info first)
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - reference.buoy_info.sql
+    - reference.spot_info.sql
+    - reference.spot_buoy_link.sql
+  changed_when: false
+
+- name: Create ingested tables
+  become_user: postgres
+  shell: |
+    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
+  args:
+    executable: /bin/bash
+  loop:
+    - ingested.swell_data.sql
+    - ingested.wind_data.sql
+  changed_when: false
+
+- name: Clean up temporary SQL files
+  file:
+    path: /tmp/postgres_setup
+    state: absent

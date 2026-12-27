@@ -1,0 +1,6 @@
+---
+- name: Install Helm
+  hosts: master_node
+  become: true
+  roles:
+    - helm

@@ -1,0 +1,121 @@
+# Raspberry Pi Cluster
+
+A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-compatible object storage, monitoring, and scheduled data-collection workflows. PostgreSQL runs bare metal on a dedicated node.
+
+## Nodes
+
+| Host | Role |
+|------|------|
+| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and Prometheus data |
+| `worker1`–`worker3` | k3s workers. Run Argo workflow pods |
+| `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter |
+
+## What Runs Here
+
+| Service | Namespace | Deployed by | Purpose |
+|---------|-----------|-------------|---------|
+| PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
+| Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
+| Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
+| Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
+| Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
+
+## Directory Structure
+
+```
+cluster/
+├── boot/                       # Flash the OS and set hostnames / SSH keys per Pi
+│   ├── boot_pi.sh
+│   ├── init_host.sh
+│   └── README.md
+├── ansible/                    # Provisioning
+│   ├── ansible.cfg
+│   ├── hosts                   # Inventory: master, worker1-3, postgres
+│   ├── playbooks/              # site.yaml plus one playbook per component
+│   ├── roles/                  # common, docker, k3s_master/worker, helm, coredns,
+│   │                           # node_exporter, postgres, postgres_exporter, s3_storage
+│   ├── vars/                   # secrets.yaml (vault-encrypted) + example
+│   └── README.md
+├── helm/                       # Kubernetes deployments
+│   ├── STANDARDS.md            # Chart conventions
+│   ├── argo-workflows/         # Workflow engine + hourly CronWorkflows
+│   ├── grafana/                # Dashboards
+│   ├── garage/                 # Object storage
+│   ├── prometheus/             # Metrics
+│   └── README.md
+├── postgres/                   # SQL for the PostgreSQL databases
+│   ├── databases/              # surf_analytics (ingested data)
+│   ├── roles/                  # argo_read, argo_write
+│   └── users/                  # platform_admin, argo_runner
+└── web-scraping/               # Scraper image run by Argo
+    ├── jobs/                   # swell_scraper_hourly.py, wind_scraper_hourly.py, tests
+    ├── web-scraper.Dockerfile
+    └── README.md
+```
+
+## Data Flow
+
+```
+ Argo CronWorkflow (hourly)
+   └─► web-scraper image
+         ├─► NOAA buoys / OpenWeather ──► surf_analytics (postgres node)
+         └─► run logs ──────────────────► Garage bucket argo-logs (master)
+
+ node_exporter (:9100, all nodes) ─┐
+ postgres_exporter (:9187)        ─┼─► Prometheus ──► Grafana
+ kubelet cAdvisor (:10250)        ─┘
+```
+
+## Getting Started
+
+### 1. Install local tooling (macOS)
+
+```bash
+brew install ansible iproute2mac helm kubectl
+```
+
+### 2. Flash and boot each Pi
+
+Follow [boot/README.md](boot/README.md): flash Raspberry Pi OS, run `boot_pi.sh <hostname>` on the SD card, then `init_host.sh <hostname>` once the Pi is online to set up key-only SSH. Repeat for `master`, `worker1`, `worker2`, `worker3`, and `postgres`.
+
+### 3. Provision with Ansible
+
+Create the vault secrets and run the site playbook. See [ansible/README.md](ansible/README.md) for details and verification steps.
+
+```bash
+cd ansible
+cp vars/secrets.yaml.example vars/secrets.yaml   # fill in passwords
+ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_password_file
+ansible-playbook playbooks/site.yaml
+```
+
+This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+
+```bash
+export KUBECONFIG=~/.kube/k3sconfig
+kubectl get nodes
+```
+
+### 4. Deploy the Helm charts
+
+See [helm/README.md](helm/README.md) for the full walkthrough. In short:
+
+```bash
+kubectl apply -k helm/argo-workflows/.crds/
+helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-namespace
+helm upgrade --install grafana ./helm/grafana -n monitoring
+helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
+helm upgrade --install garage ./helm/garage -n storage --create-namespace
+```
+
+### 5. Scraper image
+
+The scraper image is built and pushed by GitHub Actions when `cluster/web-scraping/` changes on `main`. See [web-scraping/README.md](web-scraping/README.md) for local testing.
+
+## Accessing Services
+
+| Service | URL |
+|---------|-----|
+| Grafana | `http://master:32000` |
+| Garage S3 API | `http://master:31000` |
+| Prometheus | `kubectl port-forward -n monitoring svc/prometheus 9090:9090` |

@@ -1,0 +1,79 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: storage
+  labels:
+    app.kubernetes.io/component: object-storage
+    app.kubernetes.io/part-of: storage
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: dxflrs/garage
+  tag: v2.6.0
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # boto3 signs requests for us-east-1 when no region is set
+  region: us-east-1
+  # Created on first start
+  bucket: argo-logs
+
+# Access keys are generated on first install and kept in the garage-creds secret.
+# The secret is also written to these namespaces, which must already exist.
+credentials:
+  copyToNamespaces:
+    - argo
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Created by the s3_storage Ansible role. The pod will not start if it is missing,
+# so an unmounted SSD never sends data to the SD card.
+persistence:
+  hostPath: /mnt/ssd/garage
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+service:
+  type: NodePort
+  port: 3900
+  nodePort: 31000
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "128Mi"
+  requests:
+    cpu: "50m"
+    memory: "32Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+nodeSelector:
+  node-role.kubernetes.io/control-plane: "true"

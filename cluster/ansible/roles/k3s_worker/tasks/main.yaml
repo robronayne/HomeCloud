@@ -1,0 +1,19 @@
+# The router's DNS does not reliably resolve node names, and agents cannot join without it
+- name: Add master to /etc/hosts
+  lineinfile:
+    path: /etc/hosts
+    regexp: '\s{{ groups["master_node"][0] }}$'
+    line: "{{ hostvars[groups['master_node'][0]]['ansible_default_ipv4']['address'] }} {{ groups['master_node'][0] }}"
+
+- name: Install k3s on worker nodes
+  shell: >
+    curl -sfLk https://get.k3s.io | \
+    K3S_URL=https://{{ hostvars[groups['master_node'][0]]['ansible_host'] }}:6443 \
+    K3S_TOKEN={{ hostvars[groups['master_node'][0]]['k3s_join_token'] }} \
+    sh -
+
+- name: Enable and start k3s-agent service
+  systemd:
+    name: k3s-agent
+    enabled: yes
+    state: started

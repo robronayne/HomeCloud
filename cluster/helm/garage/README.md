@@ -1,0 +1,79 @@
+# Garage
+
+[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
+
+It replaced MinIO, which stopped publishing images. SeaweedFS was also tested on a Pi with the scraper's S3 client:
+
+| | Garage v2.6.0 | SeaweedFS 4.59 |
+|---|---|---|
+| Memory | 6 MB | 63 to 132 MB |
+| Image on disk | 94 MB | 1.08 GB |
+| 300 uploads of 8 KB | 5.5 s | 4.4 s |
+
+There is one copy of the data and no web console.
+
+## Install
+
+The SSD must be mounted and the `argo` namespace must exist, because the chart also writes the access keys there.
+
+```bash
+cd cluster
+(cd ansible && ansible-playbook playbooks/deploy_s3_storage.yaml)
+helm upgrade --install garage ./helm/garage -n storage --create-namespace
+```
+
+The bucket is created on first start. If `/mnt/ssd/garage` is missing the pod stays in `ContainerCreating` rather than writing to the SD card.
+
+## Credentials
+
+Access keys are generated on the first install and stored in the `garage-creds` secret in `storage` and `argo`. They are never written to a file in this repo. Upgrades and uninstalls keep them.
+
+```bash
+export AWS_ACCESS_KEY_ID=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.accesskey}' | base64 -d)
+export AWS_SECRET_ACCESS_KEY=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.secretkey}' | base64 -d)
+export AWS_DEFAULT_REGION=us-east-1
+```
+
+## Reading logs
+
+Any S3 client works. With the AWS CLI and the variables above:
+
+```bash
+aws --endpoint-url http://master:31000 s3 ls --recursive s3://argo-logs/
+aws --endpoint-url http://master:31000 s3 cp s3://argo-logs/swell-scraper-hourly/12-27-2026/04-27.log -
+```
+
+Keys are `<job>/<MM-DD-YYYY>/<HH-MM>.log`, in UTC.
+
+| From | Endpoint |
+|------|----------|
+| Inside the cluster | `http://garage.storage.svc.cluster.local:3900` |
+| Local network | `http://master:31000` |
+
+## Checking on it
+
+```bash
+kubectl get pods -n storage
+kubectl logs -n storage deploy/garage
+kubectl exec -n storage deploy/garage -- /garage status
+kubectl exec -n storage deploy/garage -- /garage bucket info argo-logs
+```
+
+## Values
+
+| Value | Default | Purpose |
+|-------|---------|---------|
+| `image.tag` | `v2.6.0` | Garage version |
+| `config.region` | `us-east-1` | Region clients must sign for |
+| `config.bucket` | `argo-logs` | Bucket created on first start |
+| `credentials.copyToNamespaces` | `[argo]` | Other namespaces that get the keys |
+| `persistence.hostPath` | `/mnt/ssd/garage` | Data directory on the master |
+| `service.nodePort` | `31000` | Port on the local network |
+
+## Uninstall
+
+```bash
+helm uninstall garage -n storage
+```
+
+The data in `/mnt/ssd/garage` and the key secrets are kept, so a reinstall picks up where it left off.

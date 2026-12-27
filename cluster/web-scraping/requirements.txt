@@ -1,0 +1,7 @@
+beautifulsoup4
+boto3
+lxml
+mysql-connector-python
+pandas
+psycopg2-binary
+requests
