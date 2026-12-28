@@ -1,0 +1,8 @@
+# Turns what Alertmanager sends into a short message. The text itself is written next to
+# each alert, in the prometheus chart.
+title: |
+  {{ if eq .status "resolved" }}{{ .commonAnnotations.resolved }}{{ else }}{{ .commonAnnotations.title }}{{ end }}
+message: |
+  {{ if eq .status "resolved" }}Nothing to do.{{ else }}{{ .commonAnnotations.message }}{{ end }}
+priority: |
+  {{ if eq .status "resolved" }}3{{ else if eq .commonLabels.severity "critical" }}5{{ else }}4{{ end }}

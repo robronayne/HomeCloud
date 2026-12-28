@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ntfy.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "ntfy.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ntfy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ntfy.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: ntfy
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: NTFY_LISTEN_HTTP
+              value: ":8080"
+            # Must match the default server in the iPhone app exactly, or nothing arrives
+            - name: NTFY_BASE_URL
+              value: "https://{{ .Values.ingress.host }}"
+            - name: NTFY_UPSTREAM_BASE_URL
+              value: {{ .Values.config.upstreamUrl }}
+            - name: NTFY_BEHIND_PROXY
+              value: "true"
+            - name: NTFY_CACHE_FILE
+              value: /var/lib/ntfy/cache.db
+            - name: NTFY_CACHE_DURATION
+              value: {{ .Values.config.cacheDuration }}
+            - name: NTFY_TEMPLATE_DIR
+              value: /etc/ntfy/templates
+            # Nobody can read or send without a login
+            - name: NTFY_AUTH_FILE
+              value: /var/lib/ntfy/auth.db
+            - name: NTFY_AUTH_DEFAULT_ACCESS
+              value: deny-all
+            - name: NTFY_ENABLE_LOGIN
+              value: "true"
+            - name: NTFY_AUTH_ACCESS
+              value: "{{ .Values.config.username }}:{{ .Values.config.topic }}:read-only,alerts:{{ .Values.config.topic }}:write-only"
+            - name: NTFY_AUTH_USERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.loginSecretName }}
+                  key: auth-users
+            - name: NTFY_AUTH_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.loginSecretName }}
+                  key: auth-tokens
+            - name: HTTPS_PROXY
+              value: {{ .Values.proxy.url }}
+            - name: NO_PROXY
+              value: {{ .Values.proxy.noProxy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/ntfy
+            - name: templates
+              mountPath: /etc/ntfy/templates
+              readOnly: true
+      volumes:
+        # Not a lasting volume, which would tie the pod to one Pi. The logins come from the
+        # secret, and only messages from the last few days are lost when the pod moves.
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: templates
+          configMap:
+            name: {{ include "ntfy.fullname" . }}-templates
