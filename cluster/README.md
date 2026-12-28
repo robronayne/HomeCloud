@@ -19,6 +19,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards |
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
+| Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
 | Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets |
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
@@ -49,6 +50,7 @@ cluster/
 │   ├── networking/             # Tailscale, names, and HTTPS
 │   ├── vaultwarden/            # Password manager
 │   ├── cluster-secrets/        # Which Vaultwarden items become Kubernetes secrets
+│   ├── pihole/                 # Ad blocking DNS
 │   ├── prometheus/             # Metrics
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
@@ -117,6 +119,7 @@ helm upgrade --install garage ./helm/garage -n storage --create-namespace
 # Then set up the VPN gateway: helm/gluetun/README.md
 # Then Tailscale and the service names: helm/networking/README.md
 # Then the password manager: helm/vaultwarden/README.md
+# Then ad blocking: helm/pihole/README.md
 ```
 
 ### 5. Scraper image
@@ -131,6 +134,7 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 | Grafana | https://grafana.homecloud.internal (login in Vaultwarden) |
 | Garage S3 API | https://garage.homecloud.internal |
 | Prometheus | https://prometheus.homecloud.internal |
+| Pi-hole | https://pihole.homecloud.internal/admin (login in Vaultwarden) |
 | The Pis | `ssh master`, or `ssh pi@master.local` at home without Tailscale |
 
 These work at home and away while [Tailscale](helm/networking/README.md) is on.

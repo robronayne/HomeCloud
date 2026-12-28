@@ -24,6 +24,13 @@ secrets:
         item: grafana-login
         field: password
 
+  - name: pihole-admin
+    namespace: dns
+    data:
+      password:
+        item: pihole-login
+        field: password
+
   - name: tailscale-auth
     namespace: networking
     data:

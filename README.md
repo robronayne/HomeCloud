@@ -24,7 +24,7 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, prometheus, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, grafana, argo-workflows
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -88,6 +88,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Garage | master | `storage` | S3-compatible object storage on the master SSD |
 | Prometheus | any | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
 | Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards |
+| Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
 | PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |

@@ -1,0 +1,15 @@
+apiVersion: v2
+name: pihole
+description: Pi-hole DNS server that blocks ads and trackers
+type: application
+version: 0.1.0
+appVersion: "2026.12.0"
+keywords:
+  - dns
+  - adblock
+  - pihole
+maintainers:
+  - name: HomeCloud
+home: https://pi-hole.net/
+sources:
+  - https://github.com/pi-hole/docker-pi-hole

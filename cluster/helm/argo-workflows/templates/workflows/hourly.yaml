@@ -32,16 +32,16 @@ spec:
           command: ["sh", "-c"]
           source: |
             python /app/jobs/{{ .name | replace "-scraper-hourly" "" }}_scraper_hourly.py 2>&1
-          # The scraper image reads its S3 settings from MINIO_* variables
+          # The scraper image reads its log storage settings from GARAGE_* variables
           env:
-            - name: MINIO_ENDPOINT
+            - name: GARAGE_ENDPOINT
               value: "http://{{ $.Values.logStorage.endpoint }}"
-            - name: MINIO_ACCESS_KEY
+            - name: GARAGE_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ $.Values.logStorage.secretName }}
                   key: accesskey
-            - name: MINIO_SECRET_KEY
+            - name: GARAGE_SECRET_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ $.Values.logStorage.secretName }}
