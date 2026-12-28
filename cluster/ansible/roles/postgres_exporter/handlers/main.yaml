@@ -1,0 +1,5 @@
+---
+- name: Restart PostgreSQL Exporter
+  systemd:
+    name: postgres_exporter
+    state: restarted
