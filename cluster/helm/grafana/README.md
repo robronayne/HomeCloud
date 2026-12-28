@@ -5,8 +5,8 @@ Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster.
 ## Overview
 
 This chart deploys Grafana with:
-- Pre-configured Prometheus datasource
-- Three custom dashboards for cluster monitoring
+- Pre-configured Prometheus and Loki datasources
+- Four custom dashboards
 - Access at https://grafana.homecloud.internal
 - Persistent storage for dashboard configurations
 
@@ -15,6 +15,7 @@ This chart deploys Grafana with:
 1. **Kubernetes cluster running** (k3s)
 2. **Helm 3.x installed**
 3. **Prometheus deployed** in monitoring namespace
+4. **[Loki](../loki/README.md) deployed** in monitoring namespace, for the logs dashboard
 
 ## Storage
 
@@ -36,7 +37,7 @@ helm upgrade --install grafana ./helm/grafana -n monitoring --create-namespace
 
 The chart automatically:
 - Deploys Grafana with pre-configured dashboards
-- Configures Prometheus datasource
+- Configures the Prometheus and Loki datasources
 - Creates PersistentVolumeClaim for storage
 
 ### Upgrading Existing Deployment
@@ -59,9 +60,9 @@ kubectl rollout restart -n monitoring deploy/grafana
 
 Each start sets the password from the secret, so a password changed inside Grafana is overwritten. The username is only used when Grafana creates its database, so keep it as `admin`.
 
-### Datasource
+### Datasources
 
-Grafana is pre-configured to connect to Prometheus:
+Grafana is pre-configured to connect to Prometheus and Loki:
 
 ```yaml
 config:
@@ -69,11 +70,14 @@ config:
     - name: Prometheus
       type: prometheus
       url: http://prometheus.monitoring.svc.cluster.local:9090
+    - name: Loki
+      type: loki
+      url: http://loki.monitoring.svc.cluster.local:3100
 ```
 
 ### Dashboards
 
-Three dashboards are included:
+Four dashboards are included:
 
 1. **Raspberry Pi - Machine Metrics**
    - CPU temperature
@@ -96,6 +100,11 @@ Three dashboards are included:
    - Tuple operations
    - Cache hit ratio
    - Table activity and scans
+
+4. **Logs**
+   - Error and warning counts
+   - Log lines over time by level
+   - The logs, with filters for service, job, level, and text
 
 ## Accessing Grafana
 
@@ -127,10 +136,11 @@ kubectl get svc -n monitoring
 
 1. Access Grafana UI
 2. Navigate to Dashboards
-3. You should see three dashboards:
+3. You should see four dashboards:
    - Raspberry Pi - Machine Metrics
    - Kubernetes - Cluster Metrics
    - PostgreSQL - Database Metrics
+   - Logs
 
 ## Customization
 

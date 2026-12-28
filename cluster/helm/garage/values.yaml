@@ -29,6 +29,7 @@ config:
 credentials:
   copyToNamespaces:
     - argo
+    - monitoring
 
 # ==============================================================================
 # STORAGE

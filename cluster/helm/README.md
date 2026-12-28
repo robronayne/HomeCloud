@@ -8,6 +8,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Networking Chart](./networking/README.md)** - Tailscale, service names, and HTTPS
 - **[Prometheus Chart](./prometheus/README.md)** - Monitoring and metrics collection
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
+- **[Loki Chart](./loki/README.md)** - Searchable logs
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
 - **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
@@ -37,8 +38,13 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 
 ### Grafana
 **Namespace:** `monitoring`  
-**Description:** Dashboards for machine, Kubernetes, and PostgreSQL metrics  
+**Description:** Dashboards for machine, Kubernetes, and PostgreSQL metrics, and logs  
 **Documentation:** [grafana/README.md](./grafana/README.md)
+
+### Loki
+**Namespace:** `monitoring`  
+**Description:** Log database, currently holding the scraper logs from Garage  
+**Documentation:** [loki/README.md](./loki/README.md)
 
 ### Argo Workflows
 **Namespace:** `argo`  
@@ -87,6 +93,7 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | Garage | `storage` | No limit | None (hostPath) | Master (SSD) |
 | Prometheus | `monitoring` | 3Gi | `local-path` | Any, prefers workers |
 | Grafana | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
+| Loki | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
 | Pi-hole | `dns` | 512Mi | `local-path` | Any, prefers workers |
 
@@ -182,7 +189,13 @@ helm upgrade --install garage ./helm/garage -n storage --create-namespace
 
 This deploys:
 - Garage object storage with the `argo-logs` bucket
-- The access keys, in the `storage` and `argo` namespaces
+- The access keys, in the `storage`, `argo`, and `monitoring` namespaces
+
+Then deploy Loki, which reads the logs from Garage:
+
+```bash
+helm upgrade --install loki ./helm/loki -n monitoring
+```
 
 #### 6. Deploy Gluetun
 

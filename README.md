@@ -24,7 +24,7 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -50,8 +50,8 @@ HomeCloud/
 │  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
 │  s3-sync · db-backup         │    │  │ Garage         │   │ agent │   │ agent │   │ agent │      │
 │          │ daily backup      │    │  │ node_exporter  │   └───────┘   └───────┘   └───────┘      │
-│          ▼                   │    │  └────────────────┘   Prometheus, Grafana, Vaultwarden,      │
-│  AWS Glacier Deep Archive    │    │                       Argo, and scraper pods: any node       │
+│          ▼                   │    │  └────────────────┘   Prometheus, Loki, Grafana,             │
+│  AWS Glacier Deep Archive    │    │                       Vaultwarden, Argo, scrapers: any node  │
 │  us-west-1 · us-west-2       │    │                                                              │
 │                              │    │  postgres (bare metal, outside k3s)                          │
 │  movies/                     │    │  ┌─────────────────────────────────────────┐                 │
@@ -87,7 +87,8 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | k3s | master (server), worker1–3 (agents) | | Kubernetes |
 | Garage | master | `storage` | S3-compatible object storage on the master SSD |
 | Prometheus | any | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
-| Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards |
+| Loki | any | `monitoring` | Searchable logs, currently from the scrapers |
+| Grafana | any | `monitoring` | Machine, Kubernetes, PostgreSQL, and log dashboards |
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |

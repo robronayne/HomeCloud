@@ -37,4 +37,5 @@ env/
 
 # Logs
 logs/
+!cluster/helm/grafana/dashboards/logs/
 *.log

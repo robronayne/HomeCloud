@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "loki.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "loki.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two pods cannot share the data directory
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "loki.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "loki.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      # Loki writes its recent logs to disk when it stops
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      containers:
+        - name: loki
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["-config.file=/etc/loki/loki.yaml"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 3100
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+              readOnly: true
+            - name: data
+              mountPath: /loki
+        - name: importer
+          image: "{{ .Values.importer.image.repository }}:{{ .Values.importer.image.tag }}"
+          imagePullPolicy: {{ .Values.importer.image.pullPolicy }}
+          command: ["python", "/etc/loki/import_logs.py"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: GARAGE_ENDPOINT
+              value: {{ .Values.importer.endpoint | quote }}
+            - name: GARAGE_REGION
+              value: {{ .Values.importer.region | quote }}
+            - name: GARAGE_BUCKET
+              value: {{ .Values.importer.bucket | quote }}
+            - name: SERVICE
+              value: {{ .Values.importer.service | quote }}
+            - name: GARAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.importer.secretName }}
+                  key: accesskey
+            - name: GARAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.importer.secretName }}
+                  key: secretkey
+            - name: LOKI_URL
+              value: http://127.0.0.1:3100
+            - name: INTERVAL_SECONDS
+              value: {{ .Values.importer.intervalSeconds | quote }}
+            - name: STATE_FILE
+              value: /loki/importer-state.json
+          resources:
+            {{- toYaml .Values.importer.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+              readOnly: true
+            - name: data
+              mountPath: /loki
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "loki.fullname" . }}-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "loki.fullname" . }}

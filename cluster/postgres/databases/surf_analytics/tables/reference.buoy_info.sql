@@ -23,6 +23,5 @@ INSERT INTO reference.buoy_info (id, name, latitude, longitude) VALUES
 (46266, 'Del Mar Nearshore', 32.957, -117.279),
 (46254, 'Scripps Nearshore', 32.868, -117.267),
 (46258, 'Mission Bay West', 32.749, -117.502),
-(46232, 'Point Loma South', 32.517, -117.425),
-(46235, 'Imperial Beach Nearshore', 32.570, -117.169)
+(46232, 'Point Loma South', 32.517, -117.425)
 ON CONFLICT (id) DO NOTHING;

@@ -83,7 +83,7 @@ Scrapers are deployed as CronWorkflows in the Kubernetes cluster:
 - `swell-scraper-hourly`: Collects NOAA buoy data every hour
 - `wind-scraper-hourly`: Fetches OpenWeather API data every hour
 
-Logs are automatically uploaded to the `argo-logs` Garage bucket in JSON format. See the [Argo Workflows Helm chart](../helm/argo-workflows/README.md) for deployment details.
+Logs are automatically uploaded to the `argo-logs` Garage bucket in JSON format, and [Loki](../helm/loki/README.md) copies them for the **Logs** dashboard in Grafana. See the [Argo Workflows Helm chart](../helm/argo-workflows/README.md) for deployment details.
 
 ### Secrets Management
 
