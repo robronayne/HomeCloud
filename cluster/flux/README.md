@@ -1,0 +1,81 @@
+# Flux
+
+[Flux](https://fluxcd.io/) keeps the cluster the same as the `main` branch. Push a change to a chart, and it is deployed within a few minutes. It also updates container images by itself.
+
+| Folder | Contents |
+|---|---|
+| `flux-system/` | Flux itself, and what it reads |
+| `releases/` | The charts from [`helm/`](../helm/README.md) to deploy |
+| `images/` | Which image versions to install automatically |
+
+Flux does not manage cert-manager, trust-manager, External Secrets, the Argo CRDs, or Traefik. Those are still installed as their READMEs describe.
+
+## Changing a Service
+
+Edit its chart, commit, and push to `main`. Flux checks every minute.
+
+**Do not use `helm upgrade` on these charts.** Flux replaces the change with what is on `main`. To try something by hand, pause the service first:
+
+```bash
+flux suspend helmrelease -n monitoring grafana
+flux resume helmrelease -n monitoring grafana   # Back to main
+```
+
+## Image Updates
+
+Flux looks for new images every 6 hours. It commits new versions to `main` as "Flux" and then deploys them, so run `git pull` before you push.
+
+- **Minor and patch versions are automatic.** Major ones are not: change the `range` in [`images.yaml`](./images/images.yaml), and the tag in the chart
+- **Python stays on 3.13**, and **Pi-hole** has dates for versions, so it gets all of them
+- **To undo an update**, revert the commit and narrow the `range`, or Flux installs it again
+- **To pause all updates**, set `suspend: true` in [`automation.yaml`](./images/automation.yaml)
+
+The scraper image is not included. Every job already downloads the newest one.
+
+## Adding a Service
+
+1. Add the chart to [`helm/`](../helm/README.md)
+2. Add it to [`releases.yaml`](./releases/releases.yaml), and any new namespace to [`namespaces.yaml`](./releases/namespaces.yaml)
+3. Add its image to [`images.yaml`](./images/images.yaml), and mark the tag in the chart's `values.yaml`:
+
+```yaml
+tag: v1.2.3 # {"$imagepolicy": "flux-system:my-app:tag"}
+```
+
+Removing a service from `releases.yaml` does not uninstall it, because that can delete its data. Run `kubectl delete helmrelease -n <namespace> <name>` too.
+
+## Installation
+
+Install the command line tool with `brew install fluxcd/tap/flux`. Then, from `cluster/`:
+
+```bash
+kubectl apply --server-side -f flux/flux-system/gotk-components.yaml
+flux create secret git flux-system --ssh-key-algorithm=ed25519 \
+  --url=ssh://git@github.com/robronayne/HomeCloud.git
+```
+
+This prints a public key. On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**, paste it, and tick **Allow write access**, which image updates need. Then:
+
+```bash
+kubectl apply -f flux/flux-system/sync.yaml
+```
+
+On a new cluster, some services still need the manual steps in the [Helm README](../helm/README.md#fresh-install), such as the VPN key and Vaultwarden. Flux keeps trying until they work.
+
+## Updating Flux
+
+Flux does not update itself. Upgrade the command line tool, then run this from `cluster/` and push:
+
+```bash
+flux install --export \
+  --components-extra=image-reflector-controller,image-automation-controller \
+  > flux/flux-system/gotk-components.yaml
+```
+
+## Troubleshooting
+
+```bash
+flux get all -A --status-selector ready=false   # What is not working, and why
+flux get images policy                          # The version picked for each image
+flux reconcile source git flux-system           # Check main now
+```

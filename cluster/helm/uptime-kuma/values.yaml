@@ -13,7 +13,7 @@ metadata:
 # "slim" leaves out the built-in Chrome, which would more than double the download
 image:
   repository: louislam/uptime-kuma
-  tag: 2.5.13-slim-rootless
+  tag: 2.5.13-slim-rootless # {"$imagepolicy": "flux-system:uptime-kuma:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================

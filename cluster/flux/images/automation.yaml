@@ -1,0 +1,32 @@
+# Writes new versions to the charts' values.yaml files, on the lines marked "$imagepolicy",
+# and pushes them to main. Set "suspend: true" to pause all image updates.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: images
+  namespace: flux-system
+spec:
+  interval: 30m
+  suspend: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: Flux
+        email: flux@homecloud.internal
+      messageTemplate: |
+        chore(images): update container images
+
+        {{ range .Changed.Changes -}}
+        - {{ .Setter }}: {{ .OldValue }} -> {{ .NewValue }}
+        {{ end -}}
+    push:
+      branch: main
+  update:
+    path: ./cluster/helm
+    strategy: Setters

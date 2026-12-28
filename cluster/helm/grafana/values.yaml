@@ -20,7 +20,7 @@ metadata:
 # ==============================================================================
 image:
   repository: grafana/grafana
-  tag: "10.2.3"
+  tag: "10.2.3" # {"$imagepolicy": "flux-system:grafana:tag"}
   pullPolicy: IfNotPresent
   pullSecrets: []
 

@@ -1,0 +1,171 @@
+# One entry per chart. kustomization.yaml adds the settings they all share.
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: argo-workflows
+  namespace: argo
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/argo-workflows
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cluster-secrets
+  namespace: vault
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/cluster-secrets
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: filebrowser
+  namespace: apps
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/filebrowser
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: fluent-bit
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/fluent-bit
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: garage
+  namespace: storage
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/garage
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: glance
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/glance
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gluetun
+  namespace: vpn
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/gluetun
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/grafana
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/loki
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: networking
+  namespace: networking
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/networking
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ntfy
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/ntfy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pihole
+  namespace: dns
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/pihole
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: portainer
+  namespace: portainer
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/portainer
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/prometheus
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: syncthing
+  namespace: apps
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/syncthing
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: uptime-kuma
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/uptime-kuma
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vaultwarden
+  namespace: vault
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/vaultwarden

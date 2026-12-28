@@ -1,0 +1,447 @@
+# Which image versions Flux may install by itself: minor and patch, never major.
+# To allow a new major version, change its "range".
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: alertmanager
+  namespace: flux-system
+spec:
+  image: prom/alertmanager
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: alertmanager
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: alertmanager
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '>=0.35.1 <1.0.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: argo-workflows
+  namespace: flux-system
+spec:
+  image: quay.io/argoproj/workflow-controller
+  interval: 6h
+---
+# Version 4 needs new CRDs and changes to the CronWorkflows
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: argo-workflows
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: argo-workflows
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.7.18'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: filebrowser
+  namespace: flux-system
+spec:
+  image: ghcr.io/gtsteffaniak/filebrowser
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: filebrowser
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: filebrowser
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.\d+)-stable$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '^2.1.1'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: fluent-bit
+  namespace: flux-system
+spec:
+  image: fluent/fluent-bit
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: fluent-bit
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: fluent-bit
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^5.2.2'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: garage
+  namespace: flux-system
+spec:
+  image: dxflrs/garage
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: garage
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: garage
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.6.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: glance
+  namespace: flux-system
+spec:
+  image: glanceapp/glance
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: glance
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: glance
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '>=0.8.9 <1.0.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: gluetun
+  namespace: flux-system
+spec:
+  image: qmcgaw/gluetun
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: gluetun
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: gluetun
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.41.3'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  image: grafana/grafana
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: grafana
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^10.2.3'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: kube-state-metrics
+  namespace: flux-system
+spec:
+  image: registry.k8s.io/kube-state-metrics/kube-state-metrics
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: kube-state-metrics
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: kube-state-metrics
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.21.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: loki
+  namespace: flux-system
+spec:
+  image: grafana/loki
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: loki
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: loki
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.7.11'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: ntfy
+  namespace: flux-system
+spec:
+  image: binwiederhier/ntfy
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: ntfy
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: ntfy
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.39.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: pihole
+  namespace: flux-system
+spec:
+  image: ghcr.io/pi-hole/pihole
+  interval: 6h
+---
+# Versions are dates, so a new year is not a major version
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: pihole
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: pihole
+  filterTags:
+    pattern: '^(?P<year>\d{4})\.0?(?P<month>\d+)\.(?P<patch>\d+)$'
+    extract: '$year.$month.$patch'
+  policy:
+    semver:
+      range: '>=2026.12.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: portainer
+  namespace: flux-system
+spec:
+  image: portainer/portainer-ce
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: portainer
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: portainer
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.45.6'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: prometheus
+  namespace: flux-system
+spec:
+  image: prom/prometheus
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: prometheus
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: prometheus
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.17.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: python
+  namespace: flux-system
+spec:
+  image: python
+  interval: 6h
+---
+# Shared by cluster-secrets, loki, and networking. Python can remove features in 3.x releases, so this stays on 3.13
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: python
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: python
+  filterTags:
+    pattern: '^(?P<version>3\.13\.\d+)-slim$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '~3.13.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: syncthing
+  namespace: flux-system
+spec:
+  image: ghcr.io/syncthing/syncthing
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: syncthing
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: syncthing
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.2.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: tailscale
+  namespace: flux-system
+spec:
+  image: ghcr.io/tailscale/tailscale
+  interval: 6h
+---
+# Odd minor versions are unstable
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: tailscale
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: tailscale
+  filterTags:
+    pattern: '^v1\.\d*[02468]\.\d+$'
+  policy:
+    semver:
+      range: '^1.106.6'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: uptime-kuma
+  namespace: flux-system
+spec:
+  image: louislam/uptime-kuma
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: uptime-kuma
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: uptime-kuma
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.\d+)-slim-rootless$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '^2.5.13'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: vaultwarden
+  namespace: flux-system
+spec:
+  image: vaultwarden/server
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: vaultwarden
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: vaultwarden
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^1.38.0'

@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: ghcr.io/pi-hole/pihole
-  tag: "2026.12.0"
+  tag: "2026.12.0" # {"$imagepolicy": "flux-system:pihole:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================
