@@ -8,20 +8,14 @@ The [cluster-secrets](../cluster-secrets/README.md) chart copies selected items 
 
 Install the [networking chart](../networking/README.md) first. It provides the name and the HTTPS certificate. Run these from `cluster/`.
 
-### 1. Create the Data Directory
-
-```bash
-cd ansible && ansible-playbook playbooks/deploy_s3_storage.yaml && cd ..
-```
-
-### 2. Deploy
+### 1. Deploy
 
 ```bash
 helm upgrade --install vaultwarden ./helm/vaultwarden -n vault --create-namespace --set config.signupsAllowed=true
 kubectl rollout status -n vault deploy/vaultwarden
 ```
 
-### 3. Create Your Accounts, Then Close Signups
+### 2. Create Your Accounts, Then Close Signups
 
 Open https://vaultwarden.homecloud.internal and choose **Create account**. Make one for yourself and one for the cluster, as described in the [cluster-secrets README](../cluster-secrets/README.md#1-create-a-cluster-account).
 
@@ -31,33 +25,55 @@ Open https://vaultwarden.homecloud.internal and choose **Create account**. Make 
 helm upgrade vaultwarden ./helm/vaultwarden -n vault --set config.signupsAllowed=false
 ```
 
+## Storage
+
+The data is in the `vaultwarden` claim, on the microSD card of the node the pod first started on. The pod can only run on that node, and **if that card fails, a backup is the only way to get the passwords back**.
+
+`helm uninstall` keeps the claim, and a reinstall uses it again. Deleting the claim or the `vault` namespace deletes the passwords.
+
 ## Backups
 
-Backups run only when you run them; nothing is scheduled. Run one after important changes. It is saved to `/mnt/ssd/vaultwarden-backups` on the master node, and is well under 1 MB:
+Backups run only when you run them; nothing is scheduled. Run one after important changes. It is saved to `~/vaultwarden-backups` on your computer, and is well under 1 MB:
 
 ```bash
-kubectl exec -n vault deploy/vaultwarden -- /vaultwarden backup
-ssh pi@master 'sudo sh -ec "
-  umask 077; mkdir -p /mnt/ssd/vaultwarden-backups; cd /mnt/ssd
-  tar czf vaultwarden-backups/vaultwarden-$(date +%F-%H%M).tgz --exclude=db.sqlite3* --exclude=tmp --exclude=icon_cache vaultwarden
-  rm vaultwarden/db_2*.sqlite3
-  ls -lh vaultwarden-backups"'
+(umask 077; mkdir -p ~/vaultwarden-backups
+kubectl exec -n vault deploy/vaultwarden -- /vaultwarden backup &&
+kubectl exec -n vault deploy/vaultwarden -- sh -c 'cd /data; tar cz --exclude="db.sqlite3*" --exclude=tmp --exclude=icon_cache *' \
+  > ~/vaultwarden-backups/vaultwarden-$(date +%F-%H%M).tgz &&
+kubectl exec -n vault deploy/vaultwarden -- sh -c 'rm /data/db_2*.sqlite3'
+ls -lh ~/vaultwarden-backups)
 ```
 
 Passwords in the backup are encrypted with each account's master password.
 
-**These backups are on the same SSD as the live data**, so they help with mistakes and bad upgrades, but not if the SSD fails. To keep a copy on your Mac as well:
+To restore, set `BACKUP` to the file to use. **This replaces everything in the vault now:**
 
 ```bash
-ssh pi@master "sudo tar c -C /mnt/ssd vaultwarden-backups" | tar x -C ~
+BACKUP=~/vaultwarden-backups/vaultwarden-2026-01-31-0900.tgz
+kubectl scale -n vault deploy/vaultwarden --replicas=0
+kubectl wait -n vault --for=delete pod -l app.kubernetes.io/name=vaultwarden --timeout=60s
+kubectl apply -n vault -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: vaultwarden-restore
+spec:
+  securityContext: {runAsUser: 1000, runAsGroup: 1000}
+  containers:
+    - name: restore
+      image: vaultwarden/server:1.38.0  # Same as in values.yaml
+      command: [sleep, "3600"]
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: vaultwarden}
+EOF
+kubectl wait -n vault --for=condition=Ready pod/vaultwarden-restore --timeout=120s
+kubectl exec -i -n vault vaultwarden-restore -- sh -ec \
+  'cd /data; tar xz; rm -f db.sqlite3*; mv db_2*.sqlite3 db.sqlite3; ls -l' < "$BACKUP"
+kubectl delete pod -n vault vaultwarden-restore --grace-period=1
+kubectl scale -n vault deploy/vaultwarden --replicas=1
 ```
-
-To restore:
-
-1. Stop Vaultwarden: `kubectl scale -n vault deploy/vaultwarden --replicas=0`
-2. In `/mnt/ssd/vaultwarden`, delete `db.sqlite3`, `db.sqlite3-wal`, and `db.sqlite3-shm`
-3. Unpack the archive from `/mnt/ssd/vaultwarden-backups` in `/mnt/ssd`, and rename `db_*.sqlite3` to `db.sqlite3`. The files must belong to user and group `1000`
-4. Start it again with `--replicas=1`
 
 ## Notes
 

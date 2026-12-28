@@ -38,10 +38,13 @@ ingress:
 # ==============================================================================
 # STORAGE
 # ==============================================================================
-# Created by the s3_storage Ansible role. The pod will not start if it is missing,
-# so an unmounted SSD never sends data to the SD card.
+# Kept on the microSD card of the node the pod runs on. The claim outlives
+# "helm uninstall", since deleting it deletes the passwords.
 persistence:
-  hostPath: /mnt/ssd/vaultwarden
+  storageClass: local-path
+  accessModes:
+    - ReadWriteOnce
+  size: 512Mi
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
@@ -72,5 +75,13 @@ securityContext:
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
-nodeSelector:
-  node-role.kubernetes.io/control-plane: "true"
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

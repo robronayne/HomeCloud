@@ -30,7 +30,6 @@ helm/
     │   ├── deployment.yaml         # Deployments
     │   ├── service.yaml            # Services
     │   ├── ingress.yaml            # Ingress rules (if applicable)
-    │   ├── pv.yaml                 # PersistentVolumes
     │   ├── pvc.yaml                # PersistentVolumeClaims
     │   ├── rbac.yaml               # RBAC resources
     │   └── hooks/                  # Helm hooks
@@ -165,28 +164,23 @@ ingress:
 # ==============================================================================
 # STORAGE
 # ==============================================================================
-# Persistent storage configuration
+# Persistent storage configuration. local-path creates the volume on the microSD card
+# of the node the pod runs on, so keep sizes small. Only Garage uses the SSD.
 persistence:
   enabled: false
   
   # Storage class
-  storageClass: ""
+  storageClass: "local-path"
   
   # Access modes
   accessModes:
     - ReadWriteOnce
   
   # Storage size
-  size: 10Gi
+  size: 512Mi
   
   # Use existing PVC
   existingClaim: ""
-  
-  # PV configuration (for static provisioning)
-  persistentVolume:
-    enabled: false
-    hostPath: ""
-    nodeAffinity: {}
 
 # ==============================================================================
 # SECURITY

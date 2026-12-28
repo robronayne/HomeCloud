@@ -20,7 +20,7 @@ This chart deploys Grafana with:
 
 Grafana uses the `local-path` storage class (k3s default), which dynamically provisions storage on whatever node the pod runs on. It does **not** require the master node SSD.
 
-- **Size**: 5Gi
+- **Size**: 512Mi. The database is about 1 MB, since the dashboards and datasource come from this chart
 - **Storage Class**: `local-path`
 - **Location**: `/var/lib/rancher/k3s/storage/` on the scheduled node
 
@@ -193,10 +193,9 @@ kubectl logs -n monitoring -l app.kubernetes.io/name=grafana
 ```bash
 # Uninstall chart
 helm uninstall grafana -n monitoring
-
-# Remove PVC (optional)
-kubectl delete pvc grafana -n monitoring
 ```
+
+This also deletes the volume, with any users and dashboards made in the web page.
 
 ## Values Reference
 
@@ -209,7 +208,7 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 | `metadata.namespace` | Namespace for deployment | `monitoring` |
 | `ingress.host` | Name Grafana is reached by | `grafana.homecloud.internal` |
 | `config.adminSecretName` | Secret with the admin login | `grafana-admin` |
-| `persistence.size` | Storage size | `5Gi` |
+| `persistence.size` | Storage size | `512Mi` |
 
 ## Related Documentation
 

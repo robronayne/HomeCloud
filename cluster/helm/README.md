@@ -84,12 +84,18 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | Deployment | Namespace | Size | Storage Class | Node Affinity |
 |------------|-----------|------|---------------|---------------|
 | Garage | `storage` | No limit | None (hostPath) | Master (SSD) |
-| Prometheus | `monitoring` | 10Gi | `local-path` | Any |
-| Grafana | `monitoring` | 5Gi | `local-path` | Any |
+| Prometheus | `monitoring` | 3Gi | `local-path` | Any, prefers workers |
+| Grafana | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
+| Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
+
+Only Garage uses the SSD. Everything else goes on the 32 GB microSD cards, which have at least 15 GB free each. The operating system and container images use the rest.
 
 ### Storage Classes
 
 - **`local-path`**: k3s default dynamic provisioner. Stores data on whatever node the pod runs on at `/var/lib/rancher/k3s/storage/`.
+  - **The data stays on that one card.** The pod can then only run on that node, and if the card fails the data is lost.
+  - **Sizes are not enforced.** A service can write past its request, so set a limit in the service too, as Prometheus does with `retention.size`.
+  - **Sizes cannot be changed later.** The claim has to be deleted, which deletes its data, and created again.
 
 ### Check Available Storage
 
@@ -117,6 +123,7 @@ Before adding new deployments with persistent storage:
 2. Verify available disk space on target nodes
 3. Choose appropriate storage class:
    - Use `local-path` for general workloads (dynamic provisioning)
+4. Request only what the service needs, and do not tie it to the master
 
 ## Installation
 
