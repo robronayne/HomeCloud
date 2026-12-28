@@ -1,0 +1,8 @@
+---
+# Run this after the loki, networking, and prometheus charts are installed. It is not
+# part of site.yaml, because on a new cluster there is nowhere to send logs yet.
+- name: Send logs from the database node to Loki
+  hosts: database_node
+  become: true
+  roles:
+    - fluent_bit

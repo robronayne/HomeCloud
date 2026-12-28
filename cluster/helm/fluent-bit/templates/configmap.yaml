@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "fluent-bit.fullname" . }}-config
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "fluent-bit.labels" . | nindent 4 }}
+data:
+  tidy.lua: |
+    {{- .Files.Get "files/tidy.lua" | nindent 4 }}
+  fluent-bit.yaml: |
+    service:
+      flush: 5
+      log_level: warn
+      http_server: on
+      http_listen: 0.0.0.0
+      http_port: 2020
+      health_check: on
+
+    pipeline:
+      inputs:
+        - name: tail
+          tag: pod.*
+          path: /var/log/containers/*.log
+          # Its own errors would come back in as new lines to send
+          exclude_path: /var/log/containers/{{ include "fluent-bit.fullname" . }}-*.log
+          multiline.parser: cri
+          db: /state/pods.db
+          read_from_head: true
+          skip_long_lines: true
+          # Stops reading while Loki is down, and continues from the same place
+          mem_buf_limit: 8MB
+
+        - name: systemd
+          tag: host
+          path: /journal
+          systemd_filter:
+            {{- range .Values.config.systemdUnits }}
+            - _SYSTEMD_UNIT={{ . }}
+            {{- end }}
+          systemd_filter_type: or
+          db: /state/journal.db
+          read_from_tail: true
+          mem_buf_limit: 8MB
+
+      filters:
+        - name: kubernetes
+          match: pod.*
+          kube_tag_prefix: pod.var.log.containers.
+          labels: on
+          annotations: off
+          merge_log: off
+          buffer_size: 0
+
+        - name: lua
+          match: pod.*
+          script: /fluent-bit/etc/tidy.lua
+          call: tidy_pod
+
+        - name: lua
+          match: host
+          script: /fluent-bit/etc/tidy.lua
+          call: tidy_host
+
+      outputs:
+        - name: loki
+          match: '*'
+          host: {{ .Values.config.loki.host }}
+          port: {{ .Values.config.loki.port }}
+          labels: service=$service, job=$job, level=$level, namespace=$namespace, node=$node
+          structured_metadata: pod=$pod
+          # Leaves only the message, which is then sent as it was written
+          remove_keys: service, job, level, namespace, node, pod
+          drop_single_key: raw
+          compress: gzip
+          retry_limit: no_limits

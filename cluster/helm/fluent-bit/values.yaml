@@ -1,0 +1,66 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: log-collector
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: fluent/fluent-bit
+  tag: "5.2.2"
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  loki:
+    host: loki.monitoring.svc.cluster.local
+    port: 3100
+  # Services that run on the Pis themselves, outside Kubernetes. New pods need no setup.
+  systemdUnits:
+    - k3s.service
+    - k3s-agent.service
+    - ssh.service
+    - fail2ban.service
+    - node_exporter.service
+  # Raspberry Pi OS keeps these logs in memory to spare the microSD card, so a reboot
+  # clears them. Loki has the only lasting copy.
+  journalPath: /run/log/journal
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Remembers how far it has read, so a restart neither repeats nor skips logs
+persistence:
+  hostPath: /var/lib/fluent-bit
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "250m"
+    memory: "128Mi"
+  requests:
+    cpu: "20m"
+    memory: "32Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+# Log files belong to root, so this runs as root, but without any of its special powers
+# and with the logs mounted read-only
+securityContext:
+  container:
+    runAsUser: 0
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
