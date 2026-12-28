@@ -33,7 +33,7 @@ The Pis need their fixed addresses first, from `deploy_fixed_ip.yaml` and `deplo
 
 In the [Tailscale admin console](https://login.tailscale.com/admin):
 
-1. **Access controls**: add these to the policy file, keeping what is already there. They let the pod share its addresses without asking you each time:
+1. **Access controls → JSON editor**: paste these after the first `{`, keeping what is already there. They let the pod share its addresses without asking you each time:
 
    ```json
    "tagOwners": {"tag:homecloud": ["autogroup:admin"]},
