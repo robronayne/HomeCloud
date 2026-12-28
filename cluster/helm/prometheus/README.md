@@ -9,7 +9,7 @@ This chart deploys Prometheus with:
 - PostgreSQL database monitoring (PostgreSQL Exporter)
 - Configurable scrape targets
 - Persistent storage for metrics
-- 15-day retention policy
+- 15-day retention policy, capped at 2.5 GB
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 
 The chart automatically:
 - Deploys Prometheus server with configured scrape targets
-- Creates PersistentVolume and PersistentVolumeClaim
+- Creates a PersistentVolumeClaim for the metrics
 - Configures service for cluster access
 
 ### Upgrading Existing Deployment
@@ -61,7 +61,7 @@ Override values during installation:
 ```bash
 helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-namespace \
   --set resources.limits.memory=4Gi \
-  --set retention.time=30d
+  --set retention.time=10d
 ```
 
 ## Configuration
@@ -95,12 +95,15 @@ config:
 ```yaml
 persistence:
   enabled: true
-  size: 10Gi
-  existingClaim: "prometheus-pvc"
-  persistentVolume:
-    enabled: true
-    hostPath: "/mnt/ssd/prometheus-data"
+  storageClass: "local-path"
+  size: 3Gi
+
+retention:
+  time: 15d
+  size: 2500MB
 ```
+
+Prometheus writes its database to the volume, which is on the microSD card of the node it runs on. At about 115 MB a day, 15 days take about 2 GB. `retention.size` deletes the oldest metrics early if that grows, because `local-path` does not enforce `persistence.size`. To keep more, raise both sizes, following [Storage Classes](../README.md#storage-classes).
 
 ### Resource Limits
 
@@ -264,10 +267,7 @@ resources:
 helm uninstall prometheus -n monitoring
 ```
 
-Note: PVs are not automatically deleted. To remove:
-```bash
-kubectl delete pv prometheus-pv
-```
+This also deletes the volume and all the metrics in it.
 
 ## Values Reference
 
@@ -281,7 +281,8 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 | `deployment.replicaCount` | Number of replicas | `1` |
 | `resources.limits.memory` | Memory limit | `2Gi` |
 | `retention.time` | Metrics retention period | `15d` |
-| `persistence.size` | Storage size | `10Gi` |
+| `retention.size` | Oldest metrics are deleted past this size | `2500MB` |
+| `persistence.size` | Storage size | `3Gi` |
 | `config.scrapeInterval` | Scrape interval | `15s` |
 
 ## Related Documentation

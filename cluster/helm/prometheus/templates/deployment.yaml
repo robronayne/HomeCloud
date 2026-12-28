@@ -46,19 +46,6 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if .Values.deployment.initContainer.enabled }}
-      # hostPath directories are created as root, but Prometheus runs as a non-root user
-      initContainers:
-      - name: fix-permissions
-        image: {{ .Values.deployment.initContainer.image }}
-        command: ["sh", "-c", "chown -R {{ .Values.securityContext.pod.runAsUser }}:{{ .Values.securityContext.pod.runAsGroup }} /prometheus"]
-        securityContext:
-          runAsNonRoot: false
-          runAsUser: 0
-        volumeMounts:
-        - name: prometheus-storage
-          mountPath: /prometheus
-      {{- end }}
       containers:
       - name: prometheus
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

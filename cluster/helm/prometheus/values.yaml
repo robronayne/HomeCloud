@@ -33,9 +33,6 @@ deployment:
   strategy:
     type: Recreate  # Two pods cannot share the data directory
   restartPolicy: Always
-  initContainer:
-    enabled: true
-    image: busybox:latest
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
@@ -70,25 +67,14 @@ ingress:
 # ==============================================================================
 # STORAGE
 # ==============================================================================
+# Kept on the microSD card of the node the pod runs on
 persistence:
   enabled: true
   storageClass: "local-path"
   accessModes:
     - ReadWriteOnce
-  size: 10Gi
+  size: 3Gi
   existingClaim: ""
-  
-  persistentVolume:
-    enabled: true
-    hostPath: "/mnt/ssd/prometheus-data"
-    nodeAffinity:
-      required:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: In
-                values:
-                  - master
 
 # ==============================================================================
 # SECURITY
@@ -180,11 +166,19 @@ healthChecks:
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
 scheduling:
-  nodeSelector:
-    kubernetes.io/hostname: master
+  nodeSelector: {}
   tolerations: []
-  affinity: {}
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
   priorityClassName: ""
 
 # ==============================================================================
@@ -202,6 +196,8 @@ monitoring:
 # ==============================================================================
 # RETENTION
 # ==============================================================================
+# The oldest metrics are deleted when either limit is reached. local-path does not
+# enforce persistence.size, so keep "size" at about 80% of it to protect the card.
 retention:
   time: 15d
-  size: ""
+  size: 2500MB
