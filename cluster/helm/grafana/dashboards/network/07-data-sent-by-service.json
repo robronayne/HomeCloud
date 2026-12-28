@@ -1,0 +1,65 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "Bps",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 12
+  },
+  "id": 7,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean",
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(sum by (service) (rate(traefik_service_responses_bytes_total[$__rate_interval])), \"site\", \"$1\", \"service\", \"[^-]+-(.+?)(?:-web)?-[a-z0-9]+@.*\")",
+      "refId": "A",
+      "legendFormat": "{{`{{site}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Data Sent by Service",
+  "type": "timeseries"
+}

@@ -6,7 +6,7 @@ Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster.
 
 This chart deploys Grafana with:
 - Pre-configured Prometheus and Loki datasources
-- Four custom dashboards
+- Six custom dashboards
 - Access at https://grafana.homecloud.internal
 - Persistent storage for dashboard configurations
 
@@ -15,7 +15,7 @@ This chart deploys Grafana with:
 1. **Kubernetes cluster running** (k3s)
 2. **Helm 3.x installed**
 3. **Prometheus deployed** in monitoring namespace
-4. **[Loki](../loki/README.md) deployed** in monitoring namespace, for the logs dashboard
+4. **[Loki](../loki/README.md) deployed** in monitoring namespace, for the logs and network dashboards
 
 ## Storage
 
@@ -77,7 +77,7 @@ config:
 
 ### Dashboards
 
-Four dashboards are included:
+Six dashboards are included:
 
 1. **Raspberry Pi - Machine Metrics**
    - CPU temperature
@@ -101,10 +101,23 @@ Four dashboards are included:
    - Cache hit ratio
    - Table activity and scans
 
-4. **Logs**
+4. **Services - Logs**
    - Error and warning counts
-   - Log lines over time by level
+   - Log lines over time by level and by service
    - The logs, with filters for service, job, level, and text
+
+5. **Services - Health**
+   - What is up, and the history of outages, from [Uptime Kuma](../uptime-kuma/README.md)
+   - Restarts, scheduled jobs, certificates, and secrets
+   - Garage requests and log delivery
+
+6. **Network - Traffic**
+   - Web requests by service, status, and response time
+   - Tailscale devices, their addresses, and their traffic
+   - Who sends web requests, and the most requested pages
+   - DNS lookups and the busiest pods
+
+Traefik sees every Tailscale device as the same address, because the connection comes through the Tailscale pod. **Tailscale Devices** has their real addresses. In **Who Sends Web Requests**, tell them apart by browser or app.
 
 ## Accessing Grafana
 
@@ -136,11 +149,13 @@ kubectl get svc -n monitoring
 
 1. Access Grafana UI
 2. Navigate to Dashboards
-3. You should see four dashboards:
+3. You should see six dashboards:
    - Raspberry Pi - Machine Metrics
    - Kubernetes - Cluster Metrics
    - PostgreSQL - Database Metrics
-   - Logs
+   - Services - Logs
+   - Services - Health
+   - Network - Traffic
 
 ## Customization
 
@@ -224,4 +239,5 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 
 - [Helm Chart Standards](../STANDARDS.md)
 - [Prometheus Chart](../prometheus/README.md)
+- [Glance Chart](../glance/README.md), a one-page summary
 - [Grafana Documentation](https://grafana.com/docs/)

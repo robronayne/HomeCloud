@@ -14,7 +14,8 @@ data:
       "dashboards/logs/02-warnings.json"
       "dashboards/logs/03-lines.json"
       "dashboards/logs/04-lines-by-level.json"
-      "dashboards/logs/05-logs.json"
+      "dashboards/logs/05-lines-by-service.json"
+      "dashboards/logs/06-logs.json"
     -}}
     {{ include "grafana.assembleDashboard" (dict "base" "dashboards/logs/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
 {{- end }}

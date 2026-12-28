@@ -152,10 +152,20 @@ dashboards:
     enabled: true
     title: "PostgreSQL - Database Metrics"
   
-  # Logs dashboard, needs the loki chart
+  # Uptime, restarts, scheduled jobs, and certificates, needs the uptime-kuma chart
+  servicesHealth:
+    enabled: true
+    title: "Services - Health"
+  
+  # Logs of every service, needs the loki and fluent-bit charts
   logs:
     enabled: true
-    title: "Logs"
+    title: "Services - Logs"
+  
+  # Web requests, Tailscale devices, and DNS, needs the networking and loki charts
+  networkTraffic:
+    enabled: true
+    title: "Network - Traffic"
 
 # ==============================================================================
 # HEALTH CHECKS

@@ -1,0 +1,116 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "description": "Everything that comes over Tailscale has the address of the Tailscale pod, so use the browser or app to tell devices apart. Checks from Uptime Kuma are left out.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Address"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 130
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Requests"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 28
+  },
+  "id": 11,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "Requests",
+        "desc": true
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "topk(15, sum by (ClientHost, request_User_Agent) (count_over_time({service=\"traefik\", job=\"access\"} | json [$__range])))",
+      "refId": "A",
+      "queryType": "instant"
+    }
+  ],
+  "title": "Who Sends Web Requests",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "ClientHost": "Address",
+          "request_User_Agent": "Browser or App",
+          "Value #A": "Requests"
+        },
+        "indexByName": {
+          "ClientHost": 0,
+          "request_User_Agent": 1,
+          "Value #A": 2
+        }
+      }
+    }
+  ]
+}

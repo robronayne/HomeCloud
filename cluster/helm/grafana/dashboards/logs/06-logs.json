@@ -9,7 +9,7 @@
     "x": 0,
     "y": 11
   },
-  "id": 5,
+  "id": 6,
   "options": {
     "dedupStrategy": "none",
     "enableLogDetails": true,
@@ -27,7 +27,7 @@
         "type": "loki",
         "uid": "loki"
       },
-      "expr": "{service=~\"$service\", job=~\"$job\", level=~\"$level\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{or .job .service}}: {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
+      "expr": "{service=~\"$service\", job=~\"$job\", level=~\"$level\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{.service}}{{if and .job (ne .job .service)}}/{{.job}}{{end}}: {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
       "maxLines": 1000,
       "queryType": "range",
       "refId": "A"

@@ -1,0 +1,170 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "The scrapers run every hour. The counts are since each job was created",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Job"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 260
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Last Started"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "s"
+          },
+          {
+            "id": "decimals",
+            "value": 0
+          },
+          {
+            "id": "thresholds",
+            "value": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "red",
+                  "value": 7200
+                }
+              ]
+            }
+          },
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 6,
+    "w": 12,
+    "x": 0,
+    "y": 28
+  },
+  "id": 10,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": []
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(time() - max by (name) (argo_cronworkflow_last_scheduled_time), \"name\", \"$1\", \"name\", \"argo-workflows-(.*)\")",
+      "refId": "A",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(max by (name) (argo_cronworkflow_succeeded), \"name\", \"$1\", \"name\", \"argo-workflows-(.*)\")",
+      "refId": "B",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(max by (name) (argo_cronworkflow_failed), \"name\", \"$1\", \"name\", \"argo-workflows-(.*)\")",
+      "refId": "C",
+      "instant": true,
+      "format": "table"
+    }
+  ],
+  "title": "Scheduled Jobs",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "joinByField",
+      "options": {
+        "byField": "name",
+        "mode": "outer"
+      }
+    },
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true,
+          "Time 1": true,
+          "Time 2": true,
+          "Time 3": true
+        },
+        "renameByName": {
+          "name": "Job",
+          "Value #A": "Last Started",
+          "Value #B": "Succeeded",
+          "Value #C": "Failed"
+        },
+        "indexByName": {
+          "name": 0,
+          "Value #A": 1,
+          "Value #B": 2,
+          "Value #C": 3
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "ms",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 10,
+    "w": 12,
+    "x": 12,
+    "y": 18
+  },
+  "id": 9,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean",
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (monitor_name) (monitor_response_time{monitor_type=\"http\"} >= 0)",
+      "refId": "A",
+      "legendFormat": "{{`{{monitor_name}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Response Time",
+  "type": "timeseries"
+}

@@ -1,0 +1,30 @@
+{{- if .Values.dashboards.networkTraffic.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "grafana.fullname" . }}-dashboard-network
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  network-traffic.json: |
+    {{- $panels := list
+      "dashboards/network/01-web-requests-per-minute.json"
+      "dashboards/network/02-failed-requests.json"
+      "dashboards/network/03-average-response-time.json"
+      "dashboards/network/04-devices-on-tailscale.json"
+      "dashboards/network/05-requests-by-service.json"
+      "dashboards/network/06-requests-by-status.json"
+      "dashboards/network/07-data-sent-by-service.json"
+      "dashboards/network/08-response-time-by-service.json"
+      "dashboards/network/09-tailscale-devices.json"
+      "dashboards/network/10-traffic-by-tailscale-device.json"
+      "dashboards/network/11-who-sends-web-requests.json"
+      "dashboards/network/12-most-requested-pages.json"
+      "dashboards/network/13-dns-lookups.json"
+      "dashboards/network/14-busiest-pods.json"
+      "dashboards/network/15-latest-web-requests.json"
+    -}}
+    {{ include "grafana.assembleDashboard" (dict "base" "dashboards/network/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
+{{- end }}

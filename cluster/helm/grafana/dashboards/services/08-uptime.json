@@ -1,0 +1,224 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "24 Hours"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "percentunit"
+          },
+          {
+            "id": "decimals",
+            "value": 2
+          },
+          {
+            "id": "thresholds",
+            "value": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "orange",
+                  "value": 0.99
+                },
+                {
+                  "color": "green",
+                  "value": 0.999
+                }
+              ]
+            }
+          },
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "30 Days"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "percentunit"
+          },
+          {
+            "id": "decimals",
+            "value": 2
+          },
+          {
+            "id": "thresholds",
+            "value": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "orange",
+                  "value": 0.99
+                },
+                {
+                  "color": "green",
+                  "value": 0.999
+                }
+              ]
+            }
+          },
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Response"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "ms"
+          },
+          {
+            "id": "decimals",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 10,
+    "w": 12,
+    "x": 0,
+    "y": 18
+  },
+  "id": 8,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "24 Hours",
+        "desc": false
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (monitor_name) (monitor_uptime_ratio{monitor_type!=\"group\", window=\"1d\"})",
+      "refId": "A",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (monitor_name) (monitor_uptime_ratio{monitor_type!=\"group\", window=\"30d\"})",
+      "refId": "B",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (monitor_name) (monitor_response_time{monitor_type!=\"group\"} >= 0)",
+      "refId": "C",
+      "instant": true,
+      "format": "table"
+    }
+  ],
+  "title": "Uptime",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "joinByField",
+      "options": {
+        "byField": "monitor_name",
+        "mode": "outer"
+      }
+    },
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true,
+          "Time 1": true,
+          "Time 2": true,
+          "Time 3": true
+        },
+        "renameByName": {
+          "monitor_name": "Service",
+          "Value #A": "24 Hours",
+          "Value #B": "30 Days",
+          "Value #C": "Response"
+        },
+        "indexByName": {
+          "monitor_name": 0,
+          "Value #A": 1,
+          "Value #B": 2,
+          "Value #C": 3
+        }
+      }
+    }
+  ]
+}
