@@ -11,6 +11,5 @@ spec:
     - name: s3
       port: {{ .Values.service.port }}
       targetPort: s3
-      nodePort: {{ .Values.service.nodePort }}
   selector:
     {{- include "garage.selectorLabels" . | nindent 4 }}

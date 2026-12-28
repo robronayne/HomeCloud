@@ -112,8 +112,5 @@ spec:
           emptyDir:
             medium: Memory
         - name: ca
-          secret:
-            secretName: {{ .Values.vaultwarden.caSecretName }}
-            items:
-              - key: ca.crt
-                path: ca.crt
+          configMap:
+            name: {{ .Values.vaultwarden.caConfigMapName }}

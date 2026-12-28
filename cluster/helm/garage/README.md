@@ -32,15 +32,16 @@ Access keys are generated on the first install and stored in the `garage-creds` 
 export AWS_ACCESS_KEY_ID=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.accesskey}' | base64 -d)
 export AWS_SECRET_ACCESS_KEY=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.secretkey}' | base64 -d)
 export AWS_DEFAULT_REGION=us-east-1
+export AWS_CA_BUNDLE=/tmp/homecloud-ca.crt
 ```
 
 ## Reading logs
 
-Any S3 client works. With the AWS CLI and the variables above:
+The last line points to the certificate file from the [networking chart](../networking/README.md#3-set-up-your-mac). Any S3 client works. With the AWS CLI and the variables above:
 
 ```bash
-aws --endpoint-url http://master:31000 s3 ls --recursive s3://argo-logs/
-aws --endpoint-url http://master:31000 s3 cp s3://argo-logs/swell-scraper-hourly/12-27-2026/04-27.log -
+aws --endpoint-url https://garage.homecloud.internal s3 ls --recursive s3://argo-logs/
+aws --endpoint-url https://garage.homecloud.internal s3 cp s3://argo-logs/swell-scraper-hourly/12-27-2026/04-27.log -
 ```
 
 Keys are `<job>/<MM-DD-YYYY>/<HH-MM>.log`, in UTC.
@@ -48,7 +49,7 @@ Keys are `<job>/<MM-DD-YYYY>/<HH-MM>.log`, in UTC.
 | From | Endpoint |
 |------|----------|
 | Inside the cluster | `http://garage.storage.svc.cluster.local:3900` |
-| Local network | `http://master:31000` |
+| Anywhere else | `https://garage.homecloud.internal` |
 
 ## Checking on it
 
@@ -68,7 +69,7 @@ kubectl exec -n storage deploy/garage -- /garage bucket info argo-logs
 | `config.bucket` | `argo-logs` | Bucket created on first start |
 | `credentials.copyToNamespaces` | `[argo]` | Other namespaces that get the keys |
 | `persistence.hostPath` | `/mnt/ssd/garage` | Data directory on the master |
-| `service.nodePort` | `31000` | Port on the local network |
+| `ingress.host` | `garage.homecloud.internal` | Name outside the cluster |
 
 ## Uninstall
 

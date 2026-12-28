@@ -2,7 +2,7 @@ apiVersion: v2
 name: gluetun
 description: ProtonVPN gateway for outbound cluster traffic
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "v3.41.3"
 keywords:
   - vpn

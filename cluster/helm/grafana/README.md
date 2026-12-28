@@ -7,7 +7,7 @@ Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster.
 This chart deploys Grafana with:
 - Pre-configured Prometheus datasource
 - Three custom dashboards for cluster monitoring
-- NodePort service for direct localhost access
+- Access at https://grafana.homecloud.internal
 - Persistent storage for dashboard configurations
 
 ## Prerequisites
@@ -99,18 +99,11 @@ Three dashboards are included:
 
 ## Accessing Grafana
 
-### Via NodePort (Default)
-
-Grafana is accessible directly from your localhost:
-
-```
-URL: http://master:32000
-Login: the grafana-login item in Vaultwarden
-```
+Open https://grafana.homecloud.internal and use the `grafana-login` item in Vaultwarden. The name comes from the [networking chart](../networking/README.md).
 
 ### Via Port-Forward
 
-Alternatively, use kubectl port-forward:
+If the name does not work, use kubectl port-forward:
 
 ```bash
 kubectl port-forward -n monitoring svc/grafana 3000:3000
@@ -140,13 +133,6 @@ kubectl get svc -n monitoring
    - PostgreSQL - Database Metrics
 
 ## Customization
-
-### Change NodePort
-
-```yaml
-service:
-  nodePort: 32000  # Change to desired port
-```
 
 ### Disable Dashboards
 
@@ -221,8 +207,7 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `metadata.namespace` | Namespace for deployment | `monitoring` |
-| `service.type` | Service type | `NodePort` |
-| `service.nodePort` | NodePort for external access | `32000` |
+| `ingress.host` | Name Grafana is reached by | `grafana.homecloud.internal` |
 | `config.adminSecretName` | Secret with the admin login | `grafana-admin` |
 | `persistence.size` | Storage size | `5Gi` |
 

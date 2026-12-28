@@ -61,12 +61,11 @@ service:
   annotations: {}
   sessionAffinity: None
 
+# HTTPS uses the certificate from the networking chart
+# Prometheus has no login, so anyone on the home network can read the metrics
 ingress:
-  enabled: false
-  className: ""
-  annotations: {}
-  hosts: []
-  tls: []
+  host: prometheus.homecloud.internal
+  className: traefik
 
 # ==============================================================================
 # STORAGE

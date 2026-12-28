@@ -5,6 +5,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 ## Documentation
 
 - **[STANDARDS.md](./STANDARDS.md)** - Helm chart standardization guide and conventions
+- **[Networking Chart](./networking/README.md)** - Tailscale, service names, and HTTPS
 - **[Prometheus Chart](./prometheus/README.md)** - Monitoring and metrics collection
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
@@ -152,7 +153,7 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 ```
 
-The pod waits for its admin login, which arrives in step 7.
+The pod waits for its admin login, which arrives in step 8.
 
 #### 4. Deploy Argo Workflows
 
@@ -178,7 +179,11 @@ This deploys:
 
 Argo jobs and Grafana reach the internet only through this proxy. It needs a ProtonVPN key, so follow the [Gluetun README](./gluetun/README.md).
 
-#### 7. Deploy Vaultwarden and Cluster Secrets
+#### 7. Deploy Networking
+
+Tailscale, the `homecloud.internal` names, and the HTTPS certificate. Vaultwarden needs it, so follow the [Networking README](./networking/README.md) first.
+
+#### 8. Deploy Vaultwarden and Cluster Secrets
 
 Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md).
 
@@ -202,28 +207,16 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 
 ## Accessing Services
 
-### Prometheus
+| Service | Address |
+|---|---|
+| Vaultwarden | https://vaultwarden.homecloud.internal |
+| Grafana | https://grafana.homecloud.internal |
+| Prometheus | https://prometheus.homecloud.internal |
+| Garage S3 API | https://garage.homecloud.internal |
 
-Prometheus is accessible via ClusterIP service within the cluster.
+These need Tailscale, at home and away. See the [networking README](./networking/README.md). The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
 
-**Port-forward for local access:**
-```bash
-kubectl port-forward -n monitoring svc/prometheus 9090:9090
-```
-Then visit: http://localhost:9090
-
-**Internal cluster access:**
-```
-http://prometheus.monitoring.svc.cluster.local:9090
-```
-
-### Garage S3 API
-
-```
-Endpoint: http://master:31000
-```
-
-The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
+Pods inside the cluster keep using internal names, such as `http://prometheus.monitoring.svc.cluster.local:9090`.
 
 ### Argo Workflows
 

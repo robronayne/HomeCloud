@@ -42,9 +42,13 @@ persistence:
 # NETWORKING
 # ==============================================================================
 service:
-  type: NodePort
+  type: ClusterIP
   port: 3900
-  nodePort: 31000
+
+# HTTPS uses the certificate from the networking chart
+ingress:
+  host: garage.homecloud.internal
+  className: traefik
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
