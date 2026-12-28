@@ -95,7 +95,7 @@ The current key expires on **December 26, 2027**. After that the VPN stops, and 
 1. Create a new configuration as in [step 1](#1-get-the-wireguard-key)
 2. Put the new key in the `protonvpn-wireguard` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret)
 3. Run `kubectl rollout restart -n vpn deploy/gluetun`
-4. Update the date above and set a new reminder
+4. Update the date above, and in `expiryReminders` in the [Prometheus values](../prometheus/values.yaml). Then upgrade Prometheus, which reminds you 30 days ahead
 
 ## Troubleshooting
 
