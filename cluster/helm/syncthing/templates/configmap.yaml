@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "syncthing.fullname" . }}-setup
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "syncthing.labels" . | nindent 4 }}
+data:
+  setup.sh: |
+    #!/bin/sh
+    # Runs before every start. Sets the web login from Vaultwarden, and on the first
+    # start turns off everything that contacts servers on the internet.
+    set -eu
+    config=/var/syncthing/config/config.xml
+    new=false
+    [ -f "$config" ] || new=true
+    printf %s "$GUI_PASSWORD" | syncthing generate --no-port-probing --gui-user="$GUI_USER" --gui-password=-
+    if [ "$new" = true ]; then
+      sed -i \
+        -e 's|<globalAnnounceEnabled>true|<globalAnnounceEnabled>false|' \
+        -e 's|<localAnnounceEnabled>true|<localAnnounceEnabled>false|' \
+        -e 's|<relaysEnabled>true|<relaysEnabled>false|' \
+        -e 's|<natEnabled>true|<natEnabled>false|' \
+        -e 's|<crashReportingEnabled>true|<crashReportingEnabled>false|' \
+        -e 's|<startBrowser>true|<startBrowser>false|' \
+        -e 's|<urAccepted>0|<urAccepted>-1|' \
+        -e 's|<listenAddress>default|<listenAddress>tcp://:22000|' \
+        "$config"
+    fi

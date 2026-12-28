@@ -1,0 +1,14 @@
+apiVersion: v2
+name: syncthing
+description: Syncthing, keeps folders in sync between devices
+type: application
+version: 0.1.0
+appVersion: "2.2.0"
+keywords:
+  - sync
+  - files
+maintainers:
+  - name: HomeCloud
+home: https://syncthing.net/
+sources:
+  - https://github.com/syncthing/syncthing

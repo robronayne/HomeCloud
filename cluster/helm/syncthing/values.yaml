@@ -1,0 +1,79 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: apps
+  labels:
+    app.kubernetes.io/component: file-sync
+    app.kubernetes.io/part-of: apps
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: ghcr.io/syncthing/syncthing
+  tag: "2.2.0"
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # The name other devices see
+  deviceName: homecloud
+  # Web page login, created by the cluster-secrets chart
+  adminSecretName: syncthing-admin
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+# Devices connect to this port on any Pi. The web page has its own name, like the
+# other services.
+service:
+  syncPort: 22000
+
+ingress:
+  host: syncthing.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Synced folders and settings.
+# The folder is created by the s3_storage Ansible role. The pod will not start if it is
+# missing, so an unmounted SSD never sends data to the SD card.
+persistence:
+  hostPath: /mnt/ssd/syncthing
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "64Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# The SSD is on the master
+nodeSelector:
+  node-role.kubernetes.io/control-plane: "true"
