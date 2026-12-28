@@ -37,3 +37,40 @@ data:
             - '{{ . }}'
             {{- end }}
     {{- end }}
+    {{- range .Values.config.podScrapeConfigs }}
+      - job_name: '{{ .jobName }}'
+        scrape_interval: {{ .interval | default "1m" }}
+        {{- if .metricsPath }}
+        metrics_path: {{ .metricsPath }}
+        {{- end }}
+        {{- if .honorLabels }}
+        honor_labels: true
+        {{- end }}
+        {{- if .basicAuthSecret }}
+        basic_auth:
+          username_file: /etc/prometheus-auth/{{ .basicAuthSecret }}/username
+          password_file: /etc/prometheus-auth/{{ .basicAuthSecret }}/password
+        {{- end }}
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: ['{{ .namespace }}']
+            selectors:
+              - role: pod
+                label: '{{ .podLabel }}'
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_phase]
+            regex: Running
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_ip]
+            target_label: __address__
+            replacement: '$1:{{ .port }}'
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: instance
+        {{- if .keepMetrics }}
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: '{{ .keepMetrics }}'
+            action: keep
+        {{- end }}
+    {{- end }}
