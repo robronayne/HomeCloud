@@ -6,10 +6,10 @@ from datetime import datetime
 # Third-Party Imports
 import boto3
 
-# S3 Configuration (must be set via environment variables)
-MINIO_ENDPOINT = os.getenv('MINIO_ENDPOINT')
-ACCESS_KEY = os.getenv('MINIO_ACCESS_KEY')
-SECRET_KEY = os.getenv('MINIO_SECRET_KEY')
+# Garage configuration (must be set via environment variables)
+GARAGE_ENDPOINT = os.getenv('GARAGE_ENDPOINT')
+ACCESS_KEY = os.getenv('GARAGE_ACCESS_KEY')
+SECRET_KEY = os.getenv('GARAGE_SECRET_KEY')
 BUCKET_NAME = 'argo-logs'
 
 class Logger:
@@ -26,7 +26,7 @@ class Logger:
         self.log_content = []  # Collect log entries in memory
         self.s3_client = boto3.client(
             's3',
-            endpoint_url=MINIO_ENDPOINT,
+            endpoint_url=GARAGE_ENDPOINT,
             aws_access_key_id=ACCESS_KEY,
             aws_secret_access_key=SECRET_KEY,
             config=boto3.session.Config(signature_version='s3v4')
