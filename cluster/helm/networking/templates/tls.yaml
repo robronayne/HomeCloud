@@ -1,27 +1,84 @@
-{{- $name := printf "%s-tls" (include "networking.fullname" .) }}
-{{- $data := (lookup "v1" "Secret" .Values.metadata.namespace $name).data }}
-{{- if not $data }}
-{{- /* The CA key is never stored, so nobody can use this CA to fake other sites */}}
-{{- $days := int .Values.certificate.days }}
-{{- $names := list (printf "*.%s" .Values.domain) .Values.domain }}
-{{- $ca := genCA "HomeCloud CA" $days }}
-{{- $cert := genSignedCert (first $names) nil $names $days $ca }}
-{{- $data = dict "ca.crt" ($ca.Cert | b64enc) "tls.crt" ($cert.Cert | b64enc) "tls.key" ($cert.Key | b64enc) }}
-{{- end }}
-apiVersion: v1
-kind: Secret
+{{- $ca := .Values.certificate.ca }}
+{{- $tls := .Values.certificate.secretName }}
+# Signs only the CA below
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
 metadata:
-  name: {{ $name }}
+  name: homecloud-selfsigned
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+# The one certificate that devices trust. Its key stays the same, so everything it
+# signs later is trusted too.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $ca.name }}
+  namespace: {{ $ca.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  isCA: true
+  commonName: {{ $ca.commonName }}
+  secretName: {{ $ca.name }}
+  duration: {{ $ca.duration }}
+  renewBefore: {{ $ca.renewBefore }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  # Limits the damage if the key is ever stolen: it cannot fake any other site
+  nameConstraints:
+    critical: true
+    permitted:
+      dnsDomains:
+        - {{ .Values.domain }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: homecloud-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $ca.name }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  ca:
+    secretName: {{ $ca.name }}
+---
+# The certificate every service uses. cert-manager replaces it before it expires.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $tls }}
   namespace: {{ .Values.metadata.namespace }}
   labels:
     {{- include "networking.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/resource-policy: keep
-type: kubernetes.io/tls
-data:
-  {{- toYaml $data | nindent 2 }}
+spec:
+  secretName: {{ $tls }}
+  commonName: "*.{{ .Values.domain }}"
+  dnsNames:
+    - "*.{{ .Values.domain }}"
+    - {{ .Values.domain }}
+  duration: {{ .Values.certificate.duration }}
+  renewBefore: {{ .Values.certificate.renewBefore }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  # Apple devices reject a certificate that is not marked for servers
+  usages:
+    - digital signature
+    - server auth
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $ca.name }}
 ---
-# Traefik uses this certificate for every Ingress that does not bring its own
+# Traefik uses this certificate for every Ingress that does not bring its own, and
+# loads a new one without a restart
 apiVersion: traefik.io/v1alpha1
 kind: TLSStore
 metadata:
@@ -31,17 +88,26 @@ metadata:
     {{- include "networking.labels" . | nindent 4 }}
 spec:
   defaultCertificate:
-    secretName: {{ $name }}
-{{- range .Values.certificate.copyCaToNamespaces }}
+    secretName: {{ $tls }}
 ---
-apiVersion: v1
-kind: ConfigMap
+# trust-manager copies the CA, without its key, to pods that need to trust it
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
 metadata:
-  name: homecloud-ca
-  namespace: {{ . }}
+  name: {{ $ca.name }}
   labels:
-    {{- include "networking.labels" $ | nindent 4 }}
-data:
-  ca.crt: |
-    {{- index $data "ca.crt" | b64dec | nindent 4 }}
-{{- end }}
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  sources:
+    - secret:
+        name: {{ $ca.name }}
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml .Values.certificate.copyCaToNamespaces | nindent 12 }}

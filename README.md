@@ -94,6 +94,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
 | Syncthing | master | `apps` | Keeps folders in sync between devices |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
+| cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
 | PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |
 | Node Exporter | all | bare metal | Host metrics for Prometheus |

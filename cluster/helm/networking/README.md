@@ -23,7 +23,7 @@ Your Mac ──► Tailscale ──► tailscale pod ──┬─► 10.43.0.10 
 - **One pod** connects the cluster to your [Tailscale](https://tailscale.com/) network (tailnet). It needs no root access and no open router ports.
 - **None of these addresses come from the router**, so a new router changes nothing. The `10.77.0.x` ones are set by [Ansible](../../ansible/README.md#moving-or-unplugging-the-pis).
 - **CoreDNS and Traefik** already ship with k3s. This chart only configures them.
-- **One certificate** covers every `*.homecloud.internal` name.
+- **One certificate** covers every `*.homecloud.internal` name. [cert-manager](https://cert-manager.io/) renews it, see [Certificates](#certificates).
 
 **Leave Tailscale on at home too.** It is what makes the names work. On the same network it connects straight to the cluster, not through the internet.
 
@@ -63,23 +63,35 @@ printf %s "$TS_KEY" | kubectl create secret generic tailscale-auth -n networking
 unset TS_KEY
 ```
 
+Install cert-manager, which creates and renews the certificates, and trust-manager, which copies the CA to pods that need it:
+
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm upgrade --install cert-manager jetstack/cert-manager --version v1.22.0 \
+  -n cert-manager --create-namespace --set crds.enabled=true --wait
+helm upgrade --install trust-manager jetstack/trust-manager --version v0.26.0 \
+  -n cert-manager --set defaultPackage.enabled=false --wait
+```
+
 Then install the chart:
 
 ```bash
 helm upgrade --install networking ./helm/networking -n networking
 kubectl rollout status -n networking deploy/networking-tailscale
+kubectl get certificate -A
 ```
 
-The key is used once. After that the pod keeps its own login in the cluster.
+Every certificate should show `True`. The key is used once. After that the pod keeps its own login in the cluster.
 
 ### 3. Set Up Your Mac
 
-Install Tailscale and sign in. Then trust the certificate. macOS asks for your password:
+Install Tailscale and sign in. Then trust the CA. macOS asks for your password:
 
 ```bash
-kubectl get secret networking-tls -n networking -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/homecloud-ca.crt
-security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db /tmp/homecloud-ca.crt
+./boot/trust_ca.sh
 ```
+
+**You do this once per device.** Renewed certificates are trusted without doing anything.
 
 Point `kubectl` at the name that works everywhere:
 
@@ -100,22 +112,33 @@ Then try it from a phone hotspot.
 
 ## Other Devices
 
-- **Phones and other computers**: install Tailscale, sign in, and trust the same `homecloud-ca.crt`
+Each one needs Tailscale, signed in, and the CA file that `trust_ca.sh` saves to `~/.homecloud/homecloud-ca.crt`. It holds no secrets, so it is safe to send.
+
+- **iPhone or iPad**: AirDrop the file to it. Install it under **Settings → General → VPN & Device Management**, then turn it on under **Settings → General → About → Certificate Trust Settings**. It is not trusted until you do both
+- **Windows**: `certutil -addstore -user Root homecloud-ca.crt`
+- **Firefox**: if it still warns, import the file under **Settings → Privacy & Security → View Certificates → Authorities**
 - **Windows VM**: install Tailscale on Windows itself, not in the cluster. It then keeps its name and address even when the cluster is off. In the admin console, name it `windows` and choose **Disable key expiry**. In the app, turn on **Run unattended** so it connects before anyone signs in
 
 ## Adding a Service
 
 Give it an Ingress with a host under `homecloud.internal`, like [Grafana's](../grafana/templates/ingress.yaml). DNS and HTTPS already work for any name.
 
-## Renewing the Certificate
+## Certificates
 
-It lasts 820 days from install. To replace it, delete the secret, upgrade, and trust the new certificate as in step 3:
+| | Lasts | Renewed | Trusted by devices |
+|---|---|---|---|
+| `homecloud-ca`, in `cert-manager` | 10 years | After 9 years, with the same key | Yes, added once |
+| `homecloud-tls`, in `networking` | 90 days | 30 days early | Through the CA |
+
+Traefik loads a renewed certificate without a restart. To check on them:
 
 ```bash
-kubectl delete secret networking-tls -n networking
-helm upgrade networking ./helm/networking -n networking
-kubectl rollout restart -n vault deploy/cluster-secrets
+kubectl get certificate -A
 ```
+
+**The CA key is in the cluster**, in the `homecloud-ca` secret, because renewing needs it. The CA only works for `homecloud.internal` names, so a stolen key cannot fake your bank's website.
+
+`helm uninstall` keeps the CA. Deleting the `homecloud-ca` secret or the `cert-manager` namespace creates a new one, and every device has to trust it again. Pods that use the CA then need a restart: `kubectl rollout restart -n vault deploy/cluster-secrets`
 
 ## Troubleshooting
 

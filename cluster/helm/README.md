@@ -231,7 +231,7 @@ Argo jobs and Grafana reach the internet only through this proxy. It needs a Pro
 
 #### 7. Deploy Networking
 
-Tailscale, the `homecloud.internal` names, and the HTTPS certificate. Vaultwarden needs it, so follow the [Networking README](./networking/README.md) first.
+Tailscale, the `homecloud.internal` names, and HTTPS with cert-manager. Vaultwarden needs it, so follow the [Networking README](./networking/README.md) first.
 
 #### 8. Deploy Vaultwarden and Cluster Secrets
 
