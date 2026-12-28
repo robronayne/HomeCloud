@@ -14,7 +14,7 @@ There is one copy of the data and no web console.
 
 ## Install
 
-The SSD must be mounted and the `argo` namespace must exist, because the chart also writes the access keys there.
+The SSD must be mounted and the `argo` and `monitoring` namespaces must exist, because the chart also writes the access keys there.
 
 ```bash
 cd cluster
@@ -26,7 +26,7 @@ The bucket is created on first start. If `/mnt/ssd/garage` is missing the pod st
 
 ## Credentials
 
-Access keys are generated on the first install and stored in the `garage-creds` secret in `storage` and `argo`. They are never written to a file in this repo. Upgrades and uninstalls keep them.
+Access keys are generated on the first install and stored in the `garage-creds` secret in `storage`, `argo`, and `monitoring`. They are never written to a file in this repo. Upgrades and uninstalls keep them.
 
 ```bash
 export AWS_ACCESS_KEY_ID=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.accesskey}' | base64 -d)
@@ -36,6 +36,8 @@ export AWS_CA_BUNDLE=/tmp/homecloud-ca.crt
 ```
 
 ## Reading logs
+
+The easiest way is the **Logs** dashboard in Grafana, filled by the [Loki chart](../loki/README.md). To get the files themselves, use an S3 client.
 
 The last line points to the certificate file from the [networking chart](../networking/README.md#3-set-up-your-mac). Any S3 client works. With the AWS CLI and the variables above:
 
@@ -67,7 +69,7 @@ kubectl exec -n storage deploy/garage -- /garage bucket info argo-logs
 | `image.tag` | `v2.6.0` | Garage version |
 | `config.region` | `us-east-1` | Region clients must sign for |
 | `config.bucket` | `argo-logs` | Bucket created on first start |
-| `credentials.copyToNamespaces` | `[argo]` | Other namespaces that get the keys |
+| `credentials.copyToNamespaces` | `[argo, monitoring]` | Other namespaces that get the keys |
 | `persistence.hostPath` | `/mnt/ssd/garage` | Data directory on the master |
 | `ingress.host` | `garage.homecloud.internal` | Name outside the cluster |
 
