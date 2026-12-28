@@ -2,8 +2,8 @@ apiVersion: v2
 name: argo-workflows
 description: Workflow engine for orchestrating parallel jobs on Kubernetes
 type: application
-version: 0.5.0
-appVersion: "v3.5.3"
+version: 0.6.0
+appVersion: "v3.7.18"
 keywords:
   - workflows
   - argo

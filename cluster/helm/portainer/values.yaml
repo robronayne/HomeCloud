@@ -1,0 +1,96 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: portainer
+  labels:
+    app.kubernetes.io/component: management
+    app.kubernetes.io/part-of: management
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: portainer/portainer-ce
+  tag: 2.45.6 # {"$imagepolicy": "flux-system:portainer:tag"}
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # Password for the "admin" account, generated on first install and kept in this secret
+  adminSecretName: portainer-admin
+
+# ==============================================================================
+# OUTBOUND PROXY
+# ==============================================================================
+# Sends internet traffic through ProtonVPN, provided by the gluetun chart
+proxy:
+  enabled: true
+  url: http://gluetun.vpn.svc.cluster.local:8888
+  # Kubernetes itself is at an address, not a name
+  noProxy: localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,10.77.0.0/24,.svc,.svc.cluster.local
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+service:
+  type: ClusterIP
+  port: 9000
+
+# HTTPS uses the certificate from the networking chart
+ingress:
+  host: portainer.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Accounts and settings. Kept on the microSD card of the node the pod runs on.
+persistence:
+  storageClass: local-path
+  accessModes:
+    - ReadWriteOnce
+  size: 512Mi
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "128Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

@@ -2,6 +2,8 @@
 
 This directory contains Helm charts for deploying services to the Raspberry Pi k3s cluster.
 
+**[Flux](../flux/README.md) deploys these charts from `main`.** To change a service, edit its chart and push. The `helm upgrade` commands here and in each chart's README are for setting up a new cluster, or for a service that is paused in Flux.
+
 ## Documentation
 
 - **[STANDARDS.md](./STANDARDS.md)** - Helm chart standardization guide and conventions
@@ -21,6 +23,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Pi-hole Chart](./pihole/README.md)** - Blocks ads for devices on the home network
 - **[FileBrowser Chart](./filebrowser/README.md)** - Uploads and downloads files from a web page
 - **[Syncthing Chart](./syncthing/README.md)** - Keeps folders in sync between devices
+- **[Portainer Chart](./portainer/README.md)** - Web page for managing Kubernetes
 
 ## Quick Links
 
@@ -101,6 +104,11 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - All data on the master SSD
 - No internet access
 
+### Portainer
+**Namespace:** `portainer`  
+**Description:** Web page for managing everything in Kubernetes  
+**Documentation:** [portainer/README.md](./portainer/README.md)
+
 ## Prerequisites
 
 1. **Kubernetes cluster running** (k3s on Raspberry Pi cluster)
@@ -133,6 +141,7 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | Uptime Kuma | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
 | Pi-hole | `dns` | 512Mi | `local-path` | Any, prefers workers |
+| Portainer | `portainer` | 512Mi | `local-path` | Any, prefers workers |
 
 Garage and the apps share the 256 GB SSD, each in its own folder under `/mnt/ssd`. Everything else goes on the 32 GB microSD cards. The operating system and container images use those too, even for apps with data on the SSD.
 
@@ -291,9 +300,13 @@ cd ansible
 ansible-playbook playbooks/deploy_fluent_bit.yaml
 ```
 
+#### 13. Deploy Portainer and Flux
+
+Follow the [Portainer README](./portainer/README.md), then the [Flux README](../flux/README.md). From then on, Flux deploys every chart.
+
 ### Upgrading Existing Deployments
 
-After modifying `values.yaml` or templates:
+Push the change to `main`, and Flux deploys it. For a service that is paused in Flux:
 
 ```bash
 # Upgrade Prometheus
@@ -323,6 +336,7 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 | Pi-hole | https://pihole.homecloud.internal/admin |
 | FileBrowser | https://filebrowser.homecloud.internal |
 | Syncthing | https://syncthing.homecloud.internal |
+| Portainer | https://portainer.homecloud.internal |
 
 These need Tailscale, at home and away. Pi-hole's ad blocking does not, only its web page. See the [networking README](./networking/README.md). The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
 
@@ -357,7 +371,7 @@ See [Upgrading Existing Deployments](#upgrading-existing-deployments) above.
 
 ### Rollback a Release
 
-Roll back to a previous revision:
+Revert the commit on `main`. In an emergency, pause the service in [Flux](../flux/README.md#changing-a-service), then roll back to a previous revision:
 
 ```bash
 # View release history

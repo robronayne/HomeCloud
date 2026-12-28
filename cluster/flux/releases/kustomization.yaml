@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - releases.yaml
+patches:
+  - target:
+      kind: HelmRelease
+    patch: |
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: all
+      spec:
+        interval: 30m
+        # Downloading an image to a microSD card can be slow
+        timeout: 15m
+        chart:
+          spec:
+            # Deploy every change on main, even if the version in Chart.yaml is the same
+            reconcileStrategy: Revision
+            sourceRef:
+              kind: GitRepository
+              name: flux-system
+              namespace: flux-system
+        # Keep trying, so that a power cut halfway through fixes itself
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 5m
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 5m

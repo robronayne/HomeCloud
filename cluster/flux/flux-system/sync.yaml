@@ -1,0 +1,58 @@
+# What Flux reads, and from where. Flux updates itself from this folder too.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: ssh://git@github.com/robronayne/HomeCloud.git
+  ref:
+    branch: main
+  # The deploy key, created by hand, see ../README.md
+  secretRef:
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  path: ./cluster/flux/flux-system
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: releases
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  path: ./cluster/flux/releases
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  # Removing a service from the file does not uninstall it, since that can delete its data
+  prune: false
+  deletionPolicy: Orphan
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: images
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  path: ./cluster/flux/images
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  prune: true

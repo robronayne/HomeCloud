@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: fluent/fluent-bit
-  tag: "5.2.2"
+  tag: "5.2.2" # {"$imagepolicy": "flux-system:fluent-bit:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================

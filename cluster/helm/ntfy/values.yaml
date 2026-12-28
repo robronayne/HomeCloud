@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: binwiederhier/ntfy
-  tag: v2.39.0
+  tag: v2.39.0 # {"$imagepolicy": "flux-system:ntfy:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================

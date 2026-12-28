@@ -93,7 +93,7 @@ metadata:
 # at startup and checked against this hash, since Bitwarden publishes no image.
 image:
   repository: python
-  tag: 3.13-slim
+  tag: 3.13-slim # {"$imagepolicy": "flux-system:python:tag"}
   pullPolicy: IfNotPresent
 
 cli:

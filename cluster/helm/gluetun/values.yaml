@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: qmcgaw/gluetun
-  tag: v3.41.3
+  tag: v3.41.3 # {"$imagepolicy": "flux-system:gluetun:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================
@@ -36,6 +36,7 @@ egressLockdown:
     - apps
     - argo
     - monitoring
+    - portainer
     - storage
     - vault
     - external-secrets

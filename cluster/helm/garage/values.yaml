@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: dxflrs/garage
-  tag: v2.6.0
+  tag: v2.6.0 # {"$imagepolicy": "flux-system:garage:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================

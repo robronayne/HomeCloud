@@ -30,6 +30,8 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
 | FileBrowser | `apps` | Helm | Uploads and downloads files from a web page |
 | Syncthing | `apps` | Helm | Keeps folders in sync between devices |
+| Portainer | `portainer` | Helm | Web page for managing Kubernetes |
+| Flux | `flux-system` | `flux/` | Deploys the Helm charts from `main`, and updates their images |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
 ## Directory Structure
@@ -67,7 +69,9 @@ cluster/
 │   ├── prometheus/             # Metrics
 │   ├── filebrowser/            # Uploads and downloads files from a web page
 │   ├── syncthing/              # Keeps folders in sync between devices
+│   ├── portainer/              # Web page for managing Kubernetes
 │   └── README.md
+├── flux/                       # Deploys the charts from main, and updates images
 ├── postgres/                   # SQL for the PostgreSQL databases
 │   ├── databases/              # surf_analytics (ingested data)
 │   ├── roles/                  # argo_read, argo_write
@@ -146,6 +150,8 @@ helm upgrade --install fluent-bit ./helm/fluent-bit -n monitoring
 # Then ad blocking: helm/pihole/README.md
 # Then the apps: helm/filebrowser/README.md and helm/syncthing/README.md
 # Then the home page and uptime checks: helm/uptime-kuma/README.md and helm/glance/README.md
+# Then Portainer: helm/portainer/README.md
+# Last, Flux, which deploys every change after this: flux/README.md
 ```
 
 ### 5. Scraper image
@@ -166,6 +172,7 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 | Pi-hole | https://pihole.homecloud.internal/admin (login in Vaultwarden) |
 | FileBrowser | https://filebrowser.homecloud.internal |
 | Syncthing | https://syncthing.homecloud.internal |
+| Portainer | https://portainer.homecloud.internal |
 | The Pis | `ssh master`, or `ssh pi@master.local` at home without Tailscale |
 
 These work at home and away while [Tailscale](helm/networking/README.md) is on.

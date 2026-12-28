@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: vaultwarden/server
-  tag: 1.38.0
+  tag: 1.38.0 # {"$imagepolicy": "flux-system:vaultwarden:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================

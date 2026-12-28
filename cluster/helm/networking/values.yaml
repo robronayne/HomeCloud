@@ -29,7 +29,7 @@ metadata:
 # ==============================================================================
 image:
   repository: ghcr.io/tailscale/tailscale
-  tag: v1.106.6
+  tag: v1.106.6 # {"$imagepolicy": "flux-system:tailscale:tag"}
   pullPolicy: IfNotPresent
 
 # ==============================================================================
@@ -88,7 +88,7 @@ accessLog:
 metrics:
   image:
     repository: python
-    tag: 3.13-slim
+    tag: 3.13-slim # {"$imagepolicy": "flux-system:python:tag"}
     pullPolicy: IfNotPresent
   resources:
     limits:
