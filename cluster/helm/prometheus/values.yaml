@@ -137,6 +137,130 @@ config:
         - worker3:10250
       metricsPath: /metrics/cadvisor
 
+  # Services in Kubernetes. Finds each pod by its label, so it keeps working when a pod
+  # moves to another Pi. "keepMetrics" drops everything else, to save space.
+  podScrapeConfigs:
+    - jobName: kube-state-metrics
+      namespace: monitoring
+      podLabel: app.kubernetes.io/component=kube-state-metrics
+      port: 8080
+      honorLabels: true
+
+    - jobName: uptime-kuma
+      namespace: monitoring
+      podLabel: app.kubernetes.io/name=uptime-kuma
+      port: 3001
+      basicAuthSecret: uptime-kuma-admin
+      keepMetrics: monitor_.*
+
+    - jobName: traefik
+      namespace: kube-system
+      podLabel: app.kubernetes.io/name=traefik
+      port: 9100
+      interval: 30s
+      keepMetrics: traefik_.*
+
+    - jobName: tailscale
+      namespace: networking
+      podLabel: app.kubernetes.io/name=networking
+      port: 9003
+      interval: 30s
+
+    - jobName: coredns
+      namespace: kube-system
+      podLabel: k8s-app=kube-dns
+      port: 9153
+      keepMetrics: coredns_(dns_requests|dns_responses|cache_hits|cache_misses|forward_healthcheck_broken|panics)_total|coredns_dns_request_duration_seconds_.*
+
+    - jobName: cert-manager
+      namespace: cert-manager
+      podLabel: app.kubernetes.io/name=cert-manager
+      port: 9402
+      keepMetrics: certmanager_certificate_.*
+
+    - jobName: garage
+      namespace: storage
+      podLabel: app.kubernetes.io/name=garage
+      port: 3903
+      keepMetrics: api_s3_(request_counter|error_counter|request_duration_(sum|count))|block_.*|cluster_(healthy|available)|garage_local_disk_.*
+
+    - jobName: loki
+      namespace: monitoring
+      podLabel: app.kubernetes.io/name=loki
+      port: 3100
+      keepMetrics: loki_(distributor_(bytes|lines)_received_total|discarded_.*|ingester_chunk_stored_bytes_total|ingester_memory_streams|compactor_apply_retention_last_successful_run_timestamp_seconds)
+
+    - jobName: fluent-bit
+      namespace: monitoring
+      podLabel: app.kubernetes.io/name=fluent-bit
+      port: 2020
+      metricsPath: /api/v2/metrics/prometheus
+      keepMetrics: fluentbit_(input_(records|bytes)|output_(proc_records|proc_bytes|errors|retries|retries_failed|dropped_records))_total
+
+# ==============================================================================
+# ALERTS
+# ==============================================================================
+# Sends the alerts in files/alerts.yaml, and the reminders below, to ntfy
+alertmanager:
+  image:
+    repository: prom/alertmanager
+    tag: v0.35.1
+    pullPolicy: IfNotPresent
+  # The topic, and the template in the ntfy chart that writes the message
+  ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud
+  # Created by the ntfy chart
+  tokenSecretName: ntfy-login
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "128Mi"
+    requests:
+      cpu: "10m"
+      memory: "32Mi"
+
+# Passwords and keys with an expiry date that nothing in the cluster can look up.
+# Each one is announced 30 days ahead. Change the date when you replace it.
+expiryReminders:
+  - name: ProtonVPN key
+    expires: "2027-12-26"
+    help: "Without it the scrapers stop, and so do these alerts. Steps: Replacing the Key, in the gluetun README."
+
+# ==============================================================================
+# KUBE STATE METRICS
+# ==============================================================================
+# Turns the state of Kubernetes into metrics: which pods are ready, how often they
+# restart, and whether scheduled jobs and secrets are working
+kubeStateMetrics:
+  image:
+    repository: registry.k8s.io/kube-state-metrics/kube-state-metrics
+    tag: v2.21.0
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "128Mi"
+    requests:
+      cpu: "10m"
+      memory: "32Mi"
+  # Only what the dashboards use
+  kinds: [daemonsets, deployments, nodes, persistentvolumeclaims, pods]
+  metrics:
+    - kube_daemonset_status_desired_number_scheduled
+    - kube_daemonset_status_number_ready
+    - kube_deployment_spec_replicas
+    - kube_deployment_status_replicas_available
+    - kube_node_info
+    - kube_node_status_condition
+    - kube_persistentvolumeclaim_resource_requests_storage_bytes
+    - kube_pod_container_status_last_terminated_reason
+    - kube_pod_container_status_restarts_total
+    - kube_pod_container_status_waiting_reason
+    - kube_pod_info
+    - kube_pod_status_phase
+    - kube_pod_status_ready
+    - argo_cronworkflow_.*
+    - externalsecret_.*
+
 # ==============================================================================
 # HEALTH CHECKS
 # ==============================================================================

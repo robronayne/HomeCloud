@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "uptime-kuma.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two pods cannot share the database
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "uptime-kuma.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "uptime-kuma.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: uptime-kuma
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The sync script waits for the server, applies the monitors, and exits
+          args: ["sh", "-c", "node /sync/sync.js & exec node server/server.js"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: UPTIME_KUMA_DB_TYPE
+              value: sqlite
+            - name: UPTIME_KUMA_HOST
+              value: "0.0.0.0"
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/homecloud/ca.crt
+            - name: NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.notify.tokenSecretName }}
+                  key: token
+                  optional: true
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.adminSecretName }}
+                  key: username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.adminSecretName }}
+                  key: password
+          ports:
+            - name: http
+              containerPort: 3001
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: sync
+              mountPath: /sync
+              readOnly: true
+            - name: ca
+              mountPath: /etc/homecloud
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "uptime-kuma.fullname" . }}
+        - name: sync
+          configMap:
+            name: {{ include "uptime-kuma.fullname" . }}-sync
+        - name: ca
+          configMap:
+            name: {{ .Values.config.caConfigMapName }}
+        - name: tmp
+          emptyDir: {}

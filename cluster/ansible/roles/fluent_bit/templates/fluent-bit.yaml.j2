@@ -1,0 +1,53 @@
+# Managed by Ansible, from the fluent_bit role
+service:
+  flush: 5
+  log_level: warn
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: postgresql
+      path: /var/log/postgresql/*.log
+      db: /var/lib/fluent-bit/postgresql.db
+      read_from_head: false
+      skip_long_lines: true
+      mem_buf_limit: 8MB
+
+    - name: systemd
+      tag: host
+      path: /run/log/journal
+      systemd_filter:
+        - _SYSTEMD_UNIT=ssh.service
+        - _SYSTEMD_UNIT=fail2ban.service
+        - _SYSTEMD_UNIT=node_exporter.service
+        - _SYSTEMD_UNIT=postgres_exporter.service
+      systemd_filter_type: or
+      db: /var/lib/fluent-bit/journal.db
+      read_from_tail: true
+      mem_buf_limit: 8MB
+
+  filters:
+    - name: modify
+      match: postgresql
+      add: service postgresql
+
+    - name: lua
+      match: '*'
+      script: /etc/fluent-bit/tidy.lua
+      call: tidy_host
+
+  outputs:
+    - name: loki
+      match: '*'
+      host: loki.homecloud.internal
+      port: 443
+      tls: on
+      tls.verify: on
+      tls.ca_file: /etc/fluent-bit/homecloud-ca.crt
+      http_user: {{ (loki_push.stdout | from_json).data.username | b64decode }}
+      http_passwd: {{ (loki_push.stdout | from_json).data.password | b64decode }}
+      labels: service=$service, job=$job, level=$level, node=$node
+      remove_keys: service, job, level, node
+      drop_single_key: raw
+      compress: gzip
+      retry_limit: no_limits

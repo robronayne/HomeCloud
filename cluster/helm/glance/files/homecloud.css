@@ -1,0 +1,14 @@
+.hc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.5rem; text-align: center; }
+.hc-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(23rem, 1fr)); gap: 2rem 2.5rem; }
+.hc-service { display: flex; align-items: center; gap: 1.5rem; min-width: 0; }
+.hc-service img { width: 3.2rem; height: 3.2rem; object-fit: contain; flex-shrink: 0; }
+.hc-label { margin: 2.2rem 0 1rem; }
+.hc-chips { display: flex; flex-wrap: wrap; gap: 0.8rem 2.2rem; }
+.hc-chips > span { display: inline-flex; align-items: center; gap: 0.8rem; }
+.hc-dot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; flex-shrink: 0; background: var(--color-text-subdue); }
+.hc-up { background: var(--color-positive); }
+.hc-down { background: var(--color-negative); }
+.hc-failing { background: hsl(26, 100%, 69%); }
+.hc-bar { height: 0.5rem; margin-top: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--color-separator); }
+.hc-bar > div { height: 100%; background: var(--color-primary); }
+.hc-bar > .hc-bad { background: var(--color-negative); }

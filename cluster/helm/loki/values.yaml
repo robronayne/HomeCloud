@@ -16,6 +16,22 @@ image:
   pullPolicy: IfNotPresent
 
 # ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+# Logs from every service are deleted after this long. The scrapers' own files in the
+# importer bucket below are never deleted.
+retention: 14d
+
+# Loki keeps its data in Garage, on the SSD
+garage:
+  endpoint: garage.storage.svc.cluster.local:3900
+  region: us-east-1
+  # Created on first start. Its size limit is set by hand, see README.md
+  bucket: loki
+  # Written to this namespace by the garage chart
+  secretName: garage-creds
+
+# ==============================================================================
 # LOG IMPORTER
 # ==============================================================================
 # Loki cannot read log files from a bucket, so this copies them in
@@ -24,13 +40,9 @@ importer:
     repository: python
     tag: 3.13-slim
     pullPolicy: IfNotPresent
-  endpoint: http://garage.storage.svc.cluster.local:3900
-  region: us-east-1
   bucket: argo-logs
   # Label for these logs, to filter by in Grafana
   service: scrapers
-  # Written to this namespace by the garage chart
-  secretName: garage-creds
   intervalSeconds: 300
   resources:
     limits:
@@ -43,9 +55,9 @@ importer:
 # ==============================================================================
 # STORAGE
 # ==============================================================================
-# Kept on the microSD card of the node the pod runs on. If the card fails, the logs are
-# imported again from Garage. local-path does not enforce the size, so files/loki.yaml
-# deletes logs after a year.
+# Only the last few hours, before Loki sends them to Garage, and a copy of the search
+# index. Kept on the microSD card of the node the pod runs on. If the card fails, that is
+# all that is lost.
 persistence:
   storageClass: "local-path"
   accessModes:
@@ -59,6 +71,14 @@ persistence:
 service:
   type: ClusterIP
   port: 3100
+
+# Lets machines outside Kubernetes, such as the postgres Pi, send logs. Only sending works
+# here, and it needs the login in the loki-push secret, which is generated on install.
+# HTTPS uses the certificate from the networking chart.
+ingress:
+  host: loki.homecloud.internal
+  className: traefik
+  secretName: loki-push
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

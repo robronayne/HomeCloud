@@ -31,6 +31,14 @@ secrets:
         item: pihole-login
         field: password
 
+  # A second copy, for the Pi-hole box on the Glance home page
+  - name: pihole-admin
+    namespace: monitoring
+    data:
+      password:
+        item: pihole-login
+        field: password
+
   - name: filebrowser-admin
     namespace: apps
     data:

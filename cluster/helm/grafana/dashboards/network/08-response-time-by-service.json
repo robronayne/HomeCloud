@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Average for each service",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "s",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 12
+  },
+  "id": 8,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean",
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(sum by (service) (rate(traefik_service_request_duration_seconds_sum{protocol=\"http\"}[$__rate_interval])) / (sum by (service) (rate(traefik_service_request_duration_seconds_count{protocol=\"http\"}[$__rate_interval])) > 0), \"site\", \"$1\", \"service\", \"[^-]+-(.+?)(?:-web)?-[a-z0-9]+@.*\")",
+      "refId": "A",
+      "legendFormat": "{{`{{site}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Response Time by Service",
+  "type": "timeseries"
+}

@@ -1,0 +1,104 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "From Uptime Kuma, which checks every minute",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "fillOpacity": 75,
+        "lineWidth": 0
+      },
+      "mappings": [
+        {
+          "type": "value",
+          "options": {
+            "0": {
+              "text": "Down",
+              "color": "red",
+              "index": 0
+            },
+            "1": {
+              "text": "Up",
+              "color": "green",
+              "index": 1
+            },
+            "2": {
+              "text": "Failing",
+              "color": "orange",
+              "index": 2
+            },
+            "3": {
+              "text": "Maintenance",
+              "color": "blue",
+              "index": 3
+            }
+          }
+        }
+      ],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "red",
+            "value": null
+          },
+          {
+            "color": "green",
+            "value": 1
+          },
+          {
+            "color": "orange",
+            "value": 2
+          },
+          {
+            "color": "blue",
+            "value": 3
+          }
+        ]
+      }
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 14,
+    "w": 24,
+    "x": 0,
+    "y": 4
+  },
+  "id": 7,
+  "options": {
+    "alignValue": "center",
+    "legend": {
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": false
+    },
+    "mergeValues": true,
+    "rowHeight": 0.85,
+    "showValue": "never",
+    "tooltip": {
+      "mode": "single",
+      "sort": "none"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (monitor_name) (monitor_status{monitor_type!=\"group\"})",
+      "refId": "A",
+      "legendFormat": "{{`{{monitor_name}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "History",
+  "type": "state-timeline"
+}

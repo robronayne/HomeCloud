@@ -1,0 +1,94 @@
+---
+# The k3s nodes run Fluent Bit as a pod, from the fluent-bit chart. This installs it on
+# the Pi outside the cluster, which sends its logs to Loki over HTTPS.
+
+- name: Read the login for sending logs, created by the loki chart
+  command: kubectl get secret loki-push -n monitoring -o json
+  delegate_to: "{{ groups['master_node'][0] }}"
+  become: false
+  register: loki_push
+  changed_when: false
+  no_log: true
+
+- name: Read the certificate authority, created by the networking chart
+  command: kubectl get configmap homecloud-ca -n monitoring -o json
+  delegate_to: "{{ groups['master_node'][0] }}"
+  become: false
+  register: homecloud_ca
+  changed_when: false
+
+- name: Add the Fluent Bit signing key
+  get_url:
+    url: https://packages.fluentbit.io/fluentbit.key
+    dest: /etc/apt/keyrings/fluentbit.asc
+    mode: '0644'
+
+- name: Add the Fluent Bit repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/fluentbit.asc] https://packages.fluentbit.io/debian/{{ ansible_distribution_release }} {{ ansible_distribution_release }} main"
+    filename: fluentbit
+
+- name: Install Fluent Bit
+  apt:
+    name: fluent-bit
+    state: present
+    update_cache: yes
+
+# Its permanent address, so this keeps working when the router changes
+- name: Teach this Pi where Loki is
+  lineinfile:
+    path: /etc/hosts
+    regexp: '\sloki\.homecloud\.internal$'
+    line: "{{ hostvars[groups['master_node'][0]].node_ip }} loki.homecloud.internal"
+
+- name: Create the folder that remembers how far it has read
+  file:
+    path: /var/lib/fluent-bit
+    state: directory
+    mode: '0700'
+
+- name: Copy the certificate authority
+  copy:
+    content: "{{ (homecloud_ca.stdout | from_json).data['ca.crt'] }}"
+    dest: /etc/fluent-bit/homecloud-ca.crt
+    mode: '0644'
+  notify: Restart Fluent Bit
+
+- name: Copy the script that labels each line, shared with the fluent-bit chart
+  copy:
+    src: "{{ playbook_dir }}/../../helm/fluent-bit/files/tidy.lua"
+    dest: /etc/fluent-bit/tidy.lua
+    mode: '0644'
+  notify: Restart Fluent Bit
+
+- name: Configure Fluent Bit
+  template:
+    src: fluent-bit.yaml.j2
+    dest: /etc/fluent-bit/homecloud.yaml
+    mode: '0600'
+  no_log: true
+  notify: Restart Fluent Bit
+
+- name: Create the systemd settings folder
+  file:
+    path: /etc/systemd/system/fluent-bit.service.d
+    state: directory
+    mode: '0755'
+
+- name: Use this configuration instead of the packaged one
+  copy:
+    dest: /etc/systemd/system/fluent-bit.service.d/homecloud.conf
+    content: |
+      [Service]
+      Environment=NODE_NAME={{ inventory_hostname }}
+      ExecStart=
+      ExecStart=/opt/fluent-bit/bin/fluent-bit -c /etc/fluent-bit/homecloud.yaml
+    mode: '0644'
+  notify: Restart Fluent Bit
+
+- name: Start Fluent Bit on boot
+  systemd:
+    name: fluent-bit
+    state: started
+    enabled: yes
+    daemon_reload: yes

@@ -57,6 +57,8 @@
     mode: '0600'
     owner: postgres_exporter
 
+# This version asks for columns that PostgreSQL 17 moved, and each failed attempt adds
+# an error to the PostgreSQL log. No dashboard uses those metrics.
 - name: Create systemd service file for PostgreSQL Exporter
   copy:
     dest: /etc/systemd/system/postgres_exporter.service
@@ -69,12 +71,13 @@
       [Service]
       User=postgres_exporter
       EnvironmentFile=/etc/default/postgres_exporter
-      ExecStart=/usr/local/bin/postgres_exporter
+      ExecStart=/usr/local/bin/postgres_exporter --no-collector.stat_bgwriter
       Restart=always
 
       [Install]
       WantedBy=multi-user.target
     mode: '0644'
+  notify: Restart PostgreSQL Exporter
 
 - name: Reload systemd to recognize PostgreSQL Exporter service
   systemd:

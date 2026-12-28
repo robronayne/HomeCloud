@@ -8,17 +8,21 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 |------|------|
 | `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and the apps. Runs those pods too |
 | `worker1`–`worker3` | k3s workers. Run most pods, and keep their data on the microSD cards |
-| `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter |
+| `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter, Fluent Bit |
 
 ## What Runs Here
 
 | Service | Namespace | Deployed by | Purpose |
 |---------|-----------|-------------|---------|
 | PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
-| Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
-| Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
-| Grafana | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, and log dashboards |
-| Loki | `monitoring` | Helm | Searchable logs, currently from the scrapers, kept for a year |
+| Garage | `storage` | Helm | S3-compatible storage for logs (on the master SSD) |
+| Prometheus | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, and service metrics with 15-day retention |
+| Grafana | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, service, network, and log dashboards |
+| Loki | `monitoring` | Helm | Searchable logs from every service, kept in Garage for 14 days |
+| Fluent Bit | `monitoring`, and bare metal on `postgres` | Helm, Ansible | Sends logs to Loki |
+| Uptime Kuma | `monitoring` | Helm | Checks that every service is up |
+| ntfy, Alertmanager | `monitoring` | Helm | Alerts on your phone |
+| Glance | `monitoring` | Helm | Home page with the health of everything |
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
@@ -41,7 +45,8 @@ cluster/
 │   ├── hosts                   # Inventory: master, worker1-3, postgres
 │   ├── playbooks/              # site.yaml plus one playbook per component
 │   ├── roles/                  # common, fixed_ip, docker, k3s_master/worker, helm, coredns,
-│   │                           # node_exporter, postgres, postgres_exporter, s3_storage
+│   │                           # node_exporter, postgres, postgres_exporter, s3_storage,
+│   │                           # ssh_security, fluent_bit
 │   ├── vars/                   # secrets.yaml (vault-encrypted) + example
 │   └── README.md
 ├── helm/                       # Kubernetes deployments
@@ -50,6 +55,10 @@ cluster/
 │   ├── grafana/                # Dashboards
 │   ├── garage/                 # Object storage
 │   ├── loki/                   # Searchable logs
+│   ├── fluent-bit/             # Sends every service's logs to Loki
+│   ├── uptime-kuma/            # Checks that every service is up
+│   ├── ntfy/                   # Alerts on your phone
+│   ├── glance/                 # Home page with the health of everything
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
 │   ├── networking/             # Tailscale, names, and HTTPS
 │   ├── vaultwarden/            # Password manager
@@ -79,7 +88,14 @@ cluster/
 
  node_exporter (:9100, all nodes) ─┐
  postgres_exporter (:9187)        ─┼─► Prometheus ──► Grafana
- kubelet cAdvisor (:10250)        ─┘
+ kubelet cAdvisor (:10250)        ─┤
+ kube-state-metrics, services     ─┤
+ Uptime Kuma (checks every minute)─┘
+
+ Logs of every pod, k3s, SSH, PostgreSQL ──► Fluent Bit ──► Loki ──► Garage bucket loki
+
+ Prometheus ──► Alertmanager ──► ntfy ──► your phone
+ Prometheus, Loki, Pi-hole ──► Glance (home page)
 ```
 
 ## Getting Started
@@ -123,11 +139,13 @@ helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
 helm upgrade --install loki ./helm/loki -n monitoring
+helm upgrade --install fluent-bit ./helm/fluent-bit -n monitoring
 # Then set up the VPN gateway: helm/gluetun/README.md
 # Then Tailscale and the service names: helm/networking/README.md
 # Then the password manager: helm/vaultwarden/README.md
 # Then ad blocking: helm/pihole/README.md
 # Then the apps: helm/filebrowser/README.md and helm/syncthing/README.md
+# Then the home page and uptime checks: helm/uptime-kuma/README.md and helm/glance/README.md
 ```
 
 ### 5. Scraper image
@@ -138,6 +156,9 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 
 | Service | URL |
 |---------|-----|
+| Glance | https://glance.homecloud.internal. Start here |
+| Uptime Kuma | https://uptime-kuma.homecloud.internal |
+| ntfy | https://ntfy.homecloud.internal |
 | Vaultwarden | https://vaultwarden.homecloud.internal |
 | Grafana | https://grafana.homecloud.internal (login in Vaultwarden) |
 | Garage S3 API | https://garage.homecloud.internal |

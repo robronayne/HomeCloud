@@ -19,6 +19,11 @@ spec:
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
+      # If its Pi goes down, move after 30 seconds instead of 5 minutes, since alerts
+      # reach your phone through here
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
       containers:
         - name: gluetun
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

@@ -12,15 +12,20 @@ common:
     kvstore:
       store: inmemory
   storage:
-    filesystem:
-      chunks_directory: /loki/chunks
-      rules_directory: /loki/rules
+    s3:
+      endpoint: ${GARAGE_ENDPOINT}
+      region: ${GARAGE_REGION}
+      bucketnames: ${LOKI_BUCKET}
+      access_key_id: ${GARAGE_ACCESS_KEY}
+      secret_access_key: ${GARAGE_SECRET_KEY}
+      s3forcepathstyle: true
+      insecure: true
 
 schema_config:
   configs:
     - from: "2025-01-01"
       store: tsdb
-      object_store: filesystem
+      object_store: s3
       schema: v13
       index:
         prefix: index_
@@ -29,11 +34,17 @@ schema_config:
 limits_config:
   # The first import includes logs from before Loki was installed
   reject_old_samples: false
-  retention_period: 365d
+  # Counted from the time of each line. See "Storage" in README.md before raising it
+  retention_period: ${RETENTION}
+  # Every line already has a service and level label
+  discover_service_name: []
+  discover_log_levels: false
+  # Lets Grafana show how much each service logs
+  volume_enabled: true
 
 compactor:
   retention_enabled: true
-  delete_request_store: filesystem
+  delete_request_store: s3
 
 query_range:
   results_cache:

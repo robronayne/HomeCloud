@@ -1,0 +1,65 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Data sent and received inside the cluster",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "Bps",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 37
+  },
+  "id": 14,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "topk(8, sum by (pod) (rate(container_network_transmit_bytes_total{job=\"kubelet\", pod!=\"\"}[$__rate_interval]) + rate(container_network_receive_bytes_total{job=\"kubelet\", pod!=\"\"}[$__rate_interval])))",
+      "refId": "A",
+      "legendFormat": "{{`{{pod}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Busiest Pods",
+  "type": "timeseries"
+}

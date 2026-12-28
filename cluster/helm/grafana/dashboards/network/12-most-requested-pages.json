@@ -1,0 +1,103 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Requests"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 28
+  },
+  "id": 12,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "Requests",
+        "desc": true
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "topk(15, sum by (RequestHost, RequestPath) (count_over_time({service=\"traefik\", job=\"access\"} | json [$__range])))",
+      "refId": "A",
+      "queryType": "instant"
+    }
+  ],
+  "title": "Most Requested Pages",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "RequestHost": "Service",
+          "RequestPath": "Page",
+          "Value #A": "Requests"
+        },
+        "indexByName": {
+          "RequestHost": 0,
+          "RequestPath": 1,
+          "Value #A": 2
+        }
+      }
+    }
+  ]
+}

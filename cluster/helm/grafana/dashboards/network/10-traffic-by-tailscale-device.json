@@ -1,0 +1,72 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Up is from the device to the cluster, and down is from the cluster to the device",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "Bps"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 20
+  },
+  "id": 10,
+  "options": {
+    "legend": {
+      "calcs": [],
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (device) (rate(tailnet_device_received_bytes_total[$__rate_interval]))",
+      "refId": "A",
+      "legendFormat": "{{`{{device}}`}} up",
+      "interval": "1m"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "-sum by (device) (rate(tailnet_device_sent_bytes_total[$__rate_interval]))",
+      "refId": "B",
+      "legendFormat": "{{`{{device}}`}} down",
+      "interval": "1m"
+    }
+  ],
+  "title": "Traffic by Tailscale Device",
+  "type": "timeseries"
+}

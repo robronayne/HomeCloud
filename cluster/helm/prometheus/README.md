@@ -7,6 +7,8 @@ Prometheus monitoring system and time series database for the Raspberry Pi Kuber
 This chart deploys Prometheus with:
 - Metrics collection from all cluster nodes (Node Exporter)
 - PostgreSQL database monitoring (PostgreSQL Exporter)
+- Pod, deployment, scheduled job, and secret status (kube-state-metrics)
+- Metrics from Traefik, Tailscale, Uptime Kuma, Garage, Loki, Fluent Bit, CoreDNS, and cert-manager
 - Configurable scrape targets
 - Persistent storage for metrics
 - 15-day retention policy, capped at 2.5 GB
@@ -90,6 +92,33 @@ config:
         - postgres:9187
 ```
 
+Services in the cluster are listed under `podScrapeConfigs`. Prometheus finds their pods by label, so their addresses can change:
+
+```yaml
+config:
+  podScrapeConfigs:
+    - jobName: garage
+      namespace: storage
+      podLabel: app.kubernetes.io/name=garage
+      port: 3903
+      keepMetrics: api_s3_.*|block_.*
+```
+
+`keepMetrics` is optional, and saves space by dropping everything else. `basicAuthSecret` is for services that need a login, such as Uptime Kuma. Its secret can arrive later, and Prometheus starts without it.
+
+### Alerts
+
+Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
+
+For passwords and keys with an expiry date, add a line to `expiryReminders`. You get an alert 30 days ahead:
+
+```yaml
+expiryReminders:
+  - name: Docker Hub token
+    expires: "2027-06-30"
+    help: "Create a new one and update dockerhub-login in Vaultwarden."
+```
+
 ### Storage Configuration
 
 ```yaml
@@ -169,7 +198,7 @@ http://prometheus.monitoring.svc.cluster.local:9090
 up
 ```
 
-Expected output:
+Every line should end in `1`. Some of the output:
 ```
 up{instance="postgres:9187", job="postgres"} 1
 up{instance="postgres:9100", job="raspberry-pi-nodes"} 1
@@ -219,6 +248,8 @@ config:
       targets:
         - my-app:8080
 ```
+
+For a pod, add it to `podScrapeConfigs` instead, as shown in [Scrape Targets](#scrape-targets).
 
 Then upgrade:
 

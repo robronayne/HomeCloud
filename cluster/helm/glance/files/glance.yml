@@ -1,0 +1,405 @@
+# Glance fills in the names in capitals from the pod's environment, which is set in
+# templates/deployment.yaml.
+# Everything here comes from inside the cluster. Keep it that way: no news, weather, or
+# icons from other websites.
+server:
+  port: 8080
+  proxied: true
+  assets-path: /app/assets
+
+branding:
+  app-name: HomeCloud
+  logo-text: H
+  hide-footer: true
+
+# Kanagawa Dark, from Glance's list of themes. Green for "up" is Kanagawa's own green,
+# since the theme would otherwise use its yellow for that too.
+theme:
+  background-color: 240 13 14
+  primary-color: 51 33 68
+  positive-color: 89 38 58
+  negative-color: 358 100 68
+  contrast-multiplier: 1.2
+  disable-picker: true
+  custom-css-file: /assets/homecloud.css
+
+pages:
+  - name: HomeCloud
+    width: wide
+    hide-desktop-navigation: true
+    head-widgets:
+      - type: custom-api
+        title: Overview
+        hide-header: true
+        cache: 30s
+        url: ${PROMETHEUS_URL}/api/v1/query
+        parameters:
+          query: >-
+            label_replace(count(max by (monitor_name) (monitor_status{monitor_type!="group"} == 1)) or vector(0), "is", "up", "", "")
+            or label_replace(count(max by (monitor_name) (monitor_status{monitor_type!="group"})) or vector(0), "is", "services", "", "")
+            or label_replace(sum(kube_node_status_condition{condition="Ready", status="true"}) or vector(0), "is", "nodes_ready", "", "")
+            or label_replace(count(kube_node_info) or vector(0), "is", "nodes", "", "")
+            or label_replace(sum(kube_pod_status_ready{condition="true"}) or vector(0), "is", "pods_ready", "", "")
+            or label_replace(count(kube_pod_status_phase{phase=~"Pending|Running|Failed|Unknown"} == 1) or vector(0), "is", "pods", "", "")
+            or label_replace(avg(max by (monitor_name) (monitor_uptime_ratio{monitor_type!="group", window="30d"})) * 100 or vector(0), "is", "uptime", "", "")
+            or label_replace(sum(increase(kube_pod_container_status_restarts_total[24h])) or vector(0), "is", "restarts", "", "")
+            or label_replace(sum(increase(traefik_entrypoint_requests_total{entrypoint="websecure"}[24h])) or vector(0), "is", "requests", "", "")
+        subrequests:
+          errors:
+            url: ${LOKI_URL}/loki/api/v1/query
+            parameters:
+              query: sum(count_over_time({level="ERROR"} [24h]))
+        template: |
+          {{ $j := .JSON }}
+          {{ $up := $j.Int `data.result.#(metric.is=="up").value.1` }}
+          {{ $services := $j.Int `data.result.#(metric.is=="services").value.1` }}
+          {{ $nodesReady := $j.Int `data.result.#(metric.is=="nodes_ready").value.1` }}
+          {{ $nodes := $j.Int `data.result.#(metric.is=="nodes").value.1` }}
+          {{ $podsReady := $j.Int `data.result.#(metric.is=="pods_ready").value.1` }}
+          {{ $pods := $j.Int `data.result.#(metric.is=="pods").value.1` }}
+          {{ $restarts := $j.Float `data.result.#(metric.is=="restarts").value.1` }}
+          <div class="hc-tiles">
+            <a class="hc-tile" href="https://uptime-kuma.${DOMAIN}" target="_blank" rel="noreferrer">
+              <div class="size-h2 {{ if and (gt $services 0) (eq $up $services) }}color-positive{{ else }}color-negative{{ end }}">{{ $up }} / {{ $services }}</div>
+              <div class="size-h6">SERVICES UP</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/services-health" target="_blank" rel="noreferrer">
+              <div class="size-h2 color-highlight">{{ $j.Float `data.result.#(metric.is=="uptime").value.1` | printf "%.2f" }}%</div>
+              <div class="size-h6">UPTIME, 30 DAYS</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/k8s-metrics" target="_blank" rel="noreferrer">
+              <div class="size-h2 {{ if and (gt $nodes 0) (eq $nodesReady $nodes) }}color-positive{{ else }}color-negative{{ end }}">{{ $nodesReady }} / {{ $nodes }}</div>
+              <div class="size-h6">NODES READY</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/k8s-metrics" target="_blank" rel="noreferrer">
+              <div class="size-h2 {{ if and (gt $pods 0) (ge $podsReady $pods) }}color-positive{{ else }}color-negative{{ end }}">{{ $podsReady }} / {{ $pods }}</div>
+              <div class="size-h6">PODS READY</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/services-health" target="_blank" rel="noreferrer">
+              <div class="size-h2 color-highlight">{{ printf "%.0f" $restarts }}</div>
+              <div class="size-h6">RESTARTS TODAY</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/logs?var-level=ERROR&from=now-24h&to=now" target="_blank" rel="noreferrer">
+              <div class="size-h2 color-highlight">{{ (.Subrequest "errors").JSON.Int "data.result.0.value.1" | formatApproxNumber }}</div>
+              <div class="size-h6">LOG ERRORS TODAY</div>
+            </a>
+            <a class="hc-tile" href="https://grafana.${DOMAIN}/d/network-traffic" target="_blank" rel="noreferrer">
+              <div class="size-h2 color-highlight">{{ $j.Float `data.result.#(metric.is=="requests").value.1` | toInt | formatApproxNumber }}</div>
+              <div class="size-h6">WEB REQUESTS TODAY</div>
+            </a>
+          </div>
+
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Capacity
+            title-url: https://grafana.${DOMAIN}/d/machine-metrics
+            cache: 1m
+            url: ${PROMETHEUS_URL}/api/v1/query
+            # Of the whole cluster. "who" names a Pi only for the worst case
+            parameters:
+              query: >-
+                label_replace(100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))), "is", "1 Processor", "", "")
+                or label_replace(100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)), "is", "2 Memory", "", "")
+                or label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint="/mnt/ssd"} / node_filesystem_size_bytes{mountpoint="/mnt/ssd"}), "is", "3 SSD", "", "")
+                or label_replace(label_replace(topk(1, 100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})), "is", "4 Fullest microSD", "", ""), "who", "$1", "instance", "(.*):.*")
+                or label_replace(label_replace(topk(1, max by (instance) (node_thermal_zone_temp)), "is", "5 Hottest Pi", "", ""), "who", "$1", "instance", "(.*):.*")
+            template: |
+              <ul class="list list-gap-14">
+              {{ range sortByString "metric.is" "asc" (.JSON.Array "data.result") }}
+                {{ $value := .Float "value.1" }}
+                {{ $name := .String "metric.is" | trimPrefix "1 " | trimPrefix "2 " | trimPrefix "3 " | trimPrefix "4 " | trimPrefix "5 " }}
+                {{ $limit := 85.0 }}{{ if eq $name "Hottest Pi" }}{{ $limit = 75.0 }}{{ end }}
+                <li>
+                  <div class="flex justify-between">
+                    <span>{{ $name }}{{ if .String "metric.who" }} <span class="color-subdue">{{ .String "metric.who" }}</span>{{ end }}</span>
+                    <span class="{{ if ge $value $limit }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" $value }}{{ if eq $name "Hottest Pi" }}°C{{ else }}%{{ end }}</span>
+                  </div>
+                  <div class="hc-bar"><div class="{{ if ge $value $limit }}hc-bad{{ end }}" style="width: {{ printf "%.0f" $value }}%"></div></div>
+                </li>
+              {{ end }}
+              </ul>
+
+          - type: custom-api
+            title: Tailscale
+            title-url: https://grafana.${DOMAIN}/d/network-traffic
+            cache: 1m
+            url: ${PROMETHEUS_URL}/api/v1/query
+            parameters:
+              query: max by (device, os) (tailnet_device_online)
+            subrequests:
+              traffic:
+                url: ${PROMETHEUS_URL}/api/v1/query
+                parameters:
+                  query: sum by (device) (increase(tailnet_device_received_bytes_total[24h]) + increase(tailnet_device_sent_bytes_total[24h])) / 1e6
+              direct:
+                url: ${PROMETHEUS_URL}/api/v1/query
+                parameters:
+                  query: max by (device) (tailnet_device_direct)
+            template: |
+              {{ $traffic := (.Subrequest "traffic").JSON }}
+              {{ $direct := (.Subrequest "direct").JSON }}
+              <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+              {{ range sortByInt "value.1" "desc" (.JSON.Array "data.result") }}
+                {{ $device := .String "metric.device" }}
+                {{ $online := eq (.Int "value.1") 1 }}
+                {{ $megabytes := $traffic.Float (printf `data.result.#(metric.device==%q).value.1` $device) }}
+                <li>
+                  <div class="flex justify-between">
+                    <span class="{{ if $online }}color-highlight{{ else }}color-subdue{{ end }} text-truncate">{{ $device }}</span>
+                    <span class="hc-dot {{ if $online }}hc-up{{ end }}" title="{{ if $online }}Online{{ else }}Offline{{ end }}"></span>
+                  </div>
+                  <ul class="list-horizontal-text size-h6">
+                    <li>{{ .String "metric.os" }}</li>
+                    <li>{{ if ge $megabytes 1000.0 }}{{ div $megabytes 1000.0 | printf "%.1f" }} GB{{ else }}{{ printf "%.0f" $megabytes }} MB{{ end }} today</li>
+                    {{ if $online }}<li>{{ if eq ($direct.Int (printf `data.result.#(metric.device==%q).value.1` $device)) 1 }}direct{{ else }}relayed or idle{{ end }}</li>{{ end }}
+                  </ul>
+                </li>
+              {{ else }}
+                <li>No devices found</li>
+              {{ end }}
+              </ul>
+
+          - type: dns-stats
+            title: Pi-hole
+            title-url: https://pihole.${DOMAIN}/admin
+            service: pihole-v6
+            url: ${PIHOLE_URL}
+            password: ${PIHOLE_PASSWORD}
+            cache: 2m
+
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Needs Attention
+            cache: 30s
+            url: ${PROMETHEUS_URL}/api/v1/query
+            # Each part returns only what is wrong
+            parameters:
+              query: >-
+                label_replace(label_replace(max by (monitor_name) (monitor_status{monitor_type!="group"}) == 0, "what", "$1", "monitor_name", "(.*)"), "problem", "is down", "", "")
+                or label_replace(label_replace(sum by (node) (kube_node_status_condition{condition="Ready", status="true"}) == 0, "what", "$1", "node", "(.*)"), "problem", "is not ready in Kubernetes", "", "")
+                or label_replace(label_replace(max by (pod) (max_over_time(kube_pod_status_ready{condition="false"}[1m]) == 1 and on (pod, namespace) min_over_time(kube_pod_status_ready{condition="false"}[5m]) == 1 unless on (pod, namespace) kube_pod_status_phase{phase="Succeeded"} == 1), "what", "$1", "pod", "(.*)"), "problem", "has not been ready for 5 minutes", "", "")
+                or label_replace(label_replace(sum by (pod) (increase(kube_pod_container_status_restarts_total[1h])) > 3, "what", "$1", "pod", "(.*)"), "problem", "keeps restarting", "", "")
+                or label_replace(label_replace(max by (name) (time() - argo_cronworkflow_last_scheduled_time) > 7200, "what", "$1", "name", "argo-workflows-(.*)"), "problem", "has not run for 2 hours", "", "")
+                or label_replace(label_replace(max by (name) (increase(argo_cronworkflow_failed[3h])) >= 2, "what", "$1", "name", "argo-workflows-(.*)"), "problem", "keeps failing", "", "")
+                or label_replace(label_replace(min by (name) (externalsecret_condition{type="Ready"}) == 0, "what", "$1", "name", "(.*)"), "problem", "secret is not syncing from Vaultwarden", "", "")
+                or label_replace(label_replace(min by (name) (certmanager_certificate_expiration_timestamp_seconds) - time() < 1814400, "what", "$1", "name", "(.*)"), "problem", "certificate was not renewed on time", "", "")
+                or label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/ssd"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/ssd"}) > 85, "what", "$1 $2", "instance", "(.*):.*"), "problem", "disk is over 85% full", "", "")
+                or label_replace(label_replace(100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10, "what", "$1", "instance", "(.*):.*"), "problem", "is almost out of memory", "", "")
+                or label_replace(label_replace(max by (instance) (node_thermal_zone_temp) > 80, "what", "$1", "instance", "(.*):.*"), "problem", "is over 80°C and slowing down", "", "")
+                or label_replace(label_replace(max by (job, instance) (up) == 0, "what", "$1", "job", "(.*)"), "problem", "is not sending metrics", "", "")
+                or label_replace(label_replace(absent(monitor_status), "what", "Uptime Kuma", "", ""), "problem", "is not reporting", "", "")
+                or label_replace(label_replace(absent(kube_node_info), "what", "kube-state-metrics", "", ""), "problem", "is not reporting", "", "")
+            template: |
+              {{ $problems := .JSON.Array "data.result" }}
+              {{ if eq (len $problems) 0 }}
+                <div class="flex items-center gap-10"><span class="hc-dot hc-up"></span><span class="color-highlight">Nothing. Everything is working.</span></div>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="8">
+                {{ range $problems }}
+                  <li class="flex items-center gap-10"><span class="hc-dot hc-down"></span><span><span class="color-highlight">{{ .String "metric.what" }}</span> {{ .String "metric.problem" }}</span></li>
+                {{ end }}
+                </ul>
+              {{ end }}
+
+          - type: custom-api
+            title: Services
+            title-url: https://uptime-kuma.${DOMAIN}
+            cache: 30s
+            url: ${PROMETHEUS_URL}/api/v1/query
+            # 1 is up, 0 is down, 2 is failing but not yet called down
+            parameters:
+              query: >-
+                label_replace(max by (monitor_name) (monitor_status), "key", "$1", "monitor_name", "(.*)")
+                or label_replace(max by (deployment) (kube_deployment_status_replicas_available > bool 0), "key", "$1", "deployment", "(.*)")
+                or label_replace(max by (daemonset) (kube_daemonset_status_number_ready >= bool kube_daemonset_status_desired_number_scheduled), "key", "$1", "daemonset", "(.*)")
+            subrequests:
+              uptime:
+                url: ${PROMETHEUS_URL}/api/v1/query
+                parameters:
+                  query: max by (monitor_name) (monitor_uptime_ratio{window="1d"}) * 100
+              response:
+                url: ${PROMETHEUS_URL}/api/v1/query
+                parameters:
+                  query: max by (monitor_name) (monitor_response_time >= 0)
+              # What to show, from files/services.json
+              list:
+                url: http://localhost:8080/assets/services.json
+            template: |
+              {{ $status := .JSON }}
+              {{ $list := (.Subrequest "list").JSON }}
+              {{ $uptime := (.Subrequest "uptime").JSON }}
+              {{ $response := (.Subrequest "response").JSON }}
+              <div class="hc-services">
+              {{ range $list.Array "services" }}
+                {{ $key := .String "key" }}
+                {{ $path := printf `data.result.#(metric.key==%q).value.1` $key }}
+                {{ $by := printf `data.result.#(metric.monitor_name==%q).value.1` $key }}
+                <a class="hc-service" href="https://{{ .String "link" }}.${DOMAIN}{{ .String "path" }}" target="_blank" rel="noreferrer">
+                  <img src="/assets/{{ .String "icon" }}.svg" alt="" loading="lazy">
+                  <div class="min-width-0 grow">
+                    <div class="flex justify-between items-center">
+                      <span class="size-h4 color-highlight text-truncate">{{ $key }}</span>
+                      <span class="hc-dot {{ if $status.Exists $path }}{{ if eq ($status.Int $path) 1 }}hc-up{{ else if eq ($status.Int $path) 0 }}hc-down{{ else }}hc-failing{{ end }}{{ end }}"></span>
+                    </div>
+                    <div class="size-h6 text-truncate">{{ .String "about" }}</div>
+                    <ul class="list-horizontal-text size-h6">
+                      {{ if $uptime.Exists $by }}<li>{{ $uptime.Float $by | printf "%.1f" }}% up</li>{{ end }}
+                      {{ if $response.Exists $by }}<li>{{ $response.Float $by | printf "%.0f" }} ms</li>{{ end }}
+                    </ul>
+                  </div>
+                </a>
+              {{ end }}
+              </div>
+              <div class="size-h6 hc-label">BEHIND THE SCENES</div>
+              <div class="hc-chips">
+              {{ range $list.Array "background" }}
+                {{ $path := printf `data.result.#(metric.key==%q).value.1` (.String "key") }}
+                <span><span class="hc-dot {{ if $status.Exists $path }}{{ if eq ($status.Int $path) 1 }}hc-up{{ else if eq ($status.Int $path) 0 }}hc-down{{ else }}hc-failing{{ end }}{{ end }}"></span>{{ if .Exists "name" }}{{ .String "name" }}{{ else }}{{ .String "key" }}{{ end }}</span>
+              {{ end }}
+              </div>
+              <div class="size-h6 hc-label">MACHINES</div>
+              <div class="hc-chips">
+              {{ range $list.Array "machines" }}
+                {{ $path := printf `data.result.#(metric.key==%q).value.1` (.String "key") }}
+                <span><span class="hc-dot {{ if $status.Exists $path }}{{ if eq ($status.Int $path) 1 }}hc-up{{ else if eq ($status.Int $path) 0 }}hc-down{{ else }}hc-failing{{ end }}{{ end }}"></span>{{ .String "key" }}</span>
+              {{ end }}
+              </div>
+
+          - type: split-column
+            max-columns: 2
+            widgets:
+              - type: custom-api
+                title: Log Errors Today
+                title-url: https://grafana.${DOMAIN}/d/logs?var-level=ERROR&from=now-24h&to=now
+                cache: 5m
+                url: ${LOKI_URL}/loki/api/v1/query
+                parameters:
+                  query: topk(8, sum by (service) (count_over_time({level="ERROR"} [24h])))
+                template: |
+                  <ul class="list list-gap-10">
+                  {{ range sortByInt "value.1" "desc" (.JSON.Array "data.result") }}
+                    <li class="flex justify-between">
+                      <a class="text-truncate" href="https://grafana.${DOMAIN}/d/logs?var-service={{ .String "metric.service" }}&var-level=ERROR&from=now-24h&to=now" target="_blank" rel="noreferrer">{{ .String "metric.service" }}</a>
+                      <span class="color-highlight">{{ .Int "value.1" | formatNumber }}</span>
+                    </li>
+                  {{ else }}
+                    <li>No errors</li>
+                  {{ end }}
+                  </ul>
+
+              - type: custom-api
+                title: Web Requests Today
+                title-url: https://grafana.${DOMAIN}/d/network-traffic
+                cache: 5m
+                url: ${LOKI_URL}/loki/api/v1/query
+                parameters:
+                  query: topk(8, sum by (RequestHost) (count_over_time({service="traefik", job="access"} | json [24h])))
+                template: |
+                  <ul class="list list-gap-10">
+                  {{ range sortByInt "value.1" "desc" (.JSON.Array "data.result") }}
+                    <li class="flex justify-between">
+                      <span class="text-truncate">{{ .String "metric.RequestHost" | trimSuffix ".${DOMAIN}" }}</span>
+                      <span class="color-highlight">{{ .Int "value.1" | formatNumber }}</span>
+                    </li>
+                  {{ else }}
+                    <li>No requests</li>
+                  {{ end }}
+                  </ul>
+
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Scheduled Jobs
+            title-url: https://grafana.${DOMAIN}/d/services-health
+            cache: 1m
+            url: ${PROMETHEUS_URL}/api/v1/query
+            parameters:
+              query: max by (name) (argo_cronworkflow_last_scheduled_time)
+            subrequests:
+              failed:
+                url: ${PROMETHEUS_URL}/api/v1/query
+                parameters:
+                  query: max by (name) (increase(argo_cronworkflow_failed[24h]))
+            template: |
+              {{ $failed := (.Subrequest "failed").JSON }}
+              <ul class="list list-gap-10">
+              {{ range sortByString "metric.name" "asc" (.JSON.Array "data.result") }}
+                {{ $name := .String "metric.name" }}
+                {{ $failures := $failed.Float (printf `data.result.#(metric.name==%q).value.1` $name) }}
+                <li>
+                  <div class="color-highlight text-truncate">{{ $name | trimPrefix "argo-workflows-" }}</div>
+                  <ul class="list-horizontal-text size-h6">
+                    <li>ran <span {{ .Int "value.1" | printf "%d" | parseTime "unix" | toRelativeTime }}></span> ago</li>
+                    <li class="{{ if ge $failures 0.5 }}color-negative{{ end }}">{{ printf "%.0f" $failures }} failed today</li>
+                  </ul>
+                </li>
+              {{ else }}
+                <li>No jobs found</li>
+              {{ end }}
+              </ul>
+
+          - type: custom-api
+            title: Storage
+            cache: 5m
+            url: ${PROMETHEUS_URL}/api/v1/query
+            parameters:
+              query: >-
+                label_replace(node_filesystem_avail_bytes{mountpoint="/mnt/ssd"} / 1e9, "is", "ssd", "", "")
+                or label_replace(sum(increase(loki_distributor_bytes_received_total[24h])) / 1e6, "is", "logs", "", "")
+                or label_replace(sum(prometheus_tsdb_storage_blocks_bytes) / 1e6, "is", "metrics", "", "")
+                or label_replace(sum(pg_database_size_bytes) / 1e6, "is", "database", "", "")
+            template: |
+              {{ $j := .JSON }}
+              <ul class="list list-gap-10">
+                <li class="flex justify-between"><span>SSD free</span><span class="color-highlight">{{ $j.Float `data.result.#(metric.is=="ssd").value.1` | printf "%.0f" }} GB</span></li>
+                <li class="flex justify-between"><span>New logs today</span><span class="color-highlight">{{ $j.Float `data.result.#(metric.is=="logs").value.1` | printf "%.0f" }} MB</span></li>
+                <li class="flex justify-between"><span>Metrics</span><span class="color-highlight">{{ $j.Float `data.result.#(metric.is=="metrics").value.1` | printf "%.0f" }} MB</span></li>
+                <li class="flex justify-between"><span>PostgreSQL</span><span class="color-highlight">{{ $j.Float `data.result.#(metric.is=="database").value.1` | printf "%.0f" }} MB</span></li>
+              </ul>
+
+          - type: custom-api
+            title: Security
+            cache: 5m
+            url: ${PROMETHEUS_URL}/api/v1/query
+            parameters:
+              query: >-
+                label_replace((min(certmanager_certificate_expiration_timestamp_seconds{name="homecloud-tls"}) - time()) / 86400, "is", "certificate", "", "")
+                or label_replace(sum(externalsecret_condition{type="Ready"}), "is", "synced", "", "")
+                or label_replace(count(externalsecret_condition{type="Ready"}), "is", "secrets", "", "")
+            subrequests:
+              ssh:
+                url: ${LOKI_URL}/loki/api/v1/query
+                parameters:
+                  query: sum(count_over_time({service="fail2ban"} |~ "\\] Ban " [24h]))
+            template: |
+              {{ $j := .JSON }}
+              {{ $days := $j.Float `data.result.#(metric.is=="certificate").value.1` }}
+              {{ $synced := $j.Int `data.result.#(metric.is=="synced").value.1` }}
+              {{ $secrets := $j.Int `data.result.#(metric.is=="secrets").value.1` }}
+              <ul class="list list-gap-10">
+                <li class="flex justify-between"><span>HTTPS certificate</span><span class="{{ if lt $days 21.0 }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" $days }} days</span></li>
+                <li class="flex justify-between"><span>Secrets synced</span><span class="{{ if eq $synced $secrets }}color-highlight{{ else }}color-negative{{ end }}">{{ $synced }} / {{ $secrets }}</span></li>
+                <li class="flex justify-between"><span>SSH blocks today</span><span class="color-highlight">{{ (.Subrequest "ssh").JSON.Int "data.result.0.value.1" }}</span></li>
+              </ul>
+
+          - type: bookmarks
+            title: Dashboards
+            groups:
+              - links:
+                  - title: Services - Health
+                    url: https://grafana.${DOMAIN}/d/services-health
+                  - title: Services - Logs
+                    url: https://grafana.${DOMAIN}/d/logs
+                  - title: Network - Traffic
+                    url: https://grafana.${DOMAIN}/d/network-traffic
+                  - title: Kubernetes - Cluster Metrics
+                    url: https://grafana.${DOMAIN}/d/k8s-metrics
+                  - title: Raspberry Pi - Machine Metrics
+                    url: https://grafana.${DOMAIN}/d/machine-metrics
+                  - title: PostgreSQL - Database Metrics
+                    url: https://grafana.${DOMAIN}/d/postgres-metrics
+                  - title: Uptime Kuma
+                    url: https://uptime-kuma.${DOMAIN}

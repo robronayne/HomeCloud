@@ -1,0 +1,16 @@
+apiVersion: v2
+name: fluent-bit
+description: Sends the logs of every pod and Pi to Loki
+type: application
+version: 0.1.0
+appVersion: "5.2.2"
+keywords:
+  - logs
+  - fluent-bit
+  - loki
+  - observability
+maintainers:
+  - name: HomeCloud
+home: https://fluentbit.io/
+sources:
+  - https://github.com/fluent/fluent-bit

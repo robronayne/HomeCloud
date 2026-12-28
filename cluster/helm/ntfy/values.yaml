@@ -1,0 +1,93 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: notifications
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: binwiederhier/ntfy
+  tag: v2.39.0
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # What the phone subscribes to
+  topic: homecloud
+  # Generated on first install: a password for the phone, and a token for senders
+  loginSecretName: ntfy-login
+  username: phone
+  # Apple only accepts pushes from the maker of the app, so ntfy.sh has to wake an
+  # iPhone. It gets a scrambled topic name and a message number, never the message.
+  upstreamUrl: https://ntfy.sh
+  # How long a phone that was off can still collect a message
+  cacheDuration: 72h
+
+# This namespace reaches the internet only through ProtonVPN
+proxy:
+  url: http://gluetun.vpn.svc.cluster.local:8888
+  noProxy: localhost,127.0.0.1,.svc.cluster.local
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+service:
+  type: ClusterIP
+  port: 8080
+
+# HTTPS uses the certificate from the networking chart
+ingress:
+  host: ntfy.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "250m"
+    memory: "128Mi"
+  requests:
+    cpu: "10m"
+    memory: "32Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# Prefers the workers, but can run on the master if none is free
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist
+
+# If its Pi goes down, move after 30 seconds instead of 5 minutes, to report it
+tolerations:
+  - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+  - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}

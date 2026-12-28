@@ -1,0 +1,71 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "cert-manager renews each certificate 30 days early, so less than that means renewal is failing",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "mappings": [],
+      "noValue": "-",
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "red",
+            "value": null
+          },
+          {
+            "color": "orange",
+            "value": 1209600
+          },
+          {
+            "color": "green",
+            "value": 2160000
+          }
+        ]
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 16,
+    "y": 0
+  },
+  "id": 5,
+  "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+      "values": false,
+      "calcs": [
+        "lastNotNull"
+      ],
+      "fields": ""
+    },
+    "textMode": "auto"
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "min(certmanager_certificate_expiration_timestamp_seconds) - time()",
+      "refId": "A",
+      "interval": "1m"
+    }
+  ],
+  "title": "Certificate Expires In",
+  "type": "stat"
+}

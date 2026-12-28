@@ -1,0 +1,85 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Per minute. Retries are normal while Loki restarts, and nothing is lost",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "unit": "short",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 42
+  },
+  "id": 15,
+  "options": {
+    "legend": {
+      "calcs": [
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (instance) (rate(fluentbit_output_retries_total[$__rate_interval])) * 60",
+      "refId": "A",
+      "legendFormat": "{{`{{instance}}`}} retried",
+      "interval": "1m"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (instance) (rate(fluentbit_output_dropped_records_total[$__rate_interval])) * 60",
+      "refId": "B",
+      "legendFormat": "{{`{{instance}}`}} dropped",
+      "interval": "1m"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum(rate(loki_discarded_samples_total[$__rate_interval])) * 60",
+      "refId": "C",
+      "legendFormat": "Refused by Loki",
+      "interval": "1m"
+    }
+  ],
+  "title": "Logs Not Delivered",
+  "type": "timeseries"
+}

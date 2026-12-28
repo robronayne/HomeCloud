@@ -1,0 +1,75 @@
+# ntfy Helm Chart
+
+[ntfy](https://ntfy.sh/) sends alerts from the cluster to your phone. Its web page is **https://ntfy.homecloud.internal**.
+
+```
+Prometheus ──► Alertmanager ──┐
+Uptime Kuma ──────────────────┴─► ntfy ──► ntfy.sh ──► Apple ──► iPhone
+                                    ▲     ("wake up")               │
+                                    └── reads the message, over Tailscale
+```
+
+## What You Get Alerts For
+
+| Alert | When | Repeats |
+|---|---|---|
+| A Pi is down | No answer for 3 minutes. All five Pis | Every hour |
+| Kubernetes is not working on a Pi | 5 minutes, while the Pi itself is on | Every hour |
+| A Pi is too hot | Over 75°C for 2 minutes | Every hour |
+| A certificate did not renew | Under 21 days left. They normally renew at 30 | Every 3 days |
+| A password or key on your list expires | Under 30 days left | Every 3 days |
+| Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | Once |
+
+You also get a message when each one is over. The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the list is `expiryReminders` in the [Prometheus values](../prometheus/values.yaml).
+
+**What it cannot tell you:** if the power or internet at home goes out, or every Pi is down, nothing is left to send an alert.
+
+## Installation
+
+Needs [networking](../networking/README.md) and [gluetun](../gluetun/README.md). Run these from `cluster/`:
+
+```bash
+helm upgrade --install ntfy ./helm/ntfy -n monitoring
+kubectl rollout restart -n monitoring deploy/uptime-kuma   # Only if it was installed first
+```
+
+The logins are generated on the first install. Copy the phone's password into a Vaultwarden item. The username is `phone`:
+
+```bash
+kubectl get secret -n monitoring ntfy-login -o jsonpath='{.data.password}' | base64 -d | pbcopy
+```
+
+## Setting Up an iPhone
+
+1. Set up [Tailscale and the certificate](../networking/README.md#other-devices). In Safari, https://ntfy.homecloud.internal should open without a warning
+2. In the Tailscale app's settings, turn on **VPN On Demand**, so that it is on when an alert arrives
+3. Install **ntfy** from the App Store, and allow notifications
+4. In ntfy, open **Settings**:
+   - **Default server**: `https://ntfy.homecloud.internal`, exactly like this, with no `/` at the end
+   - **Users → Add user**: the same address, `phone`, and the password
+5. Under **Subscriptions**, tap **+** and enter `homecloud`
+
+Then send yourself a test:
+
+```bash
+TOKEN=$(kubectl get secret -n monitoring ntfy-login -o jsonpath='{.data.token}' | base64 -d)
+curl -H "Authorization: Bearer $TOKEN" -H "Title: Test" -d "It works" https://ntfy.homecloud.internal/homecloud
+```
+
+## Privacy
+
+Apple only accepts pushes from the maker of the app, so ntfy.sh has to wake the phone. It gets a scrambled topic name and a message number, through the VPN. The message itself never leaves your network.
+
+## Troubleshooting
+
+```bash
+kubectl logs -n monitoring deploy/ntfy
+kubectl logs -n monitoring deploy/alertmanager
+```
+
+- **The notification only says "New message"**: the phone could not reach the cluster, for example because another VPN was on. Turn on Tailscale, open ntfy, and pull down on the list. The app does not check for missed messages by itself when you switch back to it
+- **Messages only appear when you open the app**: the default server does not match exactly. Fix it, then remove the subscription and add it again
+- **No banner, but the message is there when you pull down**: the push did not reach the phone. Check that notifications are allowed for ntfy, restart the phone, and add the subscription again
+- **`Unable to publish poll request`** in the log: ntfy.sh could not be reached. Check the [gluetun](../gluetun/README.md) pod
+
+Messages are kept for 3 days, and are lost if the pod restarts.

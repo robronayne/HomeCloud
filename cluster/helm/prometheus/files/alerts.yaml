@@ -1,0 +1,56 @@
+# What gets sent to your phone. Each alert has three texts:
+#   title and message  sent when it starts, and again while it lasts
+#   resolved           the title sent when it is over
+# "severity: critical" has the highest priority, and repeats every hour.
+# "severity: warning" repeats every 3 days.
+groups:
+  - name: machines
+    rules:
+      # A Pi that is off, unplugged, or frozen stops answering
+      - alert: PiDown
+        expr: label_replace(up{job="raspberry-pi-nodes"} == 0, "node", "$1", "instance", "(.*):.*")
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.node }} is down"
+          message: "It has not answered for 3 minutes. Check its power and network cable."
+          resolved: "{{ $labels.node }} is back"
+
+      # The Pi answers, but Kubernetes on it does not
+      - alert: KubernetesDown
+        expr: |
+          kube_node_status_condition{condition="Ready", status="true"} == 0
+          unless on (node) label_replace(up{job="raspberry-pi-nodes"} == 0, "node", "$1", "instance", "(.*):.*")
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          title: "Kubernetes is not working on {{ $labels.node }}"
+          message: "The Pi is on, but its services are not responding. Restarting the Pi usually fixes it."
+          resolved: "Kubernetes is working on {{ $labels.node }} again"
+
+      # The Pi slows itself down at 80 to 85
+      - alert: PiHot
+        expr: label_replace(max by (instance) (node_thermal_zone_temp), "node", "$1", "instance", "(.*):.*") > 75
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.node }} is too hot"
+          message: "It is at {{ $value | printf \"%.0f\" }}°C. Check its fan and airflow."
+          resolved: "{{ $labels.node }} has cooled down"
+
+  - name: expiry
+    interval: 5m
+    rules:
+      # These renew themselves 30 days early, so this means that renewing failed
+      - alert: CertificateNotRenewed
+        expr: (certmanager_certificate_expiration_timestamp_seconds - time()) / 86400 < 21
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "The {{ $labels.name }} certificate did not renew"
+          message: "It expires in {{ $value | printf \"%.0f\" }} days. Run: kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}"
+          resolved: "The {{ $labels.name }} certificate was renewed"

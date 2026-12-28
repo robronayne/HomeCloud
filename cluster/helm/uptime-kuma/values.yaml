@@ -1,0 +1,178 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: uptime
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+# "slim" leaves out the built-in Chrome, which would more than double the download
+image:
+  repository: louislam/uptime-kuma
+  tag: 2.5.13-slim-rootless
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # The login is generated on first install and kept in this secret
+  adminSecretName: uptime-kuma-admin
+  adminUsername: admin
+  # Days of history to keep
+  historyDays: 90
+  # Created by the networking chart, so that a bad certificate counts as down
+  caConfigMapName: homecloud-ca
+  # Prometheus sends the other alerts, so this only covers Prometheus itself
+  notify:
+    monitors: [Prometheus]
+    url: http://ntfy.monitoring.svc.cluster.local:8080
+    topic: homecloud
+    # Created by the ntfy chart
+    tokenSecretName: ntfy-login
+
+# ==============================================================================
+# MONITORS
+# ==============================================================================
+# Applied each time the pod starts, matched by name. A monitor removed from here is
+# removed from Uptime Kuma. Ones added in the web page are left alone.
+#   type: http (url), port (hostname and port), or dns (hostname, server, and record type)
+#   Any other Uptime Kuma setting can be added too, such as "interval: 300"
+monitorDefaults:
+  interval: 60
+  # Down only after 3 failed checks, so a restart does not count
+  maxretries: 2
+  retryInterval: 30
+
+monitorGroups:
+  # Checked the way you open them, through DNS, Traefik, and HTTPS
+  - name: Services
+    monitors:
+      - name: Vaultwarden
+        url: https://vaultwarden.homecloud.internal/alive
+      - name: Grafana
+        url: https://grafana.homecloud.internal/api/health
+      - name: Prometheus
+        url: https://prometheus.homecloud.internal/-/healthy
+      - name: ntfy
+        url: https://ntfy.homecloud.internal/v1/health
+      - name: Glance
+        url: https://glance.homecloud.internal/api/healthz
+      - name: Pi-hole
+        url: https://pihole.homecloud.internal/admin/login
+      - name: FileBrowser
+        url: https://filebrowser.homecloud.internal/health
+      - name: Syncthing
+        url: https://syncthing.homecloud.internal/rest/noauth/health
+      - name: Garage
+        url: https://garage.homecloud.internal/
+        accepted_statuscodes: ["403"]  # Up, and refusing a request without a key
+
+  - name: Infrastructure
+    monitors:
+      - name: Kubernetes API
+        type: port
+        hostname: 10.77.0.10
+        port: 6443
+      - name: PostgreSQL
+        type: port
+        hostname: 10.77.0.20
+        port: 5432
+      - name: Loki
+        url: http://loki.monitoring.svc.cluster.local:3100/ready
+      - name: Tailscale
+        url: http://networking-tailscale.networking.svc.cluster.local:9002/healthz
+      # Kubernetes closes this port while the VPN tunnel is down
+      - name: ProtonVPN gateway
+        type: port
+        hostname: gluetun.vpn.svc.cluster.local
+        port: 8888
+      - name: Cluster DNS
+        type: dns
+        hostname: grafana.homecloud.internal
+        port: 53
+        dns_resolve_server: 10.43.0.10
+        dns_resolve_type: A
+      # The address your devices use, not the one inside the cluster
+      - name: Pi-hole DNS
+        type: dns
+        hostname: pi.hole
+        port: 53
+        dns_resolve_server: 10.77.0.11
+        dns_resolve_type: A
+
+  - name: Machines
+    monitors:
+      # Node Exporter runs on every Pi. SSH would fill its log, and could block this pod
+      - {name: master, type: port, hostname: 10.77.0.10, port: 9100}
+      - {name: worker1, type: port, hostname: 10.77.0.11, port: 9100}
+      - {name: worker2, type: port, hostname: 10.77.0.12, port: 9100}
+      - {name: worker3, type: port, hostname: 10.77.0.13, port: 9100}
+      - {name: postgres, type: port, hostname: 10.77.0.20, port: 9100}
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+service:
+  type: ClusterIP
+  port: 3001
+
+# HTTPS uses the certificate from the networking chart
+ingress:
+  host: uptime-kuma.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# History and notification settings. Kept on the microSD card of the node the pod runs on.
+persistence:
+  storageClass: local-path
+  accessModes:
+    - ReadWriteOnce
+  size: 512Mi
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "384Mi"
+  requests:
+    cpu: "50m"
+    memory: "128Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

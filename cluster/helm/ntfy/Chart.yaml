@@ -1,0 +1,14 @@
+apiVersion: v2
+name: ntfy
+description: Sends alerts to your phone
+type: application
+version: 0.1.0
+appVersion: "2.39.0"
+keywords:
+  - notifications
+  - alerts
+maintainers:
+  - name: HomeCloud
+home: https://ntfy.sh/
+sources:
+  - https://github.com/binwiederhier/ntfy

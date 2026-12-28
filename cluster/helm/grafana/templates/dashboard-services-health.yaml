@@ -1,0 +1,30 @@
+{{- if .Values.dashboards.servicesHealth.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "grafana.fullname" . }}-dashboard-services
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  services-health.json: |
+    {{- $panels := list
+      "dashboards/services/01-services-up.json"
+      "dashboards/services/02-services-down.json"
+      "dashboards/services/03-pods-not-ready.json"
+      "dashboards/services/04-restarts.json"
+      "dashboards/services/05-certificate-expires-in.json"
+      "dashboards/services/06-secrets-not-synced.json"
+      "dashboards/services/07-history.json"
+      "dashboards/services/08-uptime.json"
+      "dashboards/services/09-response-time.json"
+      "dashboards/services/10-scheduled-jobs.json"
+      "dashboards/services/11-certificates.json"
+      "dashboards/services/12-restarts-by-pod.json"
+      "dashboards/services/13-garage-requests.json"
+      "dashboards/services/14-logs-received.json"
+      "dashboards/services/15-logs-not-delivered.json"
+    -}}
+    {{ include "grafana.assembleDashboard" (dict "base" "dashboards/services/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
+{{- end }}

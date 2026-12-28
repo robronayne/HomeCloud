@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    app.kubernetes.io/component: alertmanager
+data:
+  alertmanager.yml: |
+    route:
+      receiver: phone
+      group_by: ['...']  # One message for each problem
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 72h
+      routes:
+        - matchers: ['severity="critical"']
+          repeat_interval: 1h
+    receivers:
+      - name: phone
+        webhook_configs:
+          - url: {{ .Values.alertmanager.ntfyUrl }}
+            http_config:
+              authorization:
+                credentials_file: /etc/ntfy/token

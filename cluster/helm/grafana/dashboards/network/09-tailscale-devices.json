@@ -1,0 +1,306 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Every device that uses the cluster over Tailscale, and how much it moved in the chosen time range. Direct means no Tailscale relay in between.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "System"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 70
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Tailscale IP"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 115
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Real IP"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 115
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Online"
+        },
+        "properties": [
+          {
+            "id": "mappings",
+            "value": [
+              {
+                "type": "value",
+                "options": {
+                  "1": {
+                    "text": "Yes",
+                    "color": "green",
+                    "index": 0
+                  },
+                  "0": {
+                    "text": "No",
+                    "color": "text",
+                    "index": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          },
+          {
+            "id": "custom.width",
+            "value": 65
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Direct"
+        },
+        "properties": [
+          {
+            "id": "mappings",
+            "value": [
+              {
+                "type": "value",
+                "options": {
+                  "1": {
+                    "text": "Yes",
+                    "color": "green",
+                    "index": 0
+                  },
+                  "0": {
+                    "text": "No",
+                    "color": "text",
+                    "index": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          },
+          {
+            "id": "custom.width",
+            "value": 65
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Uploaded"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "bytes"
+          },
+          {
+            "id": "decimals",
+            "value": 1
+          },
+          {
+            "id": "custom.width",
+            "value": 90
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Downloaded"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "bytes"
+          },
+          {
+            "id": "decimals",
+            "value": 1
+          },
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 20
+  },
+  "id": 9,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": []
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "tailnet_device_online",
+      "refId": "A",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (device) (tailnet_device_direct)",
+      "refId": "B",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (device) (increase(tailnet_device_received_bytes_total[$__range]))",
+      "refId": "C",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (device) (increase(tailnet_device_sent_bytes_total[$__range]))",
+      "refId": "D",
+      "instant": true,
+      "format": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (device, source) (tailnet_device_address_info)",
+      "refId": "E",
+      "instant": true,
+      "format": "table"
+    }
+  ],
+  "title": "Tailscale Devices",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "joinByField",
+      "options": {
+        "byField": "device",
+        "mode": "outer"
+      }
+    },
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true,
+          "Time 1": true,
+          "Time 2": true,
+          "Time 3": true,
+          "Time 4": true,
+          "Time 5": true,
+          "__name__": true,
+          "instance": true,
+          "job": true,
+          "Value #E": true
+        },
+        "renameByName": {
+          "device": "Device",
+          "os": "System",
+          "address": "Tailscale IP",
+          "source": "Real IP",
+          "Value #A": "Online",
+          "Value #B": "Direct",
+          "Value #C": "Uploaded",
+          "Value #D": "Downloaded"
+        },
+        "indexByName": {
+          "device": 0,
+          "os": 1,
+          "address": 2,
+          "source": 3,
+          "Value #A": 4,
+          "Value #B": 5,
+          "Value #C": 6,
+          "Value #D": 7
+        }
+      }
+    }
+  ]
+}

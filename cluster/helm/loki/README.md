@@ -1,13 +1,14 @@
 # Loki Helm Chart
 
-[Loki](https://grafana.com/oss/loki/) stores logs so Grafana can search and chart them. For now it holds the scraper logs from [Garage](../garage/README.md), and other services can be added.
+[Loki](https://grafana.com/oss/loki/) stores the logs of every service for 14 days, so Grafana can search and chart them. The logs themselves are kept in [Garage](../garage/README.md), on the SSD.
 
 ```
-scrapers ──► Garage bucket argo-logs ──► importer ──► Loki ──► Grafana
+every service ──► Fluent Bit ──────────────────────────► Loki ──► Garage bucket loki ──► Grafana
+scrapers ──► Garage bucket argo-logs ──► importer ──────►
              (the original files)        (every 5 min)
 ```
 
-Loki cannot read log files from a bucket, so the `importer` container in the same pod copies in each new file. The files in Garage are never changed.
+[Fluent Bit](../fluent-bit/README.md) sends the logs of each service. The scrapers save theirs as files instead, which Loki cannot read from a bucket, so the `importer` container in the same pod copies in each new file. The files in Garage are never changed.
 
 ## Installation
 
@@ -16,26 +17,34 @@ Run these from `cluster/`. Garage goes first, because its chart writes the acces
 ```bash
 helm upgrade --install garage ./helm/garage -n storage
 helm upgrade --install loki ./helm/loki -n monitoring
+helm upgrade --install fluent-bit ./helm/fluent-bit -n monitoring
 helm upgrade --install grafana ./helm/grafana -n monitoring
 ```
 
-The first start imports every file already in the bucket.
+The first start creates the `loki` bucket, and imports the scraper files already in Garage. Then cap the bucket once, so that a service that floods its log cannot fill the SSD. Copy the ID from the first command, for the bucket with the local alias `loki`:
+
+```bash
+kubectl exec -n storage deploy/garage -- /garage bucket list
+kubectl exec -n storage deploy/garage -- /garage bucket alias <id> loki
+kubectl exec -n storage deploy/garage -- /garage bucket set-quotas loki --max-size 10GiB
+```
 
 ## Reading Logs
 
-Open the **Logs** dashboard at https://grafana.homecloud.internal, and filter by service, job, level, or text. New scraper logs appear within 5 minutes of a job finishing.
+Open the **Services - Logs** dashboard at https://grafana.homecloud.internal, and filter by service, job, level, or text. New scraper logs appear within 5 minutes of a job finishing.
 
 For your own searches, use **Explore** in Grafana and choose **Loki**:
 
 | Search | Finds |
 |---|---|
-| `{service="scrapers"}` | Everything from one service |
+| `{service="vaultwarden"}` | Everything from one service |
+| `{service="traefik", job="access"} \| json` | Every web request |
 | `{job="swell-scraper-hourly"}` | Everything from one job |
 | `{level="ERROR"}` | Errors from every service |
 | `{service=~".+"} \|= "46232"` | Lines that contain some text |
 | `{level="ERROR"} \| json \| context_buoy_id="46232"` | Errors for one buoy |
 
-Loki has no login and no address outside the cluster, so Grafana is the way in.
+Grafana is the only way to read logs. `https://loki.homecloud.internal` only accepts new ones, with the login in the `loki-push` secret. The PostgreSQL Pi uses it.
 
 ## Adding Logs
 
@@ -51,13 +60,23 @@ Times are in UTC. A new scraper that uses the shared `Logger` class needs no cha
 
 ### From Another Service
 
-Send its logs to `http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push` with a `service` label, and it appears in the dashboard's **Service** filter. Add a `level` label (`INFO`, `WARNING`, or `ERROR`) for the counts and colors. `job` is optional, and the lines can be JSON or plain text.
+Anything that runs in the cluster and writes to its console is already included. See the [Fluent Bit labels](../fluent-bit/README.md#labels).
 
 ## Storage
 
-Loki's data is on the microSD card of the node it runs on. Logs are deleted from Loki after a year, set by `retention_period` in [`files/loki.yaml`](./files/loki.yaml). Garage keeps the original files.
+Logs are kept in the `loki` bucket in Garage, on the SSD, and deleted after 14 days. New lines wait on the node's microSD card for up to about 2 hours first. If you uninstall the chart, install it again and the logs in Garage are still there.
 
-If the card fails or you uninstall the chart, install it again and everything still in Garage is imported again.
+The scrapers' original files, in the `argo-logs` bucket, are never deleted. Only searching them in Grafana is limited to 14 days.
+
+### Is 14 Days Right?
+
+Space is not the limit. All services together write about 10 MB of logs a day before compression, so 14 days take well under 200 MB of the 222 GB free on the SSD. Even a year would fit in the bucket's 10 GB cap. To keep more, change `retention` in [`values.yaml`](./values.yaml). It cannot bring back what is already deleted.
+
+To see the real size:
+
+```bash
+kubectl exec -n storage deploy/garage -- /garage bucket info loki
+```
 
 ## Troubleshooting
 
@@ -70,6 +89,7 @@ kubectl logs -n monitoring deploy/loki -c loki
 - **Pod stuck in `CreateContainerConfigError`**: the `garage-creds` secret is missing. Upgrade the Garage chart
 - **`Will retry`** in the importer log: Garage or Loki is not answering. Nothing is lost, and it continues when they are back. A few of these at startup are normal
 - **`Loki refused some lines`** after a restart is normal. Each start sends the last 2 hours again, and Loki refuses the older lines, which it already has
+- **Pod stuck in `Init`**: it is waiting for Garage, or could not create the bucket. Run `kubectl logs -n monitoring deploy/loki -c prepare`
 - **`disk usage exceeded threshold`** in the Loki log: the node's card is over 90% full, and Loki takes no new logs until there is space
 
 ## Values
@@ -77,6 +97,9 @@ kubectl logs -n monitoring deploy/loki -c loki
 | Value | Default | Purpose |
 |-------|---------|---------|
 | `image.tag` | `3.7.11` | Loki version |
+| `retention` | `14d` | How long logs are kept |
+| `garage.bucket` | `loki` | Bucket the logs are kept in |
+| `ingress.host` | `loki.homecloud.internal` | Name that accepts logs from outside the cluster |
 | `importer.bucket` | `argo-logs` | Bucket to read |
 | `importer.service` | `scrapers` | `service` label for these logs |
 | `importer.intervalSeconds` | `300` | Time between checks for new files |
@@ -88,4 +111,4 @@ kubectl logs -n monitoring deploy/loki -c loki
 helm uninstall loki -n monitoring
 ```
 
-This also deletes the volume. The files in Garage are kept.
+This also deletes the volume, with any lines not yet sent to Garage. Everything in Garage is kept.

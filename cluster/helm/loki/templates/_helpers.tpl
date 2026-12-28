@@ -50,3 +50,42 @@ Selector labels
 app.kubernetes.io/name: {{ include "loki.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Garage settings that Loki and the importer share
+*/}}
+{{- define "loki.garageEnv" -}}
+- name: GARAGE_REGION
+  value: {{ .Values.garage.region | quote }}
+- name: LOKI_BUCKET
+  value: {{ .Values.garage.bucket | quote }}
+- name: GARAGE_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.garage.secretName }}
+      key: accesskey
+- name: GARAGE_SECRET_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.garage.secretName }}
+      key: secretkey
+{{- end }}
+
+{{/*
+Settings for import_logs.py
+*/}}
+{{- define "loki.importerEnv" -}}
+- name: GARAGE_ENDPOINT
+  value: "http://{{ .Values.garage.endpoint }}"
+{{ include "loki.garageEnv" . }}
+- name: GARAGE_BUCKET
+  value: {{ .Values.importer.bucket | quote }}
+- name: SERVICE
+  value: {{ .Values.importer.service | quote }}
+- name: LOKI_URL
+  value: http://127.0.0.1:3100
+- name: INTERVAL_SECONDS
+  value: {{ .Values.importer.intervalSeconds | quote }}
+- name: STATE_FILE
+  value: /loki/importer-state.json
+{{- end }}

@@ -1,0 +1,42 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 12,
+    "w": 24,
+    "x": 0,
+    "y": 45
+  },
+  "id": 15,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=\"traefik\", job=\"access\"} | json | line_format \"{{`{{.DownstreamStatus}} {{.RequestMethod}} {{.RequestHost}}{{.RequestPath}}  ({{.ClientHost}}, {{.request_User_Agent}}`}})\"",
+      "refId": "A",
+      "queryType": "range",
+      "maxLines": 500
+    }
+  ],
+  "title": "Latest Web Requests",
+  "type": "logs"
+}

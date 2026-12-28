@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -15,7 +16,8 @@ from datetime import datetime, timedelta, timezone
 
 ENDPOINT = os.environ["GARAGE_ENDPOINT"]
 REGION = os.environ["GARAGE_REGION"]
-BUCKET = os.environ["GARAGE_BUCKET"]
+BUCKET = os.environ["GARAGE_BUCKET"]  # Where the scrapers save their logs
+LOKI_BUCKET = os.environ["LOKI_BUCKET"]  # Where Loki keeps its own data
 SERVICE = os.environ["SERVICE"]
 ACCESS_KEY = os.environ["GARAGE_ACCESS_KEY"]
 SECRET_KEY = os.environ["GARAGE_SECRET_KEY"]
@@ -31,16 +33,16 @@ REPEAT_ON_START = timedelta(hours=2)
 FLUSH_IF_OLDER = timedelta(hours=1)
 
 
-def garage_get(key="", params=None):
-    """Send a signed GET request (AWS Signature Version 4) and return the body."""
+def garage(method="GET", bucket=BUCKET, key="", params=None):
+    """Send a signed request (AWS Signature Version 4) and return the body."""
     host = urllib.parse.urlsplit(ENDPOINT).netloc
-    path = urllib.parse.quote(f"/{BUCKET}/{key}" if key else f"/{BUCKET}")
+    path = urllib.parse.quote(f"/{bucket}/{key}" if key else f"/{bucket}")
     query = urllib.parse.urlencode(sorted((params or {}).items()), quote_via=urllib.parse.quote, safe="")
     now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     body_hash = hashlib.sha256(b"").hexdigest()
     scope = f"{now[:8]}/{REGION}/s3/aws4_request"
     signed = "host;x-amz-content-sha256;x-amz-date"
-    request = (f"GET\n{path}\n{query}\nhost:{host}\nx-amz-content-sha256:{body_hash}\n"
+    request = (f"{method}\n{path}\n{query}\nhost:{host}\nx-amz-content-sha256:{body_hash}\n"
                f"x-amz-date:{now}\n\n{signed}\n{body_hash}")
     to_sign = f"AWS4-HMAC-SHA256\n{now}\n{scope}\n{hashlib.sha256(request.encode()).hexdigest()}"
     signature = f"AWS4{SECRET_KEY}".encode()
@@ -53,15 +55,33 @@ def garage_get(key="", params=None):
                          f"SignedHeaders={signed}, Signature={signature.hex()}",
     }
     url = f"{ENDPOINT}{path}" + (f"?{query}" if query else "")
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=30) as response:
         return response.read()
+
+
+def prepare():
+    """Wait for Garage, and create the bucket Loki stores its data in if it is missing.
+
+    Runs before Loki, which stops if it cannot find its bucket.
+    """
+    while True:
+        try:
+            garage("HEAD", LOKI_BUCKET)
+            return
+        except OSError as error:
+            if getattr(error, "code", None) == 404:
+                garage("PUT", LOKI_BUCKET)
+                print(f"Created the bucket {LOKI_BUCKET}", flush=True)
+                return
+            print(f"Waiting for Garage: {error}", flush=True)
+            time.sleep(RETRY_SECONDS)
 
 
 def list_files():
     """Return (upload time, key) for every log file, oldest first."""
     files, params = [], {"list-type": "2"}
     while True:
-        page = ET.fromstring(garage_get(params=params))
+        page = ET.fromstring(garage(params=params))
         for item in page.iter(f"{S3_NS}Contents"):
             key = item.findtext(f"{S3_NS}Key")
             if key.endswith(".log"):
@@ -149,7 +169,7 @@ def main():
         try:
             new = [file for file in list_files() if file > done]
             for uploaded, key in new:
-                streams = to_streams(key.split("/")[0], uploaded, garage_get(key).decode(errors="replace"))
+                streams = to_streams(key.split("/")[0], uploaded, garage(key=key).decode(errors="replace"))
                 if streams:
                     push(streams)
                 done = (uploaded, key)
@@ -165,4 +185,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    prepare() if "--prepare" in sys.argv else main()

@@ -167,3 +167,11 @@ spec:
           - configMap:
               name: {{ include "grafana.fullname" . }}-dashboard-logs
           {{- end }}
+          {{- if .Values.dashboards.servicesHealth.enabled }}
+          - configMap:
+              name: {{ include "grafana.fullname" . }}-dashboard-services
+          {{- end }}
+          {{- if .Values.dashboards.networkTraffic.enabled }}
+          - configMap:
+              name: {{ include "grafana.fullname" . }}-dashboard-network
+          {{- end }}
