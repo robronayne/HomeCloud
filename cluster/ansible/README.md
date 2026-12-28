@@ -81,6 +81,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `site.yaml` | Main playbook that orchestrates all deployments |
 | `deploy_cluster.yaml` | Sets up the complete Kubernetes cluster |
 | `deploy_common.yaml` | Installs common dependencies and updates packages |
+| `deploy_ssh_security.yaml` | Allows SSH keys only, and installs fail2ban on all nodes |
 | `deploy_fixed_ip.yaml` | Gives each Pi a permanent address that does not come from the router |
 | `add_wifi.yaml` | Saves another Wi-Fi network on every Pi, before a move |
 | `deploy_docker.yaml` | Installs Docker CE on all nodes |
@@ -108,6 +109,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring
 - **s3_storage**: SSD mount, and a folder for Garage and each app
+- **ssh_security**: SSH keys only, and fail2ban
 
 ## Moving or Unplugging the Pis
 
@@ -130,6 +132,19 @@ If a router ever uses `10.77.0.x` itself, change `node_ip` in `hosts`, `machines
 ### Moving an Existing Cluster to Fixed Addresses
 
 `deploy_kubernetes.yaml` does this once, the first time it runs after `deploy_fixed_ip.yaml`. etcd remembers the address it was created with, so the playbook stops k3s, copies its data, and tells etcd the new one. Services are down for a few minutes. If it fails, it puts the old data and settings back. It also works if the router has already changed and k3s will not start.
+
+## SSH Security
+
+`deploy_ssh_security.yaml` turns off password logins and installs [fail2ban](https://github.com/fail2ban/fail2ban). Five failed logins in ten minutes block an address from SSH for an hour. Each repeat doubles that, up to a week.
+
+The Pis' own `10.77.0.x` addresses are never blocked. Everyone on Tailscale reaches SSH through one of them, so blocking it would lock out all of your devices.
+
+```bash
+ansible all -m command -a "fail2ban-client status sshd"
+ansible all -m command -a "fail2ban-client unban <address>"
+```
+
+If your own computer gets blocked at home, connect through Tailscale instead: `ssh pi@master.homecloud.internal`
 
 ## Playbook Details
 

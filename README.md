@@ -98,6 +98,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
 | PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |
 | Node Exporter | all | bare metal | Host metrics for Prometheus |
+| fail2ban | all | bare metal | Blocks addresses that keep failing to log in over SSH |
 | PostgreSQL Exporter | postgres | bare metal | Database metrics for Prometheus |
 
 ## Networking

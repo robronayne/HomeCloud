@@ -1,0 +1,72 @@
+---
+# The same file that boot/init_host.sh writes. sshd uses the first value it reads, and
+# Raspberry Pi OS ships 50-cloud-init.conf with passwords turned on.
+- name: Allow SSH keys only
+  copy:
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      MaxAuthTries 3
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload SSH
+
+# Stops here if the settings are broken, before SSH loads them
+- name: Check the SSH settings
+  command: sshd -t
+  changed_when: false
+
+- name: Install fail2ban
+  apt:
+    name:
+      - fail2ban
+      - python3-systemd
+      - nftables
+    state: present
+    update_cache: yes
+
+- name: Configure fail2ban
+  copy:
+    dest: /etc/fail2ban/jail.d/homecloud.local
+    content: |
+      [DEFAULT]
+      # Never block the Pis or pods. Everyone on Tailscale reaches SSH from the address
+      # of one Pi, so one mistake there would lock out all of your devices.
+      ignoreip = 127.0.0.0/8 ::1 10.42.0.0/16 10.77.0.0/24
+      # Doubles for each repeat, up to a week
+      bantime = 1h
+      bantime.increment = true
+      bantime.maxtime = 1w
+      findtime = 10m
+      maxretry = 5
+
+      # Blocks only the SSH port, so a mistake cannot take down Kubernetes
+      [sshd]
+      enabled = true
+      backend = systemd
+      banaction = nftables-multiport
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart fail2ban
+
+- name: Start fail2ban on boot
+  systemd:
+    name: fail2ban
+    state: started
+    enabled: yes
+
+- name: Apply the changes now
+  meta: flush_handlers
+
+- name: Read the settings SSH is using
+  command: sshd -T
+  register: sshd_settings
+  changed_when: false
+
+- name: Confirm that passwords are off
+  assert:
+    that: "'passwordauthentication no' in sshd_settings.stdout_lines"
+    fail_msg: "Another file in /etc/ssh/sshd_config.d still allows passwords"

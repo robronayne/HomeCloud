@@ -2,6 +2,9 @@
 - name: Common dependencies
   import_playbook: deploy_common.yaml
 
+- name: Secure SSH
+  import_playbook: deploy_ssh_security.yaml
+
 - name: Cluster dependencies
   import_playbook: deploy_cluster.yaml
 
