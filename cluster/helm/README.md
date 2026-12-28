@@ -13,6 +13,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
 - **[Vaultwarden Chart](./vaultwarden/README.md)** - Password manager
 - **[Cluster Secrets Chart](./cluster-secrets/README.md)** - Copies secrets from Vaultwarden into Kubernetes
+- **[Pi-hole Chart](./pihole/README.md)** - Blocks ads for devices on the home network
 
 ## Quick Links
 
@@ -87,6 +88,7 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | Prometheus | `monitoring` | 3Gi | `local-path` | Any, prefers workers |
 | Grafana | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
+| Pi-hole | `dns` | 512Mi | `local-path` | Any, prefers workers |
 
 Only Garage uses the SSD. Everything else goes on the 32 GB microSD cards, which have at least 15 GB free each. The operating system and container images use the rest.
 
@@ -194,6 +196,10 @@ Tailscale, the `homecloud.internal` names, and the HTTPS certificate. Vaultwarde
 
 Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md).
 
+#### 9. Deploy Pi-hole
+
+Follow the [Pi-hole README](./pihole/README.md), which also covers setting up your devices.
+
 ### Upgrading Existing Deployments
 
 After modifying `values.yaml` or templates:
@@ -220,8 +226,9 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 | Grafana | https://grafana.homecloud.internal |
 | Prometheus | https://prometheus.homecloud.internal |
 | Garage S3 API | https://garage.homecloud.internal |
+| Pi-hole | https://pihole.homecloud.internal/admin |
 
-These need Tailscale, at home and away. See the [networking README](./networking/README.md). The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
+These need Tailscale, at home and away. Pi-hole's ad blocking does not, only its web page. See the [networking README](./networking/README.md). The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
 
 Pods inside the cluster keep using internal names, such as `http://prometheus.monitoring.svc.cluster.local:9090`.
 

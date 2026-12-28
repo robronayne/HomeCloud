@@ -35,6 +35,7 @@ Add these as **Login** items, owned by the organization and in that collection. 
 | `dockerhub-login` | `robronayne` | Docker Hub access token |
 | `grafana-login` | `admin` | Grafana admin password |
 | `tailscale-auth-key` | anything | Tailscale auth key |
+| `pihole-login` | anything | Pi-hole web page password |
 
 ### 3. Store the Cluster Account's Login
 
@@ -52,6 +53,7 @@ unset BW_ID BW_SECRET BW_PW
 ### 4. Deploy
 
 ```bash
+kubectl create namespace dns  # for Pi-hole, skip if it exists
 helm repo add external-secrets https://charts.external-secrets.io
 helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 \
   -n external-secrets --create-namespace --wait
@@ -77,6 +79,7 @@ Then restart whatever uses it:
 |---|---|
 | `protonvpn-wireguard` | `kubectl rollout restart -n vpn deploy/gluetun` |
 | `grafana-login` | `kubectl rollout restart -n monitoring deploy/grafana` |
+| `pihole-login` | `kubectl rollout restart -n dns deploy/pihole` |
 | `dockerhub-login` | Nothing, the next job uses it |
 | `tailscale-auth-key` | Nothing. The key is only used to join the first time |
 
