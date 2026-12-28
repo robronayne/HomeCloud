@@ -1,0 +1,14 @@
+apiVersion: v2
+name: glance
+description: Home page that shows the health of the cluster, Tailscale, and every service
+type: application
+version: 0.1.1
+appVersion: "0.8.9"
+keywords:
+  - dashboard
+  - homepage
+maintainers:
+  - name: HomeCloud
+home: https://github.com/glanceapp/glance
+sources:
+  - https://github.com/glanceapp/glance

@@ -1,0 +1,80 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: homepage
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: glanceapp/glance
+  tag: v0.8.9
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+# The page itself is in files/glance.yml, and the services it lists in files/services.json
+config:
+  # Ending of every service name, used in the links
+  domain: homecloud.internal
+  prometheusUrl: http://prometheus.monitoring.svc.cluster.local:9090
+  lokiUrl: http://loki.monitoring.svc.cluster.local:3100
+  piholeUrl: http://pihole-web.dns.svc.cluster.local
+  # Created by the cluster-secrets chart
+  piholeSecretName: pihole-admin
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+service:
+  type: ClusterIP
+  port: 8080
+
+# HTTPS uses the certificate from the networking chart
+ingress:
+  host: glance.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "128Mi"
+  requests:
+    cpu: "20m"
+    memory: "32Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# Prefers the workers, but can run on the master if none is free
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist
