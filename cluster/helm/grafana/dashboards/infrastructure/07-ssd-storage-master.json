@@ -56,7 +56,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "expr": "(node_filesystem_size_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\",device=\"/dev/sda1\"} - node_filesystem_avail_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\",device=\"/dev/sda1\"}) / node_filesystem_size_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\",device=\"/dev/sda1\"}",
+      "expr": "(node_filesystem_size_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\"} - node_filesystem_avail_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\"}) / node_filesystem_size_bytes{job=\"raspberry-pi-nodes\",instance=\"master:9100\",mountpoint=\"/mnt/ssd\"}",
       "legendFormat": "SSD Usage",
       "refId": "A"
     }
