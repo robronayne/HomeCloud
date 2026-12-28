@@ -49,9 +49,9 @@ HomeCloud/
 │  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
 │  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
 │  s3-sync · db-backup         │    │  │ Garage         │   │ agent │   │ agent │   │ agent │      │
-│          │ daily backup      │    │  │ Prometheus     │   └───────┘   └───────┘   └───────┘      │
-│          ▼                   │    │  │ node_exporter  │   Grafana, Argo controller and           │
-│  AWS Glacier Deep Archive    │    │  └────────────────┘   hourly scraper pods: any node          │
+│          │ daily backup      │    │  │ node_exporter  │   └───────┘   └───────┘   └───────┘      │
+│          ▼                   │    │  └────────────────┘   Prometheus, Grafana, Vaultwarden,      │
+│  AWS Glacier Deep Archive    │    │                       Argo, and scraper pods: any node       │
 │  us-west-1 · us-west-2       │    │                                                              │
 │                              │    │  postgres (bare metal, outside k3s)                          │
 │  movies/                     │    │  ┌─────────────────────────────────────────┐                 │
@@ -86,7 +86,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 |---------|------|-----------|---------|
 | k3s | master (server), worker1–3 (agents) | | Kubernetes |
 | Garage | master | `storage` | S3-compatible object storage on the master SSD |
-| Prometheus | master | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
+| Prometheus | any | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
 | Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |

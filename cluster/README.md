@@ -6,8 +6,8 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Host | Role |
 |------|------|
-| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and Prometheus data |
-| `worker1`–`worker3` | k3s workers. Run Argo workflow pods |
+| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage data |
+| `worker1`–`worker3` | k3s workers. Run most pods, and keep their data on the microSD cards |
 | `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter |
 
 ## What Runs Here
@@ -97,7 +97,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This gives each Pi a permanent address, so routers and power cuts do not matter, and installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and Vaultwarden, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This gives each Pi a permanent address, so routers and power cuts do not matter, and installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
