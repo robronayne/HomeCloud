@@ -165,7 +165,8 @@ ingress:
 # STORAGE
 # ==============================================================================
 # Persistent storage configuration. local-path creates the volume on the microSD card
-# of the node the pod runs on, so keep sizes small. Only Garage uses the SSD.
+# of the node the pod runs on, so keep sizes small. Charts that use the SSD set
+# persistence.hostPath instead, as syncthing/ does.
 persistence:
   enabled: false
   

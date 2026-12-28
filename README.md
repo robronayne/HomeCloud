@@ -24,7 +24,8 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows,
+│   │                         #   filebrowser, syncthing
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -48,7 +49,7 @@ HomeCloud/
 │  photos/                     │    │  master               worker1     worker2     worker3        │
 │  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
 │  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
-│  s3-sync · db-backup         │    │  │ Garage         │   │ agent │   │ agent │   │ agent │      │
+│  s3-sync · db-backup         │    │  │ Garage · apps  │   │ agent │   │ agent │   │ agent │      │
 │          │ daily backup      │    │  │ node_exporter  │   └───────┘   └───────┘   └───────┘      │
 │          ▼                   │    │  └────────────────┘   Prometheus, Loki, Grafana,             │
 │  AWS Glacier Deep Archive    │    │                       Vaultwarden, Argo, scrapers: any node  │
@@ -90,6 +91,8 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Loki | any | `monitoring` | Searchable logs, currently from the scrapers |
 | Grafana | any | `monitoring` | Machine, Kubernetes, PostgreSQL, and log dashboards |
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
+| FileBrowser | master | `apps` | Uploads and downloads files from a web page |
+| Syncthing | master | `apps` | Keeps folders in sync between devices |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
 | PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |

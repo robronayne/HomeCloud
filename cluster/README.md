@@ -6,7 +6,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Host | Role |
 |------|------|
-| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage data |
+| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and the apps. Runs those pods too |
 | `worker1`–`worker3` | k3s workers. Run most pods, and keep their data on the microSD cards |
 | `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter |
 
@@ -24,6 +24,8 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
 | Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets |
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
+| FileBrowser | `apps` | Helm | Uploads and downloads files from a web page |
+| Syncthing | `apps` | Helm | Keeps folders in sync between devices |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
 ## Directory Structure
@@ -54,6 +56,8 @@ cluster/
 │   ├── cluster-secrets/        # Which Vaultwarden items become Kubernetes secrets
 │   ├── pihole/                 # Ad blocking DNS
 │   ├── prometheus/             # Metrics
+│   ├── filebrowser/            # Uploads and downloads files from a web page
+│   ├── syncthing/              # Keeps folders in sync between devices
 │   └── README.md
 ├── postgres/                   # SQL for the PostgreSQL databases
 │   ├── databases/              # surf_analytics (ingested data)
@@ -101,7 +105,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This gives each Pi a permanent address, so routers and power cuts do not matter, and installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This gives each Pi a permanent address, so routers and power cuts do not matter, and installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and the apps, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
@@ -123,6 +127,7 @@ helm upgrade --install loki ./helm/loki -n monitoring
 # Then Tailscale and the service names: helm/networking/README.md
 # Then the password manager: helm/vaultwarden/README.md
 # Then ad blocking: helm/pihole/README.md
+# Then the apps: helm/filebrowser/README.md and helm/syncthing/README.md
 ```
 
 ### 5. Scraper image
@@ -138,6 +143,8 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 | Garage S3 API | https://garage.homecloud.internal |
 | Prometheus | https://prometheus.homecloud.internal |
 | Pi-hole | https://pihole.homecloud.internal/admin (login in Vaultwarden) |
+| FileBrowser | https://filebrowser.homecloud.internal |
+| Syncthing | https://syncthing.homecloud.internal |
 | The Pis | `ssh master`, or `ssh pi@master.local` at home without Tailscale |
 
 These work at home and away while [Tailscale](helm/networking/README.md) is on.
