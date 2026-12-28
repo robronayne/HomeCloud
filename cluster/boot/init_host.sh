@@ -6,7 +6,7 @@
 
 # Check if the host name argument is provided
 if [ -z "$1" ]; then
-  echo "Usage: $0 {master|worker1|worker2}"
+  echo "Usage: $0 {master|worker1|worker2|worker3|postgres}"
   echo "Example: $0 worker1"
   exit 1
 fi
@@ -14,7 +14,6 @@ fi
 HOST_NAME=$1
 HOST_NAME_LOCAL="$1.local"  # mDNS hostname for local network discovery
 USER_NAME="pi"
-HOSTS_FILE="/etc/hosts"
 SSH_KEY_PATH="$HOME/.ssh/cluster_key.pub"
 SSH_CONFIG_FILE="$HOME/.ssh/config"
 
@@ -41,9 +40,13 @@ if [ ! -f "$SSH_CONFIG_FILE" ]; then
 fi
 
 # Check if entry already exists
-if ! grep -q "Host $HOST_NAME" "$SSH_CONFIG_FILE"; then
+if ! grep -qx "Host $HOST_NAME" "$SSH_CONFIG_FILE"; then
+  # No IP addresses here, because the router can change them at any time.
+  # The short name needs Tailscale and works anywhere. The .local name works at home without it.
   echo -e "\nHost $HOST_NAME
-    HostName $HOST_NAME
+    HostName $HOST_NAME.homecloud.internal
+
+Host $HOST_NAME $HOST_NAME_LOCAL $HOST_NAME.homecloud.internal
     User $USER_NAME
     IdentityFile ~/.ssh/cluster_key" >> "$SSH_CONFIG_FILE"
   echo -e "SSH config updated for $HOST_NAME.\n"
@@ -118,18 +121,6 @@ if [ -z "$HOST_IP" ]; then
     echo "You may need to manually check which one is $HOST_NAME."
     exit 1
   fi
-fi
-
-# Add entry to /etc/hosts if not already present
-if ! grep -q " $HOST_NAME$" "$HOSTS_FILE"; then
-  echo "Adding $HOST_NAME to $HOSTS_FILE..."
-  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  echo "🔐 SUDO PASSWORD REQUIRED (Your local's password, not the Pi's)"
-  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  echo "$HOST_IP $HOST_NAME" | sudo tee -a "$HOSTS_FILE" > /dev/null
-  echo "✓ Added $HOST_NAME -> $HOST_IP to $HOSTS_FILE"
-else
-  echo "$HOST_NAME already exists in $HOSTS_FILE"
 fi
 
 # Remove old SSH host key if it exists (prevents host key mismatch errors)

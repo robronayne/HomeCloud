@@ -29,12 +29,11 @@ proxy:
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
-# The Bitwarden apps and CLI refuse plain HTTP, so Traefik serves this over HTTPS.
-# The certificate is created on first install and kept in the vaultwarden-tls secret.
+# The Bitwarden apps and CLI refuse plain HTTP, so Traefik serves this over HTTPS
+# with the certificate from the networking chart.
 ingress:
-  host: master
+  host: vaultwarden.homecloud.internal
   className: traefik
-  certificateDays: 820  # Apple devices reject anything over 825
 
 # ==============================================================================
 # STORAGE

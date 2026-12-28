@@ -50,7 +50,7 @@
       ./boot_pi.sh <hostname>
       ```
       
-      Example hostnames: `master`, `worker1`, `worker2`, `postgres`
+      Hostnames: `master`, `worker1`, `worker2`, `worker3`, `postgres`
     
    **What this script does:**
    - Detects and mounts the Raspberry Pi's SD card (bootfs partition)
@@ -78,24 +78,22 @@
    **What this script does:**
    - Waits for the Pi to come online (tries mDNS first, falls back to network scan)
    - Automatically finds the Pi's IP address by scanning for Raspberry Pi devices
-   - Adds the hostname to your local `/etc/hosts` file for easy access
    - Copies your SSH key to the Pi (you'll be prompted for the password you set in Imager)
    - Enables passwordless `sudo` for `pi`, which the Ansible playbooks need
    - Configures SSH security: disables password authentication and enables key-only login
    - Checks that the SSH settings are in effect, and stops with an error if they are not
-   - Updates your local `~/.ssh/config` for simplified SSH access
+   - Updates your local `~/.ssh/config` with names, never IP addresses, so it keeps working when the router changes
    
    **You will be prompted for:**
-   - Your Mac's sudo password (to update `/etc/hosts`)
    - The Pi's password (the one you set in Raspberry Pi Imager), once to copy the SSH key and once to enable passwordless `sudo` if the image does not already allow it
    
-   After completion, you can connect with: `ssh <hostname>` (e.g., `ssh master`)
+   After completion, you can connect with `ssh <hostname>.local` (e.g., `ssh master.local`). Once the [networking chart](../helm/networking/README.md) is installed, `ssh master` works from anywhere
    
 4. **Verify SSH Access:**
 
    Test that you can connect without a password:
    ```bash
-   ssh <hostname>
+   ssh <hostname>.local
    ```
    
    You should be logged in immediately without any password prompt.
@@ -113,5 +111,7 @@
 To apply these settings to a Pi that is already set up, run `init_host.sh <hostname>` again. It is safe to re-run.
 
 6. **Next Steps: Configuring Ansible for Deployment:**
+
+The playbooks also give each Pi a permanent address, so it can be unplugged or moved to another router at any time. See [Moving or Unplugging the Pis](../ansible/README.md#moving-or-unplugging-the-pis).
 
 Now that each Raspberry Pi is accessible by its assigned hostname, we can proceed with using Ansible for automated deployment. With passwordless SSH authentication established, Ansible can seamlessly connect to the nodes, execute tasks, and manage configurations across the cluster. The next step is to set up Ansible and use the provided playbooks for deploying and managing services on the Raspberry Pi cluster.

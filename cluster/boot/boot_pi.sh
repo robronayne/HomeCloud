@@ -6,7 +6,7 @@
 
 # Check if the host name argument is provided
 if [ -z "$1" ]; then
-  echo "Usage: $0 {master|worker1|worker2}"
+  echo "Usage: $0 {master|worker1|worker2|worker3|postgres}"
   echo "Example: $0 worker1"
   exit 1
 fi

@@ -1,0 +1,47 @@
+{{- $name := printf "%s-tls" (include "networking.fullname" .) }}
+{{- $data := (lookup "v1" "Secret" .Values.metadata.namespace $name).data }}
+{{- if not $data }}
+{{- /* The CA key is never stored, so nobody can use this CA to fake other sites */}}
+{{- $days := int .Values.certificate.days }}
+{{- $names := list (printf "*.%s" .Values.domain) .Values.domain }}
+{{- $ca := genCA "HomeCloud CA" $days }}
+{{- $cert := genSignedCert (first $names) nil $names $days $ca }}
+{{- $data = dict "ca.crt" ($ca.Cert | b64enc) "tls.crt" ($cert.Cert | b64enc) "tls.key" ($cert.Key | b64enc) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: kubernetes.io/tls
+data:
+  {{- toYaml $data | nindent 2 }}
+---
+# Traefik uses this certificate for every Ingress that does not bring its own
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  defaultCertificate:
+    secretName: {{ $name }}
+{{- range .Values.certificate.copyCaToNamespaces }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homecloud-ca
+  namespace: {{ . }}
+  labels:
+    {{- include "networking.labels" $ | nindent 4 }}
+data:
+  ca.crt: |
+    {{- index $data "ca.crt" | b64dec | nindent 4 }}
+{{- end }}

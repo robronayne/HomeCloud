@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "networking.fullname" . }}-tailscale
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "networking.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "networking.selectorLabels" . | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "networking.fullname" . }}-tailscale
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: tailscale
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: TS_HOSTNAME
+              value: {{ .Values.tailscale.hostname | quote }}
+            - name: TS_ROUTES
+              value: {{ join "," .Values.tailscale.routes | quote }}
+            # Runs without root or access to the node's network
+            - name: TS_USERSPACE
+              value: "true"
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            # The login is kept here, so a new pod is still the same machine
+            - name: TS_KUBE_SECRET
+              value: {{ include "networking.fullname" . }}-tailscale-state
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tailscale.authSecretName }}
+                  key: authkey
+                  optional: true
+            {{- with .Values.tailscale.extraArgs }}
+            - name: TS_EXTRA_ARGS
+              value: {{ join " " . | quote }}
+            {{- end }}
+            - name: TS_ENABLE_HEALTH_CHECK
+              value: "true"
+            - name: TS_LOCAL_ADDR_PORT
+              value: "0.0.0.0:9002"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+          ports:
+            - name: health
+              containerPort: 9002
+          # Fails until the pod has joined the tailnet
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

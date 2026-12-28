@@ -1,0 +1,7 @@
+---
+- name: Give each Pi a permanent address
+  hosts: rpi_cluster
+  become: true
+  serial: 1  # Each Pi drops off the network for a few seconds
+  roles:
+    - fixed_ip

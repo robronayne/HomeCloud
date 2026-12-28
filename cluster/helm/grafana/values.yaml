@@ -49,20 +49,17 @@ resources:
 # NETWORKING
 # ==============================================================================
 service:
-  type: NodePort
+  type: ClusterIP
   port: 3000
   targetPort: 3000
-  nodePort: 32000
   protocol: TCP
   annotations: {}
   sessionAffinity: None
 
+# HTTPS uses the certificate from the networking chart
 ingress:
-  enabled: false
-  className: ""
-  annotations: {}
-  hosts: []
-  tls: []
+  host: grafana.homecloud.internal
+  className: traefik
 
 # ==============================================================================
 # STORAGE

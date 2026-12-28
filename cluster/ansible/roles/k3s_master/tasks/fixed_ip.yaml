@@ -1,0 +1,68 @@
+---
+# etcd remembers the address it was created with and will not start on another one.
+# This moves an existing cluster to the fixed address once. New clusters skip it.
+
+- name: Move the cluster to the fixed address
+  block:
+    - name: Stop k3s
+      systemd:
+        name: k3s
+        state: stopped
+
+    # A plain copy, because k3s may already be refusing to start after a router change
+    - name: Back up the cluster state
+      shell: >
+        rm -rf /var/lib/rancher/k3s/server/db-before-fixed-ip &&
+        cp -a /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/db-before-fixed-ip
+      register: state_backup
+
+    # Network policies stay off until every node has its new address. Otherwise k3s looks
+    # for the old address and keeps restarting. finish.yaml turns them back on.
+    - name: Write the k3s config
+      copy:
+        dest: /etc/rancher/k3s/config.yaml
+        content: "{{ k3s_config }}disable-network-policy: true\n"
+        mode: '0644'
+
+    # k3s recreates it with the new address
+    - name: Remove the old pod network link
+      command: ip link delete flannel.1
+      register: flannel_link
+      changed_when: flannel_link.rc == 0
+      failed_when: false
+
+    - name: Tell etcd its new address
+      command: timeout 180 k3s server --cluster-reset
+
+    - name: Start k3s
+      systemd:
+        name: k3s
+        state: started
+  rescue:
+    - name: Stop k3s before going back
+      systemd:
+        name: k3s
+        state: stopped
+
+    - name: Restore the cluster state
+      shell: >
+        rm -rf /var/lib/rancher/k3s/server/db &&
+        cp -a /var/lib/rancher/k3s/server/db-before-fixed-ip /var/lib/rancher/k3s/server/db
+      when: state_backup is defined and state_backup is succeeded
+
+    - name: Go back to the old address
+      file:
+        path: /etc/rancher/k3s/config.yaml
+        state: absent
+
+    - name: Start k3s as it was
+      systemd:
+        name: k3s
+        state: started
+        no_block: true
+
+    - name: Explain what happened
+      fail:
+        msg: >-
+          The move failed and the old settings were put back. Check "journalctl -u k3s" on the
+          master. A copy of the cluster state is in /var/lib/rancher/k3s/server/db-before-fixed-ip.

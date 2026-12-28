@@ -141,7 +141,9 @@ curl http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {instanc
 
 ## Accessing Prometheus
 
-### Port-Forward (Recommended)
+Open https://prometheus.homecloud.internal. The name comes from the [networking chart](../networking/README.md). There is no login, so anyone on the home network can read the metrics.
+
+### Port-Forward
 
 ```bash
 kubectl port-forward -n monitoring svc/prometheus 9090:9090

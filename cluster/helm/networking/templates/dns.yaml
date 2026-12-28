@@ -1,0 +1,30 @@
+# k3s loads this into its own CoreDNS, so pods and the tailnet share the same names
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+data:
+  homecloud.server: |
+    {{ .Values.domain }}:53 {
+        errors
+        cache 30
+        # The first match wins, so machines come before services
+        {{- range $name, $address := .Values.machines }}
+        template IN A {{ $.Values.domain }} {
+            match "^{{ $name }}\.{{ $.Values.domain | replace "." "\\." }}\.$"
+            answer "{{ "{{ .Name }}" }} 60 IN A {{ $address }}"
+            fallthrough
+        }
+        {{- end }}
+        # Any other name is a service behind Traefik
+        template IN A {{ .Values.domain }} {
+            answer "{{ "{{ .Name }}" }} 60 IN A {{ .Values.gateway.clusterIP }}"
+        }
+        # No IPv6. An empty answer keeps clients from treating the name as missing
+        template IN ANY {{ .Values.domain }} {
+            rcode NOERROR
+        }
+    }

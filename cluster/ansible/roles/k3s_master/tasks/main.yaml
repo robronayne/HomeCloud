@@ -1,4 +1,34 @@
 ---
+- name: Look for an existing cluster
+  stat:
+    path: /var/lib/rancher/k3s/server/db/etcd
+  register: existing_cluster
+
+- name: Look for its config
+  command: cat /etc/rancher/k3s/config.yaml
+  register: existing_config
+  changed_when: false
+  failed_when: false
+
+- name: Move an existing cluster to the fixed address
+  include_tasks: fixed_ip.yaml
+  when:
+    - existing_cluster.stat.exists
+    - "('node-ip: ' + node_ip) not in existing_config.stdout"
+
+- name: Create the k3s config directory
+  file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: '0755'
+
+- name: Write the k3s config for a new cluster
+  copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: "{{ k3s_config }}"
+    mode: '0644'
+  when: not existing_cluster.stat.exists
+
 - name: Install k3s on master node
   shell: curl -sfL https://get.k3s.io | sh -s - server --cluster-init --write-kubeconfig-mode 644
   register: master_init

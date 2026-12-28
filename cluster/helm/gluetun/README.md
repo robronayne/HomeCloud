@@ -13,12 +13,13 @@ Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► Proton
 ```
 
 - **Proxy**: clients set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`. The proxy looks up site names itself, over the VPN.
-- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, `storage`, `vault`, and `external-secrets` allows only cluster and LAN addresses.
+- **Lockdown**: a NetworkPolicy in `argo`, `monitoring`, `storage`, `vault`, and `external-secrets` allows only the cluster and the Pis.
 - **Kill switch**: if the VPN drops, requests fail. They never fall back to the home connection.
 
 ### Not Covered
 
 - Traffic from the Pis themselves: image pulls, `apt`, NTP, and the k3s installer
+- `networking`: Tailscale makes its own encrypted connection
 - `kube-system`: CoreDNS forwards lookups to the router, and Traefik checks for new versions
 - Anything that is not HTTP or HTTPS. It is blocked in the locked-down namespaces
 

@@ -1,0 +1,41 @@
+---
+- name: Wait until every node uses its fixed address
+  shell: >
+    kubectl get node {{ item }}
+    -o jsonpath='{.status.conditions[?(@.type=="Ready")].status} {.status.addresses[?(@.type=="InternalIP")].address}'
+  register: node_state
+  changed_when: false
+  until: node_state.stdout == 'True ' + hostvars[item].node_ip
+  retries: 60
+  delay: 5
+  loop: "{{ groups['master_node'] + groups['worker_nodes'] }}"
+
+- name: Write the final k3s config
+  copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: "{{ k3s_config }}"
+    mode: '0644'
+  register: final_config
+
+- name: Restart k3s with the final config
+  systemd:
+    name: k3s
+    state: restarted
+  when: final_config is changed
+
+- name: Wait for k3s to answer again
+  command: kubectl get --raw /readyz
+  register: api_ready
+  changed_when: false
+  until: api_ready.rc == 0
+  retries: 30
+  delay: 3
+
+# The workers only ask the master whether network policies are on when they start
+- name: Restart the workers so they apply network policies again
+  systemd:
+    name: k3s-agent
+    state: restarted
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['worker_nodes'] }}"
+  when: final_config is changed

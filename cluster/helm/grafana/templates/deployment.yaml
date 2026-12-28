@@ -87,6 +87,8 @@ spec:
             secretKeyRef:
               name: {{ .Values.config.adminSecretName }}
               key: password
+        - name: GF_SERVER_ROOT_URL
+          value: "https://{{ .Values.ingress.host }}"
         - name: GF_PATHS_PROVISIONING
           value: "/etc/grafana/provisioning"
         {{- if .Values.proxy.enabled }}

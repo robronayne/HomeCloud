@@ -1,0 +1,52 @@
+# Must live beside Traefik, since a Service only finds pods in its own namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "networking.fullname" . }}-gateway
+  namespace: {{ .Values.gateway.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: {{ .Values.gateway.clusterIP }}
+  ports:
+    - name: web
+      port: 80
+      targetPort: web
+    - name: websecure
+      port: 443
+      targetPort: websecure
+  selector:
+    {{- toYaml .Values.gateway.selector | nindent 4 }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "networking.fullname" . }}-https
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# Sends http:// addresses to https://
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "networking.fullname" . }}-https
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^.+\.{{ .Values.domain | replace "." "\\." }}$`)
+      middlewares:
+        - name: {{ include "networking.fullname" . }}-https
+      services:
+        - kind: TraefikService
+          name: noop@internal
