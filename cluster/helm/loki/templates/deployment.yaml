@@ -28,13 +28,35 @@ spec:
         {{- toYaml .Values.securityContext.pod | nindent 8 }}
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
+      initContainers:
+        # Waits for Garage, and creates the bucket on the first start
+        - name: prepare
+          image: "{{ .Values.importer.image.repository }}:{{ .Values.importer.image.tag }}"
+          imagePullPolicy: {{ .Values.importer.image.pullPolicy }}
+          command: ["python", "/etc/loki/import_logs.py", "--prepare"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            {{- include "loki.importerEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.importer.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+              readOnly: true
       containers:
         - name: loki
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["-config.file=/etc/loki/loki.yaml"]
+          args: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: GARAGE_ENDPOINT
+              value: {{ .Values.garage.endpoint | quote }}
+            {{- include "loki.garageEnv" . | nindent 12 }}
+            - name: RETENTION
+              value: {{ .Values.retention | quote }}
           ports:
             - name: http
               containerPort: 3100
@@ -64,30 +86,7 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
           env:
-            - name: GARAGE_ENDPOINT
-              value: {{ .Values.importer.endpoint | quote }}
-            - name: GARAGE_REGION
-              value: {{ .Values.importer.region | quote }}
-            - name: GARAGE_BUCKET
-              value: {{ .Values.importer.bucket | quote }}
-            - name: SERVICE
-              value: {{ .Values.importer.service | quote }}
-            - name: GARAGE_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.importer.secretName }}
-                  key: accesskey
-            - name: GARAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.importer.secretName }}
-                  key: secretkey
-            - name: LOKI_URL
-              value: http://127.0.0.1:3100
-            - name: INTERVAL_SECONDS
-              value: {{ .Values.importer.intervalSeconds | quote }}
-            - name: STATE_FILE
-              value: /loki/importer-state.json
+            {{- include "loki.importerEnv" . | nindent 12 }}
           resources:
             {{- toYaml .Values.importer.resources | nindent 12 }}
           volumeMounts:

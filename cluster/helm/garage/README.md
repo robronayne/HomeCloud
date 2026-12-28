@@ -1,6 +1,6 @@
 # Garage
 
-[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
+[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and every service's logs in the `loki` bucket. It runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
 
 SeaweedFS was also tested on a Pi with the scraper's S3 client:
 
@@ -22,7 +22,7 @@ cd cluster
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
 ```
 
-The bucket is created on first start. If `/mnt/ssd/garage` is missing the pod stays in `ContainerCreating` rather than writing to the SD card.
+The `argo-logs` bucket is created on first start. [Loki](../loki/README.md#installation) creates its own. If `/mnt/ssd/garage` is missing the pod stays in `ContainerCreating` rather than writing to the SD card.
 
 ## Credentials
 
@@ -37,7 +37,7 @@ export AWS_CA_BUNDLE=~/.homecloud/homecloud-ca.crt
 
 ## Reading logs
 
-The easiest way is the **Logs** dashboard in Grafana, filled by the [Loki chart](../loki/README.md). To get the files themselves, use an S3 client.
+The easiest way is the **Services - Logs** dashboard in Grafana, filled by the [Loki chart](../loki/README.md). To get the files themselves, use an S3 client.
 
 The last line points to the certificate file from the [networking chart](../networking/README.md#3-set-up-your-mac). Any S3 client works. With the AWS CLI and the variables above:
 
@@ -60,6 +60,7 @@ kubectl get pods -n storage
 kubectl logs -n storage deploy/garage
 kubectl exec -n storage deploy/garage -- /garage status
 kubectl exec -n storage deploy/garage -- /garage bucket info argo-logs
+kubectl exec -n storage deploy/garage -- /garage bucket info loki   # Up to 10 GB, kept 14 days
 ```
 
 ## Values
