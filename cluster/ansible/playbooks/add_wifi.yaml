@@ -1,0 +1,43 @@
+---
+# Run this before moving the Pis to a new Wi-Fi network. Not needed when they are cabled.
+- name: Save a Wi-Fi network on every Pi
+  hosts: rpi_cluster
+  become: true
+  serial: 1
+  vars_prompt:
+    - name: wifi_name
+      prompt: Wi-Fi name
+      private: false
+    - name: wifi_password
+      prompt: Wi-Fi password
+      private: true
+  tasks:
+    - name: List saved networks
+      command: nmcli -g NAME connection show
+      register: saved_networks
+      changed_when: false
+
+    - name: Save the network
+      command:
+        argv:
+          - nmcli
+          - connection
+          - add
+          - type
+          - wifi
+          - ifname
+          - wlan0
+          - con-name
+          - "{{ wifi_name }}"
+          - ssid
+          - "{{ wifi_name }}"
+          - wifi-sec.key-mgmt
+          - wpa-psk
+          - wifi-sec.psk
+          - "{{ wifi_password }}"
+      no_log: true
+      when: wifi_name not in saved_networks.stdout_lines
+
+    - name: Give it the fixed address too
+      include_role:
+        name: fixed_ip

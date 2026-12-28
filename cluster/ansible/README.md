@@ -10,21 +10,27 @@ Before running the playbook, create an inventory file to define your cluster nod
 
 ```
 [master_node]
-master ansible_host=master ansible_user=pi
+master ansible_host=master.local node_ip=10.77.0.10
 
 [worker_nodes]
-worker1 ansible_host=worker1 ansible_user=pi
-worker2 ansible_host=worker2 ansible_user=pi
-worker3 ansible_host=worker3 ansible_user=pi
+worker1 ansible_host=worker1.local node_ip=10.77.0.11
+worker2 ansible_host=worker2.local node_ip=10.77.0.12
+worker3 ansible_host=worker3.local node_ip=10.77.0.13
 
 [database_node]
-postgres ansible_host=postgres ansible_user=pi
+postgres ansible_host=postgres.local node_ip=10.77.0.20
 
 [rpi_cluster:children]
 master_node
 worker_nodes
 database_node
+
+[rpi_cluster:vars]
+ansible_user=pi
+ansible_ssh_private_key_file=~/.ssh/cluster_key
 ```
+
+Ansible reaches the Pis by their `.local` names, which each Pi announces itself. Run it from the same network as the Pis. `node_ip` is the permanent address each Pi is given.
 
 ### Verification
 
@@ -75,6 +81,8 @@ The following playbooks are available in the `playbooks/` directory:
 | `site.yaml` | Main playbook that orchestrates all deployments |
 | `deploy_cluster.yaml` | Sets up the complete Kubernetes cluster |
 | `deploy_common.yaml` | Installs common dependencies and updates packages |
+| `deploy_fixed_ip.yaml` | Gives each Pi a permanent address that does not come from the router |
+| `add_wifi.yaml` | Saves another Wi-Fi network on every Pi, before a move |
 | `deploy_docker.yaml` | Installs Docker CE on all nodes |
 | `deploy_helm.yaml` | Installs Helm package manager on master node |
 | `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes |
@@ -92,6 +100,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **common**: System updates and common package installation
 - **coredns**: CoreDNS configuration for hostname resolution
 - **docker**: Docker CE installation and user configuration
+- **fixed_ip**: Permanent addresses, cable and Wi-Fi failover, and `/etc/hosts`
 - **helm**: Helm 3 installation
 - **k3s_master**: K3s master node setup
 - **k3s_worker**: K3s worker node configuration
@@ -99,6 +108,28 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring
 - **s3_storage**: SSD mount and Garage data directory
+
+## Moving or Unplugging the Pis
+
+Every Pi has two addresses:
+
+| Address | From | Used for |
+|---|---|---|
+| `10.77.0.x` | The `fixed_ip` role. Never changes | Everything between the Pis: k3s, PostgreSQL, metrics |
+| Something like `192.168.1.x` | The router. Can change at any time | Internet access only |
+
+- **Power cut**: plug the Pis back in, in any order. They retry until they find each other.
+- **New router, with cables**: plug them in. There is nothing to change.
+- **New Wi-Fi**: save the network first, while the Pis are still reachable: `ansible-playbook playbooks/add_wifi.yaml`. If you have already moved, plug the Pis in with cables and run it then.
+- **Cable unplugged**: the Pi switches to Wi-Fi with the same `10.77.0.x` address and restarts k3s. It switches back when the cable returns.
+
+All the Pis must be on the same network as each other. Guest Wi-Fi often blocks devices from talking to each other, so avoid it.
+
+If a router ever uses `10.77.0.x` itself, change `node_ip` in `hosts`, `machines` and `routes` in `../helm/networking/values.yaml`, and `allowedCidrs` in `../helm/gluetun/values.yaml`.
+
+### Moving an Existing Cluster to Fixed Addresses
+
+`deploy_kubernetes.yaml` does this once, the first time it runs after `deploy_fixed_ip.yaml`. etcd remembers the address it was created with, so the playbook stops k3s, copies its data, and tells etcd the new one. Services are down for a few minutes. If it fails, it puts the old data and settings back. It also works if the router has already changed and k3s will not start.
 
 ## Playbook Details
 

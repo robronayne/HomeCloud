@@ -1,14 +1,23 @@
-# The router's DNS does not reliably resolve node names, and agents cannot join without it
-- name: Add master to /etc/hosts
-  lineinfile:
-    path: /etc/hosts
-    regexp: '\s{{ groups["master_node"][0] }}$'
-    line: "{{ hostvars[groups['master_node'][0]]['ansible_default_ipv4']['address'] }} {{ groups['master_node'][0] }}"
+---
+- name: Create the k3s config directory
+  file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: '0755'
 
+- name: Write the k3s config
+  copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: |
+      node-ip: {{ node_ip }}
+    mode: '0600'
+  register: k3s_config_file
+
+# "master" resolves through /etc/hosts, set by the fixed_ip role
 - name: Install k3s on worker nodes
   shell: >
     curl -sfLk https://get.k3s.io | \
-    K3S_URL=https://{{ hostvars[groups['master_node'][0]]['ansible_host'] }}:6443 \
+    K3S_URL=https://{{ groups['master_node'][0] }}:6443 \
     K3S_TOKEN={{ hostvars[groups['master_node'][0]]['k3s_join_token'] }} \
     sh -
 
@@ -17,3 +26,15 @@
     name: k3s-agent
     enabled: yes
     state: started
+
+# k3s recreates it with the new address
+- name: Remove the old pod network link
+  command: ip link delete flannel.1
+  failed_when: false
+  when: k3s_config_file is changed
+
+- name: Restart k3s-agent with the new config
+  systemd:
+    name: k3s-agent
+    state: restarted
+  when: k3s_config_file is changed

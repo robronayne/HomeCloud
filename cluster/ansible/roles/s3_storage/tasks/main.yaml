@@ -63,25 +63,28 @@
     state: directory
     mode: '0755'
 
-- name: Create a symlink for the device as /dev/ssd
-  file:
-    src: "/dev/{{ target_disk.name }}1"
-    dest: /dev/ssd
-    state: link
-    force: yes
+# Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
+# "nofail" lets the Pi start and stay reachable even if the drive is missing.
+- name: Read the UUID of the drive
+  command: blkid -s UUID -o value /dev/{{ target_disk.name }}1
+  register: drive_uuid
+  changed_when: false
 
-- name: Mount the SSD at /mnt/ssd
-  mount:
-    path: /mnt/ssd
-    src: "/dev/{{ target_disk.name }}1"
-    fstype: ext4
-    opts: defaults,noatime
-    state: mounted
+- name: Remove other fstab entries for /mnt/ssd
+  lineinfile:
+    path: /etc/fstab
+    regexp: '^(?!UUID={{ drive_uuid.stdout }}\s+/mnt/ssd\s+ext4\s+defaults,noatime,nofail\s).*\s/mnt/ssd\s'
+    state: absent
 
-- name: Persist mount in /etc/fstab using UUID
-  shell: |
-    UUID=$(blkid -s UUID -o value /dev/{{ target_disk.name }}1)
-    grep -q "$UUID" /etc/fstab || echo "UUID=$UUID  /mnt/ssd  ext4  defaults,noatime  0 2" >> /etc/fstab
+- name: Add the drive to fstab
+  lineinfile:
+    path: /etc/fstab
+    line: "UUID={{ drive_uuid.stdout }}  /mnt/ssd  ext4  defaults,noatime,nofail  0 2"
+
+- name: Mount the drive
+  shell: systemctl daemon-reload; mountpoint -q /mnt/ssd || (mount /mnt/ssd && echo mounted)
+  register: drive_mount
+  changed_when: "'mounted' in drive_mount.stdout"
 
 - name: Create Garage data directory
   file:

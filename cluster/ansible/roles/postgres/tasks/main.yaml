@@ -38,29 +38,32 @@
     state: directory
     mode: '0755'
 
-- name: Create a symlink for the device as /dev/database
-  file:
-    src: "/dev/{{ largest_partition.name }}"
-    dest: /dev/database
-    state: link
-    force: yes
-
 - name: Format the drive (if not already formatted)
   command: "mkfs.ext4 -F /dev/{{ largest_partition.name }}"
   when: largest_partition.fstype == ""
 
-- name: Mount the device at /mnt/postgres_data
-  mount:
-    path: /mnt/postgres_data
-    src: "/dev/{{ largest_partition.name }}"
-    fstype: ext4
-    state: mounted
+# Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
+# "nofail" lets the Pi start and stay reachable even if the drive is missing.
+- name: Read the UUID of the drive
+  command: blkid -s UUID -o value /dev/{{ largest_partition.name }}
+  register: drive_uuid
+  changed_when: false
 
-- name: Persist mount in /etc/fstab
+- name: Remove other fstab entries for /mnt/postgres_data
   lineinfile:
     path: /etc/fstab
-    line: "/dev/database  /mnt/postgres_data  ext4  defaults,noatime  0 1"
-    state: present
+    regexp: '^(?!UUID={{ drive_uuid.stdout }}\s+/mnt/postgres_data\s+ext4\s+defaults,noatime,nofail\s).*\s/mnt/postgres_data\s'
+    state: absent
+
+- name: Add the drive to fstab
+  lineinfile:
+    path: /etc/fstab
+    line: "UUID={{ drive_uuid.stdout }}  /mnt/postgres_data  ext4  defaults,noatime,nofail  0 2"
+
+- name: Mount the drive
+  shell: systemctl daemon-reload; mountpoint -q /mnt/postgres_data || (mount /mnt/postgres_data && echo mounted)
+  register: drive_mount
+  changed_when: "'mounted' in drive_mount.stdout"
 
 #################################
 # MOVE DATA TO NEW LOCATION     #

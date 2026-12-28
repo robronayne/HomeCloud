@@ -28,8 +28,8 @@ data:
     }
     import /etc/coredns/custom/*.server
   NodeHosts: |
-    {{ hostvars['master']['ansible_default_ipv4']['address'] }} master
-    {{ hostvars['worker1']['ansible_default_ipv4']['address'] }} worker1
-    {{ hostvars['worker2']['ansible_default_ipv4']['address'] }} worker2
-    {{ hostvars['worker3']['ansible_default_ipv4']['address'] }} worker3
-    {{ hostvars['postgres']['ansible_default_ipv4']['address'] }} postgres
+    {{ hostvars['master']['node_ip'] }} master
+    {{ hostvars['worker1']['node_ip'] }} worker1
+    {{ hostvars['worker2']['node_ip'] }} worker2
+    {{ hostvars['worker3']['node_ip'] }} worker3
+    {{ hostvars['postgres']['node_ip'] }} postgres

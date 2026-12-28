@@ -5,6 +5,9 @@
 - name: Cluster dependencies
   import_playbook: deploy_cluster.yaml
 
+- name: Give each Pi a permanent address
+  import_playbook: deploy_fixed_ip.yaml
+
 - name: Deploy Docker
   import_playbook: deploy_docker.yaml
 

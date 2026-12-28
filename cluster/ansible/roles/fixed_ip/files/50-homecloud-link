@@ -1,0 +1,31 @@
+#!/bin/sh
+# Installed by the fixed_ip Ansible role. NetworkManager runs it on every link change.
+#
+# The cable and Wi-Fi share one fixed address, so only one may be up at a time:
+# the cable when it is plugged in, otherwise Wi-Fi.
+
+IFACE=$1
+EVENT=$2
+
+wired_up() { nmcli -g GENERAL.STATE device show eth0 2>/dev/null | grep -q '^100'; }
+
+case "$IFACE:$EVENT" in
+  eth0:up | wlan0:up)
+    if wired_up; then nmcli --wait 0 device disconnect wlan0; fi
+    ;;
+  eth0:down)
+    nmcli --wait 0 device connect wlan0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+
+# k3s ties the pod network to one link when it starts, so restart it after a switch
+[ "$EVENT" = up ] || exit 0
+[ "$IFACE" = wlan0 ] && wired_up && exit 0
+POD_LINK=$(ip -d link show flannel.1 2>/dev/null | sed -n 's/.*vxlan.* dev \([^ ]*\).*/\1/p')
+if [ -n "$POD_LINK" ] && [ "$POD_LINK" != "$IFACE" ]; then
+  systemctl --no-block try-restart k3s.service k3s-agent.service
+fi
+exit 0

@@ -1,0 +1,75 @@
+---
+# Gives the Pi a second, permanent address beside the one from the router. The Pis use
+# only these to reach each other, so a new router or a power cut changes nothing.
+
+- name: Choose the cable over Wi-Fi when both are available
+  copy:
+    src: 50-homecloud-link
+    dest: /etc/NetworkManager/dispatcher.d/50-homecloud-link
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Add the fixed address to the cable and every saved Wi-Fi network
+  shell: |
+    set -e
+    nmcli -g UUID,TYPE connection show | while IFS=: read -r uuid type; do
+      case "$type" in 802-3-ethernet | 802-11-wireless) ;; *) continue ;; esac
+      case "$(nmcli -g connection.interface-name connection show "$uuid")" in
+        eth0 | wlan0 | "") ;;
+        *) continue ;;
+      esac
+      [ "$(nmcli -g ipv4.addresses connection show "$uuid")" = "{{ node_ip }}/24" ] && continue
+      # Keep asking for a router address forever, so a slow router is not a problem
+      nmcli connection modify "$uuid" ipv4.addresses "{{ node_ip }}/24" \
+        ipv4.dhcp-timeout infinity ipv4.dad-timeout 0
+      echo "changed $uuid"
+    done
+  register: fixed_ip_profiles
+  changed_when: "'changed' in fixed_ip_profiles.stdout"
+
+# k3s uses the first address on the link, so the fixed one has to come first
+- name: Check which address comes first
+  shell: &first_address |
+    for link in eth0 wlan0; do
+      nmcli -g GENERAL.STATE device show $link 2>/dev/null | grep -q '^100' || continue
+      ip -4 -o addr show $link | awk '{print $4; exit}'
+      exit 0
+    done
+  register: first_address
+  changed_when: false
+
+- name: Reconnect the network to apply it
+  shell: |
+    for link in eth0 wlan0; do
+      nmcli -g GENERAL.STATE device show $link 2>/dev/null | grep -q '^100' || continue
+      nmcli connection up "$(nmcli -g GENERAL.CON-UUID device show $link)"
+      exit
+    done
+  async: 90
+  poll: 0
+  when: first_address.stdout != node_ip + '/24'
+  register: reconnect
+
+- name: Wait for the Pi to come back
+  wait_for_connection:
+    delay: 15
+    timeout: 300
+  when: reconnect is changed
+
+- name: Check the address again
+  shell: *first_address
+  register: first_address
+  changed_when: false
+
+- name: Stop if the fixed address is not in place
+  assert:
+    that: first_address.stdout == node_ip + '/24'
+    fail_msg: "Expected {{ node_ip }}/24 first, found '{{ first_address.stdout }}'"
+
+- name: Teach every Pi the others' names
+  lineinfile:
+    path: /etc/hosts
+    regexp: '^[0-9.]+\s+{{ item }}$'
+    line: "{{ hostvars[item].node_ip }} {{ item }}"
+  loop: "{{ groups['rpi_cluster'] | difference([inventory_hostname]) }}"

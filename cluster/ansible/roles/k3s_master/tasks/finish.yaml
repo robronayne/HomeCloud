@@ -1,0 +1,24 @@
+---
+- name: Wait until every node uses its fixed address
+  shell: >
+    kubectl get node {{ item }}
+    -o jsonpath='{.status.conditions[?(@.type=="Ready")].status} {.status.addresses[?(@.type=="InternalIP")].address}'
+  register: node_state
+  changed_when: false
+  until: node_state.stdout == 'True ' + hostvars[item].node_ip
+  retries: 60
+  delay: 5
+  loop: "{{ groups['master_node'] + groups['worker_nodes'] }}"
+
+- name: Write the final k3s config
+  copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: "{{ k3s_config }}"
+    mode: '0600'
+  register: final_config
+
+- name: Restart k3s with the final config
+  systemd:
+    name: k3s
+    state: restarted
+  when: final_config is changed

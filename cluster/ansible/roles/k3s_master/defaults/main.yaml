@@ -1,0 +1,7 @@
+---
+# tls-san lists the names the Kubernetes API can be reached by
+k3s_config: |
+  node-ip: {{ node_ip }}
+  tls-san:
+    - master.homecloud.internal
+    - master.local
