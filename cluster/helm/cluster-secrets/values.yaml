@@ -24,6 +24,13 @@ secrets:
         item: grafana-login
         field: password
 
+  - name: tailscale-auth
+    namespace: networking
+    data:
+      authkey:
+        item: tailscale-auth-key
+        field: password
+
   - name: dockerhub
     namespace: argo
     type: kubernetes.io/dockerconfigjson

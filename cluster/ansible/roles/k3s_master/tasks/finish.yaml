@@ -22,3 +22,20 @@
     name: k3s
     state: restarted
   when: final_config is changed
+
+- name: Wait for k3s to answer again
+  command: kubectl get --raw /readyz
+  register: api_ready
+  changed_when: false
+  until: api_ready.rc == 0
+  retries: 30
+  delay: 3
+
+# The workers only ask the master whether network policies are on when they start
+- name: Restart the workers so they apply network policies again
+  systemd:
+    name: k3s-agent
+    state: restarted
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['worker_nodes'] }}"
+  when: final_config is changed

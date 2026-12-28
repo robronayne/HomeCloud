@@ -37,7 +37,7 @@ image:
 # ==============================================================================
 tailscale:
   hostname: homecloud
-  # Created by hand and needed only for the first login, see README.md
+  # Needed only for the first login, see README.md
   authSecretName: tailscale-auth
   # What the tailnet can reach. None of these depend on the router.
   routes:

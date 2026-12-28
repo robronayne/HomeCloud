@@ -51,20 +51,24 @@ In the [Tailscale admin console](https://login.tailscale.com/admin):
 
 ### 2. Deploy
 
-The prompt keeps the key out of your shell history:
+If [cluster-secrets](../cluster-secrets/README.md) is running, save the key as the password of a `tailscale-auth-key` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret). On a brand new cluster Vaultwarden is not there yet, so create the secret by hand. The prompt keeps the key out of your shell history:
 
 ```bash
 kubectl create namespace networking
-kubectl create namespace vault  # Skip if it exists
+kubectl create namespace vault
 printf "Tailscale auth key: "; read -rs TS_KEY; echo
 printf %s "$TS_KEY" | kubectl create secret generic tailscale-auth -n networking --from-file=authkey=/dev/stdin
 unset TS_KEY
+```
 
+Then install the chart:
+
+```bash
 helm upgrade --install networking ./helm/networking -n networking
 kubectl rollout status -n networking deploy/networking-tailscale
 ```
 
-The key is used once. After the pod is ready you can delete it with `kubectl delete secret tailscale-auth -n networking`.
+The key is used once. After that the pod keeps its own login in the cluster.
 
 ### 3. Set Up Your Mac
 
@@ -118,7 +122,7 @@ kubectl logs -n networking deploy/networking-tailscale
 nslookup grafana.homecloud.internal 100.100.100.100
 ```
 
-- **Pod never becomes ready**: the auth key is wrong or expired. Create a new one, replace the `tailscale-auth` secret, and restart the pod
+- **Pod never becomes ready**: the auth key is wrong or expired. Create a new one, update it in Vaultwarden, [sync it](../cluster-secrets/README.md#changing-a-secret), and restart the pod
 - **Names do not resolve**: check the DNS entry in step 1, and that the pod's routes are approved under **Machines** in the admin console
 - **Names fail only while another VPN is on**: some VPN apps, such as ProtonVPN, take over DNS or block other VPNs. Turn it off to confirm
 - **The cluster is down**: remote access goes through the cluster, so it is down too. At home, `ssh pi@master.local` still works
