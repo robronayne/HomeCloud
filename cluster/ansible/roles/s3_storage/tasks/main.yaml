@@ -64,22 +64,27 @@
     mode: '0755'
 
 # Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
-# "nofail" lets the Pi start and stay reachable even if the drive is missing.
+# "nofail" lets the Pi start and stay reachable even if the drive is missing, and
+# "x-systemd.before" makes k3s wait for the drive, so nothing is written to the SD card.
 - name: Read the UUID of the drive
   command: blkid -s UUID -o value /dev/{{ target_disk.name }}1
   register: drive_uuid
   changed_when: false
 
+- name: Set the fstab entry for the drive
+  set_fact:
+    drive_fstab: "UUID={{ drive_uuid.stdout }}  /mnt/ssd  ext4  defaults,noatime,nofail,x-systemd.before=k3s.service  0 2"
+
 - name: Remove other fstab entries for /mnt/ssd
   lineinfile:
     path: /etc/fstab
-    regexp: '^(?!UUID={{ drive_uuid.stdout }}\s+/mnt/ssd\s+ext4\s+defaults,noatime,nofail\s).*\s/mnt/ssd\s'
+    regexp: '^(?!{{ drive_fstab | regex_escape }}$).*\s/mnt/ssd\s'
     state: absent
 
 - name: Add the drive to fstab
   lineinfile:
     path: /etc/fstab
-    line: "UUID={{ drive_uuid.stdout }}  /mnt/ssd  ext4  defaults,noatime,nofail  0 2"
+    line: "{{ drive_fstab }}"
 
 - name: Mount the drive
   shell: systemctl daemon-reload; mountpoint -q /mnt/ssd || (mount /mnt/ssd && echo mounted)
