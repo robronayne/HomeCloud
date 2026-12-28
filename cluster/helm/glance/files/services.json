@@ -3,6 +3,7 @@
     {"key": "Vaultwarden", "icon": "vaultwarden", "about": "Passwords", "link": "vaultwarden"},
     {"key": "FileBrowser", "icon": "filebrowser", "about": "Files on the SSD", "link": "filebrowser"},
     {"key": "Syncthing", "icon": "syncthing", "about": "Folder sync", "link": "syncthing"},
+    {"key": "Portainer", "icon": "portainer", "about": "Manage Kubernetes", "link": "portainer"},
     {"key": "Pi-hole", "icon": "pi-hole", "about": "Ad blocking", "link": "pihole", "path": "/admin"},
     {"key": "ntfy", "icon": "ntfy", "about": "Alerts on your phone", "link": "ntfy"},
     {"key": "Grafana", "icon": "grafana", "about": "Dashboards", "link": "grafana"},

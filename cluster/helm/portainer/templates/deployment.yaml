@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "portainer.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "portainer.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two pods cannot share the database
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "portainer.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "portainer.selectorLabels" . | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "portainer.fullname" . }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: portainer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            # Only used to create the account on the first start
+            - --admin-password-file=/run/portainer-admin/password
+            - --trusted-origins=https://{{ .Values.ingress.host }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          {{- if .Values.proxy.enabled }}
+          env:
+            - name: HTTP_PROXY
+              value: {{ .Values.proxy.url | quote }}
+            - name: HTTPS_PROXY
+              value: {{ .Values.proxy.url | quote }}
+            - name: NO_PROXY
+              value: {{ .Values.proxy.noProxy | quote }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 9000
+          startupProbe:
+            httpGet: &http
+              path: /api/system/status
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: *http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: admin
+              mountPath: /run/portainer-admin
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "portainer.fullname" . }}
+        - name: admin
+          secret:
+            secretName: {{ .Values.config.adminSecretName }}
+        - name: tmp
+          emptyDir: {}

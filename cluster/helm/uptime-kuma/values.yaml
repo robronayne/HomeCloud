@@ -68,6 +68,8 @@ monitorGroups:
         url: https://filebrowser.homecloud.internal/health
       - name: Syncthing
         url: https://syncthing.homecloud.internal/rest/noauth/health
+      - name: Portainer
+        url: https://portainer.homecloud.internal/api/system/status
       - name: Garage
         url: https://garage.homecloud.internal/
         accepted_statuscodes: ["403"]  # Up, and refusing a request without a key

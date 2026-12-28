@@ -36,6 +36,7 @@ egressLockdown:
     - apps
     - argo
     - monitoring
+    - portainer
     - storage
     - vault
     - external-secrets
