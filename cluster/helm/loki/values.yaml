@@ -1,0 +1,102 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: grafana/loki
+  tag: 3.7.11
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# LOG IMPORTER
+# ==============================================================================
+# Loki cannot read log files from a bucket, so this copies them in
+importer:
+  image:
+    repository: python
+    tag: 3.13-slim
+    pullPolicy: IfNotPresent
+  endpoint: http://garage.storage.svc.cluster.local:3900
+  region: us-east-1
+  bucket: argo-logs
+  # Label for these logs, to filter by in Grafana
+  service: scrapers
+  # Written to this namespace by the garage chart
+  secretName: garage-creds
+  intervalSeconds: 300
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "128Mi"
+    requests:
+      cpu: "10m"
+      memory: "32Mi"
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Kept on the microSD card of the node the pod runs on. If the card fails, the logs are
+# imported again from Garage. local-path does not enforce the size, so files/loki.yaml
+# deletes logs after a year.
+persistence:
+  storageClass: "local-path"
+  accessModes:
+    - ReadWriteOnce
+  size: 512Mi
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+# Loki has no login, so only the cluster can reach it. Read the logs in Grafana.
+service:
+  type: ClusterIP
+  port: 3100
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "128Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

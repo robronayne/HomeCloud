@@ -17,7 +17,8 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
 | Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
-| Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards |
+| Grafana | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, and log dashboards |
+| Loki | `monitoring` | Helm | Searchable logs, currently from the scrapers, kept for a year |
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
@@ -46,6 +47,7 @@ cluster/
 │   ├── argo-workflows/         # Workflow engine + hourly CronWorkflows
 │   ├── grafana/                # Dashboards
 │   ├── garage/                 # Object storage
+│   ├── loki/                   # Searchable logs
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
 │   ├── networking/             # Tailscale, names, and HTTPS
 │   ├── vaultwarden/            # Password manager
@@ -69,7 +71,7 @@ cluster/
  Argo CronWorkflow (hourly)
    └─► web-scraper image
          ├─► NOAA buoys / OpenWeather ──► surf_analytics (postgres node)
-         └─► run logs ──────────────────► Garage bucket argo-logs (master)
+         └─► run logs ──────────────────► Garage bucket argo-logs (master) ──► Loki ──► Grafana
 
  node_exporter (:9100, all nodes) ─┐
  postgres_exporter (:9187)        ─┼─► Prometheus ──► Grafana
@@ -116,6 +118,7 @@ helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-names
 helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
+helm upgrade --install loki ./helm/loki -n monitoring
 # Then set up the VPN gateway: helm/gluetun/README.md
 # Then Tailscale and the service names: helm/networking/README.md
 # Then the password manager: helm/vaultwarden/README.md
