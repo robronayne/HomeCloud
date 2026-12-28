@@ -58,6 +58,46 @@ gateway:
     app.kubernetes.io/name: traefik
     app.kubernetes.io/instance: traefik-kube-system
 
+# Traefik writes one line for each web request, which fluent-bit sends to Loki. Only these
+# parts are kept. Everything after "?" in an address is dropped, since it can hold tokens.
+accessLog:
+  enabled: true
+  format: json
+  fields:
+    defaultMode: drop
+    names:
+      ClientHost: keep
+      DownstreamContentSize: keep
+      DownstreamStatus: keep
+      Duration: keep
+      RequestHost: keep
+      RequestMethod: keep
+      RequestPath: keep
+      ServiceName: keep
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+    queryParameters:
+      defaultMode: drop
+
+# ==============================================================================
+# METRICS
+# ==============================================================================
+# Traffic of each Tailscale device, read by Prometheus
+metrics:
+  image:
+    repository: python
+    tag: 3.13-slim
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "64Mi"
+    requests:
+      cpu: "10m"
+      memory: "24Mi"
+
 # ==============================================================================
 # CERTIFICATE
 # ==============================================================================
@@ -78,6 +118,7 @@ certificate:
     renewBefore: 8760h  # 1 year
   # Namespaces whose pods need to trust it
   copyCaToNamespaces:
+    - monitoring
     - vault
 
 # ==============================================================================

@@ -16,6 +16,8 @@ spec:
     metadata:
       labels:
         {{- include "networking.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/metrics: {{ .Files.Get "files/tailnet_metrics.py" | sha256sum }}
     spec:
       enableServiceLinks: false
       serviceAccountName: {{ include "networking.fullname" . }}-tailscale
@@ -78,6 +80,33 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+        # Traffic of each device, for Prometheus. Tailscale keeps working if this fails.
+        - name: metrics
+          image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.tag }}"
+          imagePullPolicy: {{ .Values.metrics.image.pullPolicy }}
+          command: ["python", "/etc/metrics/tailnet_metrics.py"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: TAILSCALE_SOCKET
+              value: /tmp/tailscaled.sock
+            - name: PORT
+              value: "9003"
+          ports:
+            - name: metrics
+              containerPort: 9003
+          resources:
+            {{- toYaml .Values.metrics.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+              readOnly: true
+            - name: metrics
+              mountPath: /etc/metrics
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: metrics
+          configMap:
+            name: {{ include "networking.fullname" . }}-metrics

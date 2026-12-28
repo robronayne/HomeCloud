@@ -4,9 +4,13 @@ Gives every service and machine one name that works at home and away, on any rou
 
 | Name | What it is |
 |---|---|
+| `https://glance.homecloud.internal` | Home page, with the health of everything. No login |
 | `https://vaultwarden.homecloud.internal` | Password manager |
 | `https://grafana.homecloud.internal` | Dashboards |
 | `https://prometheus.homecloud.internal` | Metrics. No login |
+| `https://uptime-kuma.homecloud.internal` | Checks that every service is up |
+| `https://ntfy.homecloud.internal` | Sends alerts to your phone |
+| `https://loki.homecloud.internal` | Accepts logs from the PostgreSQL Pi. Nothing to open |
 | `https://garage.homecloud.internal` | S3 storage API |
 | `https://filebrowser.homecloud.internal` | Uploads and downloads files from a web page |
 | `https://syncthing.homecloud.internal` | Keeps folders in sync between devices |
@@ -123,6 +127,21 @@ Each one needs Tailscale, signed in, and the CA file that `trust_ca.sh` saves to
 
 Give it an Ingress with a host under `homecloud.internal`, like [Grafana's](../grafana/templates/ingress.yaml). DNS and HTTPS already work for any name.
 
+To see it on the home page and check that it is up, add it to [Glance](../glance/README.md#changing-the-page) and [Uptime Kuma](../uptime-kuma/README.md#adding-a-service). Its logs are collected without any setup.
+
+## Tailscale Logins That Expire
+
+The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**.
+
+## Seeing the Traffic
+
+The **Network - Traffic** dashboard in Grafana shows both of these:
+
+- **Web requests**: Traefik logs each one, with the address, browser, page, and status. What comes after `?` in an address is left out, since it can hold secrets
+- **Tailscale devices**: the `metrics` container in the Tailscale pod reports each device's address, traffic, and whether it is online
+
+All Tailscale devices reach Traefik through the same pod, so they share one address in the request log. The browser or app name helps tell them apart.
+
 ## Certificates
 
 | | Lasts | Renewed | Trusted by devices |
@@ -138,7 +157,13 @@ kubectl get certificate -A
 
 **The CA key is in the cluster**, in the `homecloud-ca` secret, because renewing needs it. The CA only works for `homecloud.internal` names, so a stolen key cannot fake your bank's website.
 
-`helm uninstall` keeps the CA. Deleting the `homecloud-ca` secret or the `cert-manager` namespace creates a new one, and every device has to trust it again. Pods that use the CA then need a restart: `kubectl rollout restart -n vault deploy/cluster-secrets`
+`helm uninstall` keeps the CA. Deleting the `homecloud-ca` secret or the `cert-manager` namespace creates a new one, and every device has to trust it again. Whatever uses the CA then needs a restart, and the PostgreSQL Pi needs the new file:
+
+```bash
+kubectl rollout restart -n vault deploy/cluster-secrets
+kubectl rollout restart -n monitoring deploy/uptime-kuma
+(cd ansible && ansible-playbook playbooks/deploy_fluent_bit.yaml)
+```
 
 ## Troubleshooting
 

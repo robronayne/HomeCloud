@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "networking.fullname" . }}-metrics
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/*").AsConfig | nindent 2 }}
+---
+# Lets Uptime Kuma check that the pod is connected to Tailscale
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "networking.fullname" . }}-tailscale
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: health
+      port: 9002
+      targetPort: health
+  selector:
+    {{- include "networking.selectorLabels" . | nindent 4 }}

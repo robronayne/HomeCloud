@@ -50,3 +50,16 @@ spec:
       services:
         - kind: TraefikService
           name: noop@internal
+---
+# Settings for the Traefik that k3s installs. k3s restarts it when these change.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: {{ .Values.gateway.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  valuesContent: |-
+    accessLog:
+      {{- toYaml .Values.accessLog | nindent 6 }}
