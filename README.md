@@ -24,12 +24,11 @@ HomeCloud/
 ├── cluster/                  # Raspberry Pi k3s cluster
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
-│   ├── helm/                 # Charts: garage, gluetun, vaultwarden, cluster-secrets, prometheus, grafana, argo-workflows
+│   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, prometheus, grafana, argo-workflows
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
 │
-├── networking/               # (planned) Tailscale, nginx, DNS
 ├── .github/workflows/        # Lint checks and scraper image build
 ├── HomeCloud.png
 └── README.md
@@ -38,8 +37,8 @@ HomeCloud/
 ## Architecture
 
 ```
-                     Remote access (planned)
-          Tailscale private network · nginx reverse proxy
+              Tailscale private network, home and away
+        (cluster: *.homecloud.internal · Windows VM: planned)
                                  │
                ┌─────────────────┴─────────────────┐
                ▼                                   ▼
@@ -49,9 +48,9 @@ HomeCloud/
 │  photos/                     │    │  master               worker1     worker2     worker3        │
 │  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
 │  immich-postgres · redis     │    │  │ k3s server     │   │ k3s   │   │ k3s   │   │ k3s   │      │
-│  s3-sync · db-backup         │    │  │ Garage  :31000 │   │ agent │   │ agent │   │ agent │      │
+│  s3-sync · db-backup         │    │  │ Garage         │   │ agent │   │ agent │   │ agent │      │
 │          │ daily backup      │    │  │ Prometheus     │   └───────┘   └───────┘   └───────┘      │
-│          ▼                   │    │  │ node_exporter  │   Grafana :32000, Argo controller and    │
+│          ▼                   │    │  │ node_exporter  │   Grafana, Argo controller and           │
 │  AWS Glacier Deep Archive    │    │  └────────────────┘   hourly scraper pods: any node          │
 │  us-west-1 · us-west-2       │    │                                                              │
 │                              │    │  postgres (bare metal, outside k3s)                          │
@@ -86,23 +85,20 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Service | Node | Namespace | Purpose |
 |---------|------|-----------|---------|
 | k3s | master (server), worker1–3 (agents) | | Kubernetes |
-| Garage | master | `storage` | S3-compatible object storage on the master SSD. API :31000 |
+| Garage | master | `storage` | S3-compatible object storage on the master SSD |
 | Prometheus | master | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
-| Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards. :32000 |
+| Grafana | any | `monitoring` | Machine, Kubernetes, and PostgreSQL dashboards |
+| Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
 | PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |
 | Node Exporter | all | bare metal | Host metrics for Prometheus |
 | PostgreSQL Exporter | postgres | bare metal | Database metrics for Prometheus |
 
-## Networking (planned)
+## Networking
 
-Nothing in this repository exposes services beyond the home network yet. The plan is:
+Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes.
 
-- **Tailscale** for private remote access to the VM and the cluster
-- **nginx** as a reverse proxy in front of VM and cluster services
-- Internal DNS for the cluster nodes
-
-These will live under `networking/` when they are built out.
+See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unplugging the Pis](cluster/ansible/README.md#moving-or-unplugging-the-pis). The Windows VM services do not have names yet.
 
 ## CI
 

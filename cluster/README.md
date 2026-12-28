@@ -17,9 +17,10 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
 | Garage | `storage` | Helm | S3-compatible storage for Argo workflow logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Node, kubelet/cAdvisor, and PostgreSQL metrics with 15-day retention |
-| Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards (NodePort 32000) |
+| Grafana | `monitoring` | Helm | Machine, Kubernetes, and PostgreSQL dashboards |
+| Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
-| Vaultwarden | `vault` | Helm | Password manager at https://master, and the source of the cluster's secrets |
+| Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets |
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
@@ -35,7 +36,7 @@ cluster/
 │   ├── ansible.cfg
 │   ├── hosts                   # Inventory: master, worker1-3, postgres
 │   ├── playbooks/              # site.yaml plus one playbook per component
-│   ├── roles/                  # common, docker, k3s_master/worker, helm, coredns,
+│   ├── roles/                  # common, fixed_ip, docker, k3s_master/worker, helm, coredns,
 │   │                           # node_exporter, postgres, postgres_exporter, s3_storage
 │   ├── vars/                   # secrets.yaml (vault-encrypted) + example
 │   └── README.md
@@ -45,6 +46,7 @@ cluster/
 │   ├── grafana/                # Dashboards
 │   ├── garage/                 # Object storage
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
+│   ├── networking/             # Tailscale, names, and HTTPS
 │   ├── vaultwarden/            # Password manager
 │   ├── cluster-secrets/        # Which Vaultwarden items become Kubernetes secrets
 │   ├── prometheus/             # Metrics
@@ -95,7 +97,7 @@ ansible-vault encrypt vars/secrets.yaml           # password in ~/.vault_passwor
 ansible-playbook playbooks/site.yaml
 ```
 
-This installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and Vaultwarden, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
+This gives each Pi a permanent address, so routers and power cuts do not matter, and installs Docker, k3s, Helm, CoreDNS host entries, Node Exporter, the SSD mount for Garage and Vaultwarden, PostgreSQL, and the PostgreSQL Exporter. The kubeconfig is fetched to `~/.kube/k3sconfig`:
 
 ```bash
 export KUBECONFIG=~/.kube/k3sconfig
@@ -113,6 +115,7 @@ helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
 # Then set up the VPN gateway: helm/gluetun/README.md
+# Then Tailscale and the service names: helm/networking/README.md
 # Then the password manager: helm/vaultwarden/README.md
 ```
 
@@ -124,7 +127,10 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 
 | Service | URL |
 |---------|-----|
-| Vaultwarden | `https://master` |
-| Grafana | `http://master:32000` (login in Vaultwarden) |
-| Garage S3 API | `http://master:31000` |
-| Prometheus | `kubectl port-forward -n monitoring svc/prometheus 9090:9090` |
+| Vaultwarden | https://vaultwarden.homecloud.internal |
+| Grafana | https://grafana.homecloud.internal (login in Vaultwarden) |
+| Garage S3 API | https://garage.homecloud.internal |
+| Prometheus | https://prometheus.homecloud.internal |
+| The Pis | `ssh master`, or `ssh pi@master.local` at home without Tailscale |
+
+These work at home and away while [Tailscale](helm/networking/README.md) is on.
