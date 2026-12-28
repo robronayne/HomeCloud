@@ -1,0 +1,6 @@
+---
+- name: Allow SSH keys only, and block addresses that keep failing to log in
+  hosts: all
+  become: true
+  roles:
+    - ssh_security

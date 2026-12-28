@@ -78,8 +78,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "expr": "node_hwmon_temp_celsius{job=\"raspberry-pi-nodes\"}",
-      "legendFormat": "{{`{{instance}}`}} - {{`{{chip}}`}}",
+      "expr": "node_thermal_zone_temp{job=\"raspberry-pi-nodes\"}",
+      "legendFormat": "{{`{{instance}}`}}",
       "refId": "A"
     }
   ],

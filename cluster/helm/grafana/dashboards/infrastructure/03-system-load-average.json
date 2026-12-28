@@ -80,29 +80,11 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "expr": "node_load1{job=\"raspberry-pi-nodes\"}",
-      "legendFormat": "{{`{{instance}}`}} - 1m",
-      "refId": "A"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
       "expr": "node_load5{job=\"raspberry-pi-nodes\"}",
-      "legendFormat": "{{`{{instance}}`}} - 5m",
-      "refId": "B"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "expr": "node_load15{job=\"raspberry-pi-nodes\"}",
-      "legendFormat": "{{`{{instance}}`}} - 15m",
-      "refId": "C"
+      "legendFormat": "{{`{{instance}}`}}",
+      "refId": "A"
     }
   ],
-  "title": "System Load Average",
+  "title": "System Load Average (5 min)",
   "type": "timeseries"
 }

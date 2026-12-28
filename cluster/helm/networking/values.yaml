@@ -61,10 +61,22 @@ gateway:
 # ==============================================================================
 # CERTIFICATE
 # ==============================================================================
-# One certificate for every service, created on first install and then kept
+# cert-manager creates and renews everything here, see README.md
 certificate:
-  days: 820  # Apple devices reject anything over 825
-  # Namespaces whose pods need to trust it. They must already exist.
+  # The certificate every service uses
+  secretName: homecloud-tls
+  duration: 2160h     # 90 days
+  renewBefore: 720h   # 30 days
+  # The certificate your devices trust. Changing any of this means trusting it again
+  # on every device.
+  ca:
+    name: homecloud-ca
+    # Where cert-manager and trust-manager look for it
+    namespace: cert-manager
+    commonName: HomeCloud Root CA
+    duration: 87600h    # 10 years
+    renewBefore: 8760h  # 1 year
+  # Namespaces whose pods need to trust it
   copyCaToNamespaces:
     - vault
 

@@ -32,7 +32,7 @@ Access keys are generated on the first install and stored in the `garage-creds` 
 export AWS_ACCESS_KEY_ID=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.accesskey}' | base64 -d)
 export AWS_SECRET_ACCESS_KEY=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.secretkey}' | base64 -d)
 export AWS_DEFAULT_REGION=us-east-1
-export AWS_CA_BUNDLE=/tmp/homecloud-ca.crt
+export AWS_CA_BUNDLE=~/.homecloud/homecloud-ca.crt
 ```
 
 ## Reading logs
