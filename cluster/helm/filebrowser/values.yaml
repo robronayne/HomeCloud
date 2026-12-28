@@ -1,0 +1,74 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: apps
+  labels:
+    app.kubernetes.io/component: files
+    app.kubernetes.io/part-of: apps
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: ghcr.io/gtsteffaniak/filebrowser
+  tag: "2.1.1-stable"
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+config:
+  # Password for the "admin" account, created by the cluster-secrets chart
+  adminSecretName: filebrowser-admin
+  # Oldest thumbnails are deleted past this size
+  cacheMegabytes: 1024
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+ingress:
+  host: filebrowser.homecloud.internal
+  className: traefik
+
+# ==============================================================================
+# STORAGE
+# ==============================================================================
+# Uploaded files, accounts, and thumbnails.
+# The folder is created by the s3_storage Ansible role. The pod will not start if it is
+# missing, so an unmounted SSD never sends data to the SD card.
+persistence:
+  hostPath: /mnt/ssd/filebrowser
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "64Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# The SSD is on the master
+nodeSelector:
+  node-role.kubernetes.io/control-plane: "true"

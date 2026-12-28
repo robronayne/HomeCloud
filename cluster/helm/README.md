@@ -15,6 +15,8 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Vaultwarden Chart](./vaultwarden/README.md)** - Password manager
 - **[Cluster Secrets Chart](./cluster-secrets/README.md)** - Copies secrets from Vaultwarden into Kubernetes
 - **[Pi-hole Chart](./pihole/README.md)** - Blocks ads for devices on the home network
+- **[FileBrowser Chart](./filebrowser/README.md)** - Uploads and downloads files from a web page
+- **[Syncthing Chart](./syncthing/README.md)** - Keeps folders in sync between devices
 
 ## Quick Links
 
@@ -66,23 +68,31 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - Scraper log storage on the master SSD
 - Access keys generated at install
 
+### Apps
+**Namespace:** `apps`  
+**Description:** FileBrowser and Syncthing
+
+**Features:**
+- All data on the master SSD
+- No internet access
+
 ## Prerequisites
 
 1. **Kubernetes cluster running** (k3s on Raspberry Pi cluster)
 2. **Helm installed** on the master node
 3. **kubectl configured** with cluster access
-4. **SSD mounted on master** (for Garage storage)
+4. **SSD mounted on master** (for Garage and the apps)
 
 ### Mount SSD for S3 Storage on Master Node
 
-Before deploying Garage, mount the SSD:
+Before deploying Garage or the apps, mount the SSD:
 
 ```bash
 cd ansible
 ansible-playbook playbooks/deploy_s3_storage.yaml
 ```
 
-This mounts the largest available drive to `/mnt/ssd` on the master node and creates `/mnt/ssd/garage`.
+This mounts the largest available drive to `/mnt/ssd` on the master node and creates a folder on it for Garage and each app.
 
 ## Storage Allocation
 
@@ -91,13 +101,14 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | Deployment | Namespace | Size | Storage Class | Node Affinity |
 |------------|-----------|------|---------------|---------------|
 | Garage | `storage` | No limit | None (hostPath) | Master (SSD) |
+| FileBrowser, Syncthing | `apps` | No limit | None (hostPath) | Master (SSD) |
 | Prometheus | `monitoring` | 3Gi | `local-path` | Any, prefers workers |
 | Grafana | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Loki | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
 | Pi-hole | `dns` | 512Mi | `local-path` | Any, prefers workers |
 
-Only Garage uses the SSD. Everything else goes on the 32 GB microSD cards, which have at least 15 GB free each. The operating system and container images use the rest.
+Garage and the apps share the 256 GB SSD, each in its own folder under `/mnt/ssd`. Everything else goes on the 32 GB microSD cards. The operating system and container images use those too, even for apps with data on the SSD.
 
 ### Storage Classes
 
@@ -108,9 +119,9 @@ Only Garage uses the SSD. Everything else goes on the 32 GB microSD cards, which
 
 ### Check Available Storage
 
-**Master node SSD (Garage):**
+**Master node SSD (Garage and the apps):**
 ```bash
-ssh pi@master "df -h /mnt/ssd"
+ssh pi@master "df -h /mnt/ssd; sudo du -sh /mnt/ssd/*"
 ```
 
 **All PVs and PVCs:**
@@ -132,7 +143,24 @@ Before adding new deployments with persistent storage:
 2. Verify available disk space on target nodes
 3. Choose appropriate storage class:
    - Use `local-path` for general workloads (dynamic provisioning)
-4. Request only what the service needs, and do not tie it to the master
+   - Use a folder on the SSD for large files, or data you cannot lose. Add it to the [s3_storage role](../ansible/roles/s3_storage/tasks/main.yaml), and tie the pod to the master as [Syncthing](./syncthing/values.yaml) does
+4. Avoid images over about 1 GB on the master. Unpacking one can overload its microSD card, which also holds the cluster's own database, and restart Kubernetes
+5. Request only what the service needs, and do not tie it to the master unless it uses the SSD
+
+### Backing Up the Apps
+
+The SSD holds the only copy of the apps' data, and nothing is backed up on a schedule. This stops the apps, so that no file changes halfway, copies everything to your computer, and starts them again:
+
+```bash
+kubectl scale -n apps deploy --all --replicas=0
+kubectl wait -n apps --for=delete pod --all --timeout=2m
+(umask 077; mkdir -p ~/homecloud-backups
+rsync -a --delete --exclude=/garage --exclude=/lost+found --rsync-path="sudo rsync" \
+  master:/mnt/ssd/ ~/homecloud-backups/)
+kubectl scale -n apps deploy --all --replicas=1
+```
+
+Run it again to copy only what changed. The copy is not encrypted, so keep it on an encrypted disk.
 
 ## Installation
 
@@ -213,6 +241,10 @@ Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secr
 
 Follow the [Pi-hole README](./pihole/README.md), which also covers setting up your devices.
 
+#### 10. Deploy the Apps
+
+[FileBrowser](./filebrowser/README.md) and [Syncthing](./syncthing/README.md). Each needs a login in Vaultwarden first.
+
 ### Upgrading Existing Deployments
 
 After modifying `values.yaml` or templates:
@@ -240,6 +272,8 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 | Prometheus | https://prometheus.homecloud.internal |
 | Garage S3 API | https://garage.homecloud.internal |
 | Pi-hole | https://pihole.homecloud.internal/admin |
+| FileBrowser | https://filebrowser.homecloud.internal |
+| Syncthing | https://syncthing.homecloud.internal |
 
 These need Tailscale, at home and away. Pi-hole's ad blocking does not, only its web page. See the [networking README](./networking/README.md). The [Garage README](./garage/README.md) shows how to get the access keys and read logs.
 

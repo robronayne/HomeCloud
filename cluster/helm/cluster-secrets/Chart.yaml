@@ -2,7 +2,7 @@ apiVersion: v2
 name: cluster-secrets
 description: Copies secrets from Vaultwarden into Kubernetes
 type: application
-version: 0.2.0
+version: 0.3.0
 appVersion: "2026.11.2"
 keywords:
   - secrets

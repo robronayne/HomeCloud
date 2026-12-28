@@ -33,6 +33,7 @@ config:
 egressLockdown:
   enabled: true
   namespaces:
+    - apps
     - argo
     - monitoring
     - storage

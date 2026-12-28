@@ -31,6 +31,23 @@ secrets:
         item: pihole-login
         field: password
 
+  - name: filebrowser-admin
+    namespace: apps
+    data:
+      password:
+        item: filebrowser-login
+        field: password
+
+  - name: syncthing-admin
+    namespace: apps
+    data:
+      username:
+        item: syncthing-login
+        field: username
+      password:
+        item: syncthing-login
+        field: password
+
   - name: tailscale-auth
     namespace: networking
     data:

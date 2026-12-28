@@ -99,6 +99,20 @@
     owner: "1000"
     group: "1000"
 
+# One folder per app, for the charts in ../helm. The containers run as user 1000.
+- name: Create app data directories
+  file:
+    path: "/mnt/ssd/{{ item }}"
+    state: directory
+    mode: '0700'
+    owner: "1000"
+    group: "1000"
+  loop:
+    - filebrowser
+    - filebrowser/data
+    - filebrowser/files
+    - syncthing
+
 - name: Display final storage info
   command: "df -h /mnt/ssd"
   register: df_output

@@ -8,6 +8,8 @@ Gives every service and machine one name that works at home and away, on any rou
 | `https://grafana.homecloud.internal` | Dashboards |
 | `https://prometheus.homecloud.internal` | Metrics. No login |
 | `https://garage.homecloud.internal` | S3 storage API |
+| `https://filebrowser.homecloud.internal` | Uploads and downloads files from a web page |
+| `https://syncthing.homecloud.internal` | Keeps folders in sync between devices |
 | `master`, `worker1`–`worker3`, `postgres` + `.homecloud.internal` | The Pis |
 
 ## How It Works
