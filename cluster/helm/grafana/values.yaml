@@ -64,12 +64,14 @@ ingress:
 # ==============================================================================
 # STORAGE
 # ==============================================================================
+# Holds only users, preferences, and changes made in the web page. The dashboards and
+# datasource come from this chart. Kept on the microSD card of the node the pod runs on.
 persistence:
   enabled: true
   storageClass: "local-path"
   accessModes:
     - ReadWriteOnce
-  size: 5Gi
+  size: 512Mi
   existingClaim: ""
 
 # ==============================================================================
@@ -172,10 +174,19 @@ healthChecks:
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
+# Prefers the workers, but can run on the master if none is free. After the first start
+# the volume ties the pod to the node it is on.
 scheduling:
   nodeSelector: {}
   tolerations: []
-  affinity: {}
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
   priorityClassName: ""
 
 # ==============================================================================
