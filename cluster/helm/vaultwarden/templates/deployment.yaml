@@ -19,8 +19,8 @@ spec:
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
-      nodeSelector:
-        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
       securityContext:
         {{- toYaml .Values.securityContext.pod | nindent 8 }}
       containers:
@@ -65,8 +65,7 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
-          hostPath:
-            path: {{ .Values.persistence.hostPath }}
-            type: Directory
+          persistentVolumeClaim:
+            claimName: {{ include "vaultwarden.fullname" . }}
         - name: tmp
           emptyDir: {}
