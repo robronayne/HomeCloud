@@ -80,8 +80,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "expr": "irate(node_network_receive_bytes_total{job=\"raspberry-pi-nodes\",device!~\"lo|veth.*|docker.*|br.*\"}[5m])",
-      "legendFormat": "{{`{{instance}}`}} - {{`{{device}}`}} RX",
+      "expr": "sum by (instance) (irate(node_network_receive_bytes_total{job=\"raspberry-pi-nodes\",device=~\"eth.*|wlan.*\"}[5m]))",
+      "legendFormat": "{{`{{instance}}`}} RX",
       "refId": "A"
     },
     {
@@ -89,8 +89,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "expr": "irate(node_network_transmit_bytes_total{job=\"raspberry-pi-nodes\",device!~\"lo|veth.*|docker.*|br.*\"}[5m])",
-      "legendFormat": "{{`{{instance}}`}} - {{`{{device}}`}} TX",
+      "expr": "sum by (instance) (irate(node_network_transmit_bytes_total{job=\"raspberry-pi-nodes\",device=~\"eth.*|wlan.*\"}[5m]))",
+      "legendFormat": "{{`{{instance}}`}} TX",
       "refId": "B"
     }
   ],
