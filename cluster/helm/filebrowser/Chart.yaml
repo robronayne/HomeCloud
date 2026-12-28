@@ -1,0 +1,14 @@
+apiVersion: v2
+name: filebrowser
+description: FileBrowser Quantum, uploads and downloads files from a web page
+type: application
+version: 0.1.0
+appVersion: "2.1.1"
+keywords:
+  - files
+  - upload
+maintainers:
+  - name: HomeCloud
+home: https://filebrowserquantum.com/
+sources:
+  - https://github.com/gtsteffaniak/filebrowser

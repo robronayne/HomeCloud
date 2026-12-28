@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "filebrowser.fullname" . }}-config
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "filebrowser.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    http:
+      port: 8080
+    server:
+      disableUpdateCheck: true
+      cacheDir: /data/cache
+      cacheDirMaxSizeMB: {{ .Values.config.cacheMegabytes }}
+      database:
+        path: /data/database.sqlite
+      logging:
+        - levels: "info|warning|error"
+      sources:
+        - path: /files
+          name: Files
+          config:
+            defaultEnabled: true
+    auth:
+      methods:
+        password:
+          enabled: true
+          minLength: 12
+          signup: false
+    frontend:
+      name: HomeCloud Files
