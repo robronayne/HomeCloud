@@ -9,6 +9,10 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Prometheus Chart](./prometheus/README.md)** - Monitoring and metrics collection
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
 - **[Loki Chart](./loki/README.md)** - Searchable logs
+- **[Fluent Bit Chart](./fluent-bit/README.md)** - Sends every service's logs to Loki
+- **[Uptime Kuma Chart](./uptime-kuma/README.md)** - Checks that every service is up
+- **[ntfy Chart](./ntfy/README.md)** - Sends alerts to your phone
+- **[Glance Chart](./glance/README.md)** - Home page with the health of everything
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
 - **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
@@ -35,18 +39,39 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 **Features:**
 - Metrics collection from all cluster nodes
 - PostgreSQL database monitoring
+- Metrics from Kubernetes and most services
 - Configurable scrape targets
 - 15-day retention
 
 ### Grafana
 **Namespace:** `monitoring`  
-**Description:** Dashboards for machine, Kubernetes, and PostgreSQL metrics, and logs  
+**Description:** Dashboards for machines, Kubernetes, PostgreSQL, services, network traffic, and logs  
 **Documentation:** [grafana/README.md](./grafana/README.md)
 
 ### Loki
 **Namespace:** `monitoring`  
-**Description:** Log database, currently holding the scraper logs from Garage  
+**Description:** Log database for every service, stored in Garage for 14 days  
 **Documentation:** [loki/README.md](./loki/README.md)
+
+### Fluent Bit
+**Namespace:** `monitoring`  
+**Description:** Sends the logs of every pod, k3s, and SSH to Loki  
+**Documentation:** [fluent-bit/README.md](./fluent-bit/README.md)
+
+### Uptime Kuma
+**Namespace:** `monitoring`  
+**Description:** Checks every service once a minute, and keeps a history of outages  
+**Documentation:** [uptime-kuma/README.md](./uptime-kuma/README.md)
+
+### ntfy
+**Namespace:** `monitoring`  
+**Description:** Sends alerts to your phone, such as a Pi that is down or too hot  
+**Documentation:** [ntfy/README.md](./ntfy/README.md)
+
+### Glance
+**Namespace:** `monitoring`  
+**Description:** Home page with the health of the cluster, Tailscale, and every service  
+**Documentation:** [glance/README.md](./glance/README.md)
 
 ### Argo Workflows
 **Namespace:** `argo`  
@@ -65,7 +90,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 **Documentation:** [garage/README.md](./garage/README.md)
 
 **Features:**
-- Scraper log storage on the master SSD
+- Scraper files, and the logs in Loki, on the master SSD
 - Access keys generated at install
 
 ### Apps
@@ -104,7 +129,8 @@ This mounts the largest available drive to `/mnt/ssd` on the master node and cre
 | FileBrowser, Syncthing | `apps` | No limit | None (hostPath) | Master (SSD) |
 | Prometheus | `monitoring` | 3Gi | `local-path` | Any, prefers workers |
 | Grafana | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
-| Loki | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
+| Loki | `monitoring` | 512Mi, and up to 10 GB in Garage | `local-path` | Any, prefers workers |
+| Uptime Kuma | `monitoring` | 512Mi | `local-path` | Any, prefers workers |
 | Vaultwarden | `vault` | 512Mi | `local-path` | Any, prefers workers |
 | Pi-hole | `dns` | 512Mi | `local-path` | Any, prefers workers |
 
@@ -219,11 +245,14 @@ This deploys:
 - Garage object storage with the `argo-logs` bucket
 - The access keys, in the `storage`, `argo`, and `monitoring` namespaces
 
-Then deploy Loki, which reads the logs from Garage:
+Then deploy Loki, which keeps its logs in Garage, and Fluent Bit, which sends them:
 
 ```bash
 helm upgrade --install loki ./helm/loki -n monitoring
+helm upgrade --install fluent-bit ./helm/fluent-bit -n monitoring
 ```
+
+Cap the size of Loki's bucket too, as shown in the [Loki README](./loki/README.md#installation).
 
 #### 6. Deploy Gluetun
 
@@ -244,6 +273,23 @@ Follow the [Pi-hole README](./pihole/README.md), which also covers setting up yo
 #### 10. Deploy the Apps
 
 [FileBrowser](./filebrowser/README.md) and [Syncthing](./syncthing/README.md). Each needs a login in Vaultwarden first.
+
+#### 11. Deploy ntfy, Uptime Kuma, and Glance
+
+```bash
+helm upgrade --install ntfy ./helm/ntfy -n monitoring
+helm upgrade --install uptime-kuma ./helm/uptime-kuma -n monitoring
+helm upgrade --install glance ./helm/glance -n monitoring
+```
+
+Then save the [Uptime Kuma password](./uptime-kuma/README.md#logging-in) in Vaultwarden, and [set up your phone](./ntfy/README.md#setting-up-an-iphone).
+
+#### 12. Send Logs From the PostgreSQL Pi
+
+```bash
+cd ansible
+ansible-playbook playbooks/deploy_fluent_bit.yaml
+```
 
 ### Upgrading Existing Deployments
 
@@ -267,6 +313,9 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 
 | Service | Address |
 |---|---|
+| Glance, the home page | https://glance.homecloud.internal |
+| Uptime Kuma | https://uptime-kuma.homecloud.internal |
+| ntfy | https://ntfy.homecloud.internal |
 | Vaultwarden | https://vaultwarden.homecloud.internal |
 | Grafana | https://grafana.homecloud.internal |
 | Prometheus | https://prometheus.homecloud.internal |

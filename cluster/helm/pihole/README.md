@@ -23,7 +23,7 @@ helm upgrade cluster-secrets ./helm/cluster-secrets -n vault
 kubectl get externalsecret -n dns
 ```
 
-It should show `SecretSynced`, which can take a few minutes.
+It should show `SecretSynced`, which can take a few minutes. The [Glance](../glance/README.md) home page uses the same password, so restart both after changing it.
 
 ### 2. Deploy
 

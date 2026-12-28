@@ -319,4 +319,4 @@ See [STANDARDS.md](../STANDARDS.md) for complete values structure.
 
 - **Argo UI**: Not deployed in this configuration
 - **Logging**: Workflows upload logs to Garage via boto3
-- **Future**: OpenSearch integration planned for log analysis
+- **Searching logs**: In Grafana, through [Loki](../loki/README.md)

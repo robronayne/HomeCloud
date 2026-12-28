@@ -90,6 +90,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_node_exporter.yaml` | Installs Prometheus Node Exporter for metrics |
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
 | `deploy_postgres_exporter.yaml` | Installs PostgreSQL Exporter for Prometheus |
+| `deploy_fluent_bit.yaml` | Sends the PostgreSQL Pi's logs to Loki. Not part of `site.yaml`, since Loki must be running first |
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
 | `deploy_s3_storage.yaml` | Mounts the SSD on the master and creates a folder for Garage and each app |
 
@@ -102,6 +103,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **coredns**: CoreDNS configuration for hostname resolution
 - **docker**: Docker CE installation and user configuration
 - **fixed_ip**: Permanent addresses, cable and Wi-Fi failover, and `/etc/hosts`
+- **fluent_bit**: Fluent Bit on the PostgreSQL Pi
 - **helm**: Helm 3 installation
 - **k3s_master**: K3s master node setup
 - **k3s_worker**: K3s worker node configuration
@@ -173,6 +175,7 @@ If your own computer gets blocked at home, connect through Tailscale instead: `s
 
 - **Node Exporter** (`deploy_node_exporter.yaml`): Collects system metrics on all nodes
 - **PostgreSQL Exporter** (`deploy_postgres_exporter.yaml`): Exports PostgreSQL metrics for Prometheus
+- **Fluent Bit** (`deploy_fluent_bit.yaml`): Sends the logs of PostgreSQL, SSH, and fail2ban to Loki. Run it after the Helm charts, see the [Fluent Bit chart](../helm/fluent-bit/README.md)
 
 ### CoreDNS Configuration (`deploy_coredns.yaml`)
 

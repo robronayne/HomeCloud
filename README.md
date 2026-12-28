@@ -25,7 +25,7 @@ HomeCloud/
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
 │   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows,
-│   │                         #   filebrowser, syncthing
+│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -87,9 +87,13 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 |---------|------|-----------|---------|
 | k3s | master (server), worker1–3 (agents) | | Kubernetes |
 | Garage | master | `storage` | S3-compatible object storage on the master SSD |
-| Prometheus | any | `monitoring` | Scrapes node, kubelet, and PostgreSQL metrics. 15-day retention |
-| Loki | any | `monitoring` | Searchable logs, currently from the scrapers |
-| Grafana | any | `monitoring` | Machine, Kubernetes, PostgreSQL, and log dashboards |
+| Prometheus | any | `monitoring` | Machine, Kubernetes, PostgreSQL, and service metrics. 15-day retention |
+| Loki | any | `monitoring` | Searchable logs from every service, kept for 14 days |
+| Fluent Bit | all | `monitoring` | Sends logs to Loki. Bare metal on `postgres` |
+| Uptime Kuma | any | `monitoring` | Checks that every service is up |
+| ntfy, Alertmanager | any | `monitoring` | Alerts on your phone |
+| Glance | any | `monitoring` | Home page with the health of everything |
+| Grafana | any | `monitoring` | Machine, Kubernetes, PostgreSQL, service, network, and log dashboards |
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
 | Syncthing | master | `apps` | Keeps folders in sync between devices |
