@@ -1,0 +1,95 @@
+# ==============================================================================
+# NAMES
+# ==============================================================================
+# Every name under this domain goes to Traefik, which picks the service from its
+# Ingress. ".internal" is reserved for private networks, so it can never clash with
+# a real website.
+domain: homecloud.internal
+
+# Machines get their own names, such as master.homecloud.internal. These are the
+# fixed addresses set by the fixed_ip Ansible role, not the ones from the router.
+machines:
+  master: 10.77.0.10
+  worker1: 10.77.0.11
+  worker2: 10.77.0.12
+  worker3: 10.77.0.13
+  postgres: 10.77.0.20
+
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: networking
+  labels:
+    app.kubernetes.io/component: remote-access
+    app.kubernetes.io/part-of: networking
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+image:
+  repository: ghcr.io/tailscale/tailscale
+  tag: v1.106.6
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# TAILSCALE
+# ==============================================================================
+tailscale:
+  hostname: homecloud
+  # Created by hand and needed only for the first login, see README.md
+  authSecretName: tailscale-auth
+  # What the tailnet can reach. None of these depend on the router.
+  routes:
+    - 10.43.0.10/32  # Cluster DNS
+    - 10.43.0.80/32  # Traefik, same as gateway.clusterIP
+    - 10.77.0.0/24   # The Pis
+  extraArgs: []
+
+# ==============================================================================
+# GATEWAY
+# ==============================================================================
+# A fixed address for the Traefik that ships with k3s. k3s hands out addresses from
+# 10.43.1.0 up first, so low ones like this stay free.
+gateway:
+  clusterIP: 10.43.0.80
+  namespace: kube-system
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-kube-system
+
+# ==============================================================================
+# CERTIFICATE
+# ==============================================================================
+# One certificate for every service, created on first install and then kept
+certificate:
+  days: 820  # Apple devices reject anything over 825
+  # Namespaces whose pods need to trust it. They must already exist.
+  copyCaToNamespaces:
+    - vault
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "256Mi"
+  requests:
+    cpu: "50m"
+    memory: "64Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
