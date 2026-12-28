@@ -23,9 +23,10 @@ Create a default fully qualified app name.
 
 {{/*
 Create chart name and version as used by the chart label.
+Flux adds "+<commit>" to the version. It is left out, or every commit would restart the pods.
 */}}
 {{- define "syncthing.chart" -}}
-{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+{{- printf "%s-%s" .Chart.Name (.Chart.Version | splitList "+" | first) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
