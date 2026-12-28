@@ -11,7 +11,6 @@ global:
 metadata:
   namespace: monitoring
   labels:
-    app.kubernetes.io/name: prometheus
     app.kubernetes.io/component: monitoring
     app.kubernetes.io/part-of: observability
   annotations: {}
@@ -21,7 +20,7 @@ metadata:
 # ==============================================================================
 image:
   repository: prom/prometheus
-  tag: latest
+  tag: v3.17.0
   pullPolicy: IfNotPresent
   pullSecrets: []
 
