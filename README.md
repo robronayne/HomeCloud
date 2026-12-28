@@ -25,7 +25,8 @@ HomeCloud/
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
 │   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows,
-│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance
+│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, portainer
+│   ├── flux/                 # Deploys the charts from main, and updates images
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
@@ -97,6 +98,8 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
 | Syncthing | master | `apps` | Keeps folders in sync between devices |
+| Portainer | any | `portainer` | Web page for managing Kubernetes |
+| Flux | any | `flux-system` | Deploys the Helm charts from `main`, and updates their images |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
