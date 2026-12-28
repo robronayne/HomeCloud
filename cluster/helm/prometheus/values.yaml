@@ -198,6 +198,34 @@ config:
       keepMetrics: fluentbit_(input_(records|bytes)|output_(proc_records|proc_bytes|errors|retries|retries_failed|dropped_records))_total
 
 # ==============================================================================
+# ALERTS
+# ==============================================================================
+# Sends the alerts in files/alerts.yaml, and the reminders below, to ntfy
+alertmanager:
+  image:
+    repository: prom/alertmanager
+    tag: v0.35.1
+    pullPolicy: IfNotPresent
+  # The topic, and the template in the ntfy chart that writes the message
+  ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud
+  # Created by the ntfy chart
+  tokenSecretName: ntfy-login
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "128Mi"
+    requests:
+      cpu: "10m"
+      memory: "32Mi"
+
+# Passwords and keys with an expiry date that nothing in the cluster can look up.
+# Each one is announced 30 days ahead. Change the date when you replace it.
+expiryReminders:
+  - name: ProtonVPN key
+    expires: "2027-12-26"
+    help: "Without it the scrapers stop, and so do these alerts. Steps: Replacing the Key, in the gluetun README."
+
+# ==============================================================================
 # KUBE STATE METRICS
 # ==============================================================================
 # Turns the state of Kubernetes into metrics: which pods are ready, how often they

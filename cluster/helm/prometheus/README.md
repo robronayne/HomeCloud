@@ -106,6 +106,19 @@ config:
 
 `keepMetrics` is optional, and saves space by dropping everything else. `basicAuthSecret` is for services that need a login, such as Uptime Kuma. Its secret can arrive later, and Prometheus starts without it.
 
+### Alerts
+
+Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
+
+For passwords and keys with an expiry date, add a line to `expiryReminders`. You get an alert 30 days ahead:
+
+```yaml
+expiryReminders:
+  - name: Docker Hub token
+    expires: "2027-06-30"
+    help: "Create a new one and update dockerhub-login in Vaultwarden."
+```
+
 ### Storage Configuration
 
 ```yaml

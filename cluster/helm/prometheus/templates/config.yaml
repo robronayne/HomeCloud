@@ -15,6 +15,15 @@ data:
       scrape_interval: {{ .Values.config.scrapeInterval }}
       evaluation_interval: {{ .Values.config.evaluationInterval }}
 
+    rule_files:
+      - /etc/prometheus/alerts.yaml
+      - /etc/prometheus/reminders.yaml
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ['alertmanager:9093']
+
     scrape_configs:
     {{- range .Values.config.scrapeConfigs }}
       - job_name: '{{ .jobName }}'
@@ -74,3 +83,21 @@ data:
             action: keep
         {{- end }}
     {{- end }}
+  alerts.yaml: |
+    {{- .Files.Get "files/alerts.yaml" | nindent 4 }}
+  reminders.yaml: |
+    groups:
+      - name: reminders
+        interval: 5m
+        rules:
+        {{- range .Values.expiryReminders }}
+          - alert: Expiring
+            expr: (vector({{ toDate "2006-01-02" .expires | unixEpoch }}) - time()) / 86400 < 30
+            labels:
+              severity: warning
+              name: {{ .name | quote }}
+            annotations:
+              title: {{ printf "The %s is about to expire" .name | quote }}
+              message: {{ printf "It expires on %s. %s" .expires .help | quote }}
+              resolved: {{ printf "The %s was replaced" .name | quote }}
+        {{- end }}
