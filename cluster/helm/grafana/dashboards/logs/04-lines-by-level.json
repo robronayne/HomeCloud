@@ -1,0 +1,108 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "bars",
+        "fillOpacity": 80,
+        "lineWidth": 0,
+        "barAlignment": 0,
+        "showPoints": "never",
+        "stacking": {
+          "mode": "normal",
+          "group": "A"
+        }
+      },
+      "decimals": 0,
+      "min": 0,
+      "unit": "short"
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "INFO"
+        },
+        "properties": [
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "green"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "WARNING"
+        },
+        "properties": [
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "orange"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "ERROR"
+        },
+        "properties": [
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "red"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 7,
+    "w": 24,
+    "x": 0,
+    "y": 4
+  },
+  "id": 4,
+  "interval": "15m",
+  "options": {
+    "legend": {
+      "calcs": [],
+      "displayMode": "list",
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "none"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "sum by (level) (count_over_time({service=~\"$service\", job=~\"$job\", level=~\"$level\"} | label_format level=\"{{`{{if .level}}{{.level}}{{else}}OTHER{{end}}`}}\" [$__interval]))",
+      "legendFormat": "{{`{{level}}`}}",
+      "queryType": "range",
+      "refId": "A"
+    }
+  ],
+  "title": "Log Lines by Level",
+  "type": "timeseries"
+}

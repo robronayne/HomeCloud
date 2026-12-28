@@ -163,3 +163,7 @@ spec:
           - configMap:
               name: {{ include "grafana.fullname" . }}-dashboard-postgres
           {{- end }}
+          {{- if .Values.dashboards.logs.enabled }}
+          - configMap:
+              name: {{ include "grafana.fullname" . }}-dashboard-logs
+          {{- end }}
