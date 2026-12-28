@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pihole.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pihole.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pihole.selectorLabels" . | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      containers:
+        - name: pihole
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: TZ
+              value: {{ .Values.config.timezone | quote }}
+            - name: FTLCONF_dns_upstreams
+              value: {{ join ";" .Values.config.upstreams | quote }}
+            # Queries arrive through k3s, not straight from the home network
+            - name: FTLCONF_dns_listeningMode
+              value: ALL
+            # For the same reason, all devices look like a few clients, which would hit
+            # the limit of 1000 queries a minute for each
+            - name: FTLCONF_dns_rateLimit_count
+              value: "0"
+            - name: FTLCONF_dns_rateLimit_interval
+              value: "0"
+            - name: FTLCONF_database_maxDBdays
+              value: {{ .Values.config.historyDays | quote }}
+            - name: FTLCONF_webserver_port
+              value: "80"
+            - name: FTLCONF_webserver_api_password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.adminSecretName }}
+                  key: password
+            # The Pis keep their own time
+            - name: FTLCONF_ntp_ipv4_active
+              value: "false"
+            - name: FTLCONF_ntp_ipv6_active
+              value: "false"
+            - name: FTLCONF_ntp_sync_active
+              value: "false"
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              protocol: TCP
+            - name: http
+              containerPort: 80
+          # The first start downloads the block lists before it answers
+          startupProbe:
+            exec: &dns
+              command: ["dig", "+short", "+norecurse", "+retry=0", "+time=2", "@127.0.0.1", "pi.hole"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec: *dns
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: *dns
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /etc/pihole
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "pihole.fullname" . }}

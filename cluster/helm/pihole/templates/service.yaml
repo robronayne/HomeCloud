@@ -1,0 +1,37 @@
+# k3s opens port 53 on every Pi for this, on both the home network and 10.77.0.x
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pihole.fullname" . }}-dns
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+spec:
+  type: LoadBalancer
+  ports:
+    - name: dns-udp
+      port: 53
+      protocol: UDP
+      targetPort: dns-udp
+    - name: dns-tcp
+      port: 53
+      protocol: TCP
+      targetPort: dns-tcp
+  selector:
+    {{- include "pihole.selectorLabels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pihole.fullname" . }}-web
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  selector:
+    {{- include "pihole.selectorLabels" . | nindent 4 }}
