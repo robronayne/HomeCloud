@@ -28,7 +28,7 @@ data:
       "dashboards/vm/16-disk-traffic.json"
       "dashboards/vm/17-container-starts.json"
       "dashboards/vm/18-log-lines-by-service.json"
-      "dashboards/vm/19-immich-backups.json"
+      "dashboards/vm/19-backups.json"
       "dashboards/vm/20-backup-log.json"
       "dashboards/vm/21-errors-and-warnings.json"
     -}}

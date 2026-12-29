@@ -55,7 +55,7 @@ groups:
           message: "It expires in {{ $value | printf \"%.0f\" }} days. Run: kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}"
           resolved: "The {{ $labels.name }} certificate was renewed"
 
-  # Reported by the backup jobs on the WSL VM, see vm/photos/docker/docker-compose.yml
+  # Reported by the backup jobs on the WSL VM, in docker-compose.yml of vm/photos/docker and vm/papra
   - name: backups
     rules:
       - alert: BackupFailed
@@ -65,18 +65,18 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.backup }} failed"
-          message: "It tries again at 2 am. To see why, open VM - Health in Grafana and read the Backup Log."
+          message: "It tries again tonight. To see why, open VM - Health in Grafana and read the Backup Log."
           resolved: "{{ $labels.backup }} works again"
 
       # Also when the PC is off, since then nothing reports a failure
       - alert: BackupLate
         expr: |
-          time() - min(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d])) > 36 * 3600
-          unless on () homecloud_backup_success == 0
+          time() - min by (service) (label_replace(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d]), "service", "$1", "backup", "(\\w+) .*")) > 36 * 3600
+          unless on (service) label_replace(homecloud_backup_success == 0, "service", "$1", "backup", "(\\w+) .*")
         for: 5m
         labels:
           severity: warning
         annotations:
-          title: "Immich is not being backed up"
+          title: "{{ $labels.service }} is not being backed up"
           message: "The last full backup was {{ $value | humanizeDuration }} ago. Check that the PC and the VM are on."
-          resolved: "Immich is backed up again"
+          resolved: "{{ $labels.service }} is backed up again"

@@ -27,7 +27,7 @@
         "type": "loki",
         "uid": "loki"
       },
-      "expr": "{node=\"vm\", service=\"immich\", job=~\"db-backup|s3-sync\"} | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{.service}}{{if and .job (ne .job .service)}}/{{.job}}{{end}}: {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
+      "expr": "{node=\"vm\", service=~\"immich|papra\", job=~\"db-backup|s3-sync|backup\"} | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{.service}}{{if and .job (ne .job .service)}}/{{.job}}{{end}}: {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
       "maxLines": 1000,
       "queryType": "range",
       "refId": "A"
