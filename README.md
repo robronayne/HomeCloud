@@ -19,7 +19,9 @@ HomeCloud/
 │   ├── wsl/                  # bootstrap.ps1: builds the VM and runs Ansible in it
 │   ├── ansible/              # Docker, Tailscale, the stacks, names, and backups
 │   ├── photos/               # Immich, plus Terraform for AWS cold storage
-│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
+│   ├── movies/               # Emby, Ombi, the Arr suite, Calibre-Web, qBittorrent + VPN
+│   ├── actual/               # Actual Budget
+│   ├── paperless/            # Paperless-ngx
 │   ├── scripts/              # Start and stop the VM
 │   └── README.md
 │
@@ -79,8 +81,12 @@ Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with 
 | Emby | 8096 | Media server | `movies` and `tv` on the media drive |
 | Ombi | 5000 | Request manager for Emby | |
 | Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `tv` and `movies` on the media drive |
-| Prowlarr | 9696 | Indexer manager for Sonarr and Radarr, through ProtonVPN | |
+| Readarr, Calibre-Web | 8787, 8083 | Book library manager, and the library in the browser | `books` on the media drive |
+| Bazarr | 6767 | Subtitles for Sonarr and Radarr | |
+| Prowlarr, FlareSolverr | 9696 | Indexer manager for Sonarr, Radarr and Readarr, through ProtonVPN | |
 | qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `downloads` on the media drive |
+| Actual Budget | 5006 | Budget, at `https://actual.homecloud.internal` | |
+| Paperless-ngx | 8000 | Searchable scanned documents | |
 | Gitea | 3000 | Every version of every setting on the VM | |
 
 The cluster below also watches these: metrics and logs in Grafana, uptime in Uptime Kuma and Glance, and containers in Portainer. See [Monitoring](vm/README.md#monitoring).

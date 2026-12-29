@@ -1,5 +1,5 @@
 # =============================================================================
-# Media Stack - Emby + Arr Suite + qBittorrent behind ProtonVPN
+# Media Stack - Emby, Arr Suite and Calibre-Web, with qBittorrent behind ProtonVPN
 # =============================================================================
 # Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
 #   CONFIG_DIR  where each service keeps its settings
@@ -10,6 +10,9 @@
 # Ombi:      http://localhost:5000  - Request manager (works with Emby)
 # Sonarr:    http://localhost:8989  - TV show library manager
 # Radarr:    http://localhost:7878  - Movie library manager
+# Readarr:   http://localhost:8787  - Book library manager
+# Calibre-Web: http://localhost:8083 - Read and download the books
+# Bazarr:    http://localhost:6767  - Subtitles for Sonarr and Radarr
 # Prowlarr:  http://localhost:9696  - Indexer/source manager (via VPN)
 # qBittorrent: http://localhost:8080 - Download client (via VPN)
 # =============================================================================
@@ -99,9 +102,99 @@ services:
       - downloads_network
 
   # ---------------------------------------------------------------------------
-  # Gluetun - VPN for Prowlarr and qBittorrent
+  # Readarr - Book Library Manager
   # ---------------------------------------------------------------------------
-  # Those two have no network of their own, only this one. Gluetun's firewall lets
+  # Readarr itself was retired in 2025, and can no longer look books up. This is
+  # Bookshelf, the same program kept working by others. "hardcover" is where it looks
+  # books up. The other choice, "softcover", uses Goodreads, which now blocks it.
+  readarr:
+    image: ghcr.io/pennydreadful/bookshelf:hardcover
+    container_name: readarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    ports:
+      - "8787:8787"
+    volumes:
+      - ${CONFIG_DIR:?}/readarr:/config
+      # The same path as in calibre below, which tells Readarr where each book is
+      - ${MEDIA_DIR:?}/books:/books
+      - ${MEDIA_DIR:?}/downloads:/downloads
+    networks:
+      - default
+      - library
+
+  # ---------------------------------------------------------------------------
+  # Calibre - Adds Readarr's books to the library
+  # ---------------------------------------------------------------------------
+  # Only its server, without the desktop program. It has no password, so it has no port
+  # on the VM and shares a network with nothing but Readarr.
+  calibre:
+    # Pinned: from 9.16 on, a better copy of a book is saved as "_EPUB", which nothing
+    # opens. See github.com/pennydreadful/bookshelf/issues/198
+    image: lscr.io/linuxserver/calibre:v9.15.0-ls425
+    container_name: calibre
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      - HOME=/tmp
+      - CALIBRE_CONFIG_DIRECTORY=/config
+      - TZ=America/Los_Angeles
+    entrypoint: ["/opt/calibre/calibre-server"]
+    command:
+      - --port=8080
+      - --trusted-ips=10.78.0.0/16   # docker_address_pool, in Ansible's group_vars
+      - --disable-use-bonjour
+      - /books
+    volumes:
+      - ${CONFIG_DIR:?}/calibre:/config
+      - ${MEDIA_DIR:?}/books:/books
+    networks:
+      - library
+    mem_limit: 1g
+
+  # ---------------------------------------------------------------------------
+  # Calibre-Web - The library, in the browser
+  # ---------------------------------------------------------------------------
+  calibre-web:
+    image: lscr.io/linuxserver/calibre-web:latest
+    container_name: calibre-web
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    ports:
+      - "8083:8083"
+    volumes:
+      - ${CONFIG_DIR:?}/calibre-web:/config
+      - ${MEDIA_DIR:?}/books:/books
+
+  # ---------------------------------------------------------------------------
+  # Bazarr - Subtitles
+  # ---------------------------------------------------------------------------
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    ports:
+      - "6767:6767"
+    volumes:
+      # Sonarr's and Radarr's own paths, so Bazarr finds the files they name
+      - ${CONFIG_DIR:?}/bazarr:/config
+      - ${MEDIA_DIR:?}/movies:/movies
+      - ${MEDIA_DIR:?}/tv:/tv
+
+  # ---------------------------------------------------------------------------
+  # Gluetun - VPN for Prowlarr, FlareSolverr and qBittorrent
+  # ---------------------------------------------------------------------------
+  # Those three have no network of their own, only this one. Gluetun's firewall lets
   # nothing out except through the VPN, so if it drops, they are offline.
   gluetun:
     # Pinned: v3.41.4 does not connect to ProtonVPN. Keep in step with the cluster's
@@ -129,7 +222,7 @@ services:
       - ${CONFIG_DIR:?}/gluetun:/gluetun
     networks:
       default:
-        # So Sonarr and Radarr find them by their own names
+        # So Sonarr, Radarr and Readarr find them by their own names
         aliases:
           - prowlarr
           - qbittorrent
@@ -152,6 +245,25 @@ services:
       - TZ=America/Los_Angeles
     volumes:
       - ${CONFIG_DIR:?}/prowlarr:/config
+
+  # ---------------------------------------------------------------------------
+  # FlareSolverr - Opens indexers that check for a browser
+  # ---------------------------------------------------------------------------
+  # Only Prowlarr uses it, at http://localhost:8191. The cookies it gets work only from
+  # the address that asked, so it has to leave through the same VPN.
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    environment:
+      - TZ=America/Los_Angeles
+    # It starts a whole browser for each request
+    mem_limit: 1g
 
   # ---------------------------------------------------------------------------
   # qBittorrent - Download Client (all traffic through the VPN)
@@ -179,3 +291,5 @@ services:
 networks:
   downloads_network:
     external: true
+  # Readarr and Calibre, nothing else
+  library:

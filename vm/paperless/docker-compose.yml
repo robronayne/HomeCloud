@@ -1,0 +1,50 @@
+# =============================================================================
+# Paperless-ngx - Scanned documents, searchable
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes CONFIG_DIR to .env.
+# The login and the secret key are in .env too, see .env.example.
+# =============================================================================
+
+name: paperless
+
+services:
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless
+    restart: unless-stopped
+    depends_on:
+      - broker
+    ports:
+      - "8000:8000"
+    environment:
+      - USERMAP_UID=1000
+      - USERMAP_GID=1000
+      - PAPERLESS_TIME_ZONE=America/Los_Angeles
+      - PAPERLESS_URL=http://paperless.homecloud.internal
+      # On the PC itself
+      - PAPERLESS_CSRF_TRUSTED_ORIGINS=http://localhost:8000
+      - PAPERLESS_ALLOWED_HOSTS=localhost,127.0.0.1
+      - PAPERLESS_SECRET_KEY=${PAPERLESS_SECRET_KEY:?}
+      # Only used to create the first user. Changing them later does nothing
+      - PAPERLESS_ADMIN_USER=${PAPERLESS_ADMIN_USER:?}
+      - PAPERLESS_ADMIN_PASSWORD=${PAPERLESS_ADMIN_PASSWORD:?}
+      - PAPERLESS_REDIS=redis://broker:6379
+      - PAPERLESS_DBENGINE=sqlite
+      # One document at a time. Reading the text of a scan takes a lot of memory
+      - PAPERLESS_TASK_WORKERS=1
+      - PAPERLESS_THREADS_PER_WORKER=2
+    volumes:
+      - ${CONFIG_DIR:?}/data:/usr/src/paperless/data
+      - ${CONFIG_DIR:?}/media:/usr/src/paperless/media
+      - ${CONFIG_DIR:?}/export:/usr/src/paperless/export
+      - ${CONFIG_DIR:?}/consume:/usr/src/paperless/consume
+    mem_limit: 1536m
+
+  # The queue of documents to read
+  broker:
+    image: valkey/valkey:9-alpine
+    container_name: paperless_broker
+    restart: unless-stopped
+    volumes:
+      - ${CONFIG_DIR:?}/broker:/data
+    mem_limit: 128m

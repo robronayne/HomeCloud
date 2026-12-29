@@ -1,0 +1,29 @@
+# =============================================================================
+# Actual Budget
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes CONFIG_DIR to .env.
+# Browsers only run it over https, or on localhost. So its name goes through the
+# cluster, which has a certificate. See README.md.
+# =============================================================================
+
+name: actual
+
+services:
+  actual:
+    image: actualbudget/actual-server:latest
+    container_name: actual
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      - TZ=America/Los_Angeles
+    ports:
+      - "5006:5006"
+    volumes:
+      - ${CONFIG_DIR:?}/data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "node scripts/health-check.js"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    mem_limit: 512m
