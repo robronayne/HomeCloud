@@ -1,12 +1,11 @@
 # =============================================================================
-# Media Stack - Emby + Arr Suite + qBittorrent with ProtonVPN
+# Media Stack - Emby + Arr Suite
 # =============================================================================
 # Emby:      http://localhost:8096  - Media server
 # Ombi:      http://localhost:5000  - Request manager (works with Emby)
 # Sonarr:    http://localhost:8989  - TV show library manager
 # Radarr:    http://localhost:7878  - Movie library manager
 # Prowlarr:  http://localhost:9696  - Indexer/source manager
-# qBittorrent: http://localhost:8080 - Download client (via VPN)
 # =============================================================================
 
 services:
@@ -45,6 +44,9 @@ services:
       - "5000:3579"
     volumes:
       - ./ombi:/config
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
   # Sonarr - TV Show Library Manager
@@ -63,6 +65,9 @@ services:
       - ./sonarr:/config
       - D:/tv:/tv
       - D:/downloads:/downloads
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
   # Radarr - Movie Library Manager
@@ -81,6 +86,9 @@ services:
       - ./radarr:/config
       - D:/movies:/movies
       - D:/downloads:/downloads
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
   # Prowlarr - Indexer/Source Manager
@@ -97,48 +105,11 @@ services:
       - "9696:9696"
     volumes:
       - ./prowlarr:/config
+    networks:
+      - default
+      - downloads_network
 
-  # ---------------------------------------------------------------------------
-  # qBittorrent with ProtonVPN - Download Client (all traffic through VPN)
-  # ---------------------------------------------------------------------------
-  # NOTE: You need to set these environment variables in a .env file:
-  #   PROTONVPN_USERNAME=your_openvpn_username
-  #   PROTONVPN_PASSWORD=your_openvpn_password
-  # Get OpenVPN credentials from: https://account.protonvpn.com/account#openvpn
-  # ---------------------------------------------------------------------------
-  gluetun:
-    image: qmcgaw/gluetun:latest
-    container_name: gluetun
-    restart: unless-stopped
-    cap_add:
-      - NET_ADMIN
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    environment:
-      - VPN_SERVICE_PROVIDER=protonvpn
-      - OPENVPN_USER=${PROTONVPN_USERNAME}
-      - OPENVPN_PASSWORD=${PROTONVPN_PASSWORD}
-      - SERVER_COUNTRIES=United States
-      - TZ=America/Los_Angeles
-    ports:
-      - "8080:8080"   # qBittorrent Web UI
-      - "6881:6881"   # qBittorrent TCP
-      - "6881:6881/udp" # qBittorrent UDP
-    volumes:
-      - ./gluetun:/gluetun
-
-  qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
-    container_name: qbittorrent
-    restart: unless-stopped
-    network_mode: "service:gluetun"  # Route ALL traffic through VPN
-    depends_on:
-      - gluetun
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-      - WEBUI_PORT=8080
-    volumes:
-      - ./qbittorrent:/config
-      - D:/downloads:/downloads
+# Shared with a download client in another stack.
+networks:
+  downloads_network:
+    external: true
