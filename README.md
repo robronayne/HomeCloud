@@ -19,7 +19,7 @@ HomeCloud/
 │   ├── wsl/                  # bootstrap.ps1: builds the VM and runs Ansible in it
 │   ├── ansible/              # Docker, Tailscale, the stacks, names, and backups
 │   ├── photos/               # Immich, plus Terraform for AWS cold storage
-│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr
+│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
 │   ├── scripts/              # Start and stop the VM
 │   └── README.md
 │
@@ -61,7 +61,7 @@ HomeCloud/
 │  movies/                     │    │  ┌─────────────────────────────────────────┐                 │
 │  emby :8096 · ombi :5000     │    │  │ PostgreSQL  surf_analytics        :5432 │                 │
 │  sonarr :8989 · radarr :7878 │    │  │ postgres_exporter · node_exporter       │                 │
-│  prowlarr :9696              │    │  └─────────────────────────────────────────┘                 │
+│  prowlarr, qbittorrent → VPN │    │  └─────────────────────────────────────────┘                 │
 │  gitea :3000 · caddy :80      │    │                                                              │
 │                              │    │  Every node runs node_exporter; Prometheus scrapes them all. │
 └──────────────────────────────┘    └──────────────────────────────────────────────────────────────┘
@@ -79,7 +79,8 @@ Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with 
 | Emby | 8096 | Media server | `movies` and `tv` on the media drive |
 | Ombi | 5000 | Request manager for Emby | |
 | Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `tv` and `movies` on the media drive |
-| Prowlarr | 9696 | Indexer manager for Sonarr and Radarr | |
+| Prowlarr | 9696 | Indexer manager for Sonarr and Radarr, through ProtonVPN | |
+| qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `downloads` on the media drive |
 | Gitea | 3000 | Every version of every setting on the VM | |
 
 ### Raspberry Pi Cluster

@@ -25,7 +25,7 @@ vm/
 │   └── README.md               # Setup guide
 │
 ├── movies/                     # Movies and TV
-│   ├── docker-compose.yml      # Emby, Ombi, Sonarr, Radarr, Prowlarr
+│   ├── docker-compose.yml      # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
 │   └── README.md               # Setup and configuration guide
 │
 └── scripts/
@@ -45,7 +45,9 @@ vm/
 | movies | Ombi | `ombi.homecloud.internal` | 5000 | Request manager for Emby |
 | movies | Sonarr | `sonarr.homecloud.internal` | 8989 | TV library manager |
 | movies | Radarr | `radarr.homecloud.internal` | 7878 | Movie library manager |
-| movies | Prowlarr | `prowlarr.homecloud.internal` | 9696 | Indexer manager for Sonarr and Radarr |
+| movies | Prowlarr | `prowlarr.homecloud.internal` | 9696 | Indexer manager for Sonarr and Radarr, through the VPN |
+| movies | qBittorrent | `qbittorrent.homecloud.internal` | 8080 | Download client, through the VPN |
+| movies | Gluetun | | | ProtonVPN connection for those two |
 | gitea | Gitea | `gitea.homecloud.internal` | 3000 | Every version of every setting on the VM |
 | proxy | Caddy | `vm.homecloud.internal` | 80 | Gives each service its name |
 
@@ -62,7 +64,7 @@ Windows PC
 │  │      │        tailnet, beside the Pi cluster                    │  │
 │  │      ▼                                                          │  │
 │  │  Caddy :80 ──► emby · ombi · sonarr · radarr · prowlarr         │  │
-│  │                immich · gitea                                   │  │
+│  │                qbittorrent · immich · gitea                     │  │
 │  │                                                                 │  │
 │  │  /srv/homecloud      settings and databases, on the VM's disk   │  │
 │  │  /mnt/media ─────────────────────────────────────────┐          │  │
@@ -99,7 +101,9 @@ Windows PC
 
 You need Windows 11 with WSL (`wsl --install --no-distribution`), and a big drive as `D:`.
 
-1. **Fill in the secrets.** Copy `photos/docker/.env.example` to `photos/docker/.env` and follow [photos/README.md](photos/README.md) for the AWS keys. Git ignores it.
+1. **Fill in the secrets**, in two files that git ignores. Copy each from the `.env.example` beside it:
+   - `photos/docker/.env`: AWS keys and a database password, see [photos/README.md](photos/README.md)
+   - `movies/.env`: a ProtonVPN key, see [movies/README.md](movies/README.md#setup)
 2. **Build everything**, from PowerShell in the repository. Windows asks for administrator rights once:
 
    ```powershell
@@ -165,11 +169,12 @@ The PC has 6 cores, 12 threads and 11.9 GB of memory. `wslconfig` gives the VM 6
 | | Memory | From |
 |---|---|---|
 | Emby, Immich, Sonarr, Radarr, Ombi, Prowlarr, PostgreSQL, Redis, sidecars | 1.7 GB | Measured on 2026-12-28, all idle |
+| qBittorrent, Gluetun | 0.3 GB | Estimated |
 | Readarr, Bazarr, Actual Budget, Paperless-ngx | 1.1 GB | Estimated, not yet installed |
 | Gitea, Caddy, Tailscale, Docker, systemd | 0.6 GB | Estimated |
-| **At rest** | **3.4 GB** | |
+| **At rest** | **3.7 GB** | |
 | Two bursts at once, of a transcode, a photo import, or a Paperless OCR | 1.5 GB | Estimated |
-| File cache, for streaming and the databases | 1.0 GB | |
+| File cache, for streaming and the databases | 0.7 GB | |
 | **Total** | **5.9 GB** | |
 
 - **Memory** is the tight one. 6 GB leaves Windows the other half. Emby and Immich are capped at 2 GB each in their compose files, so one runaway job cannot take the VM down.
@@ -254,7 +259,9 @@ It deploys that checkout, so pull first. The secrets stay on the VM, and the che
 | Start the VM when it is off, and attach the media disk | No | At startup, or `start_servers.ps1` |
 | VM size, home network ports, the startup task | No | `bootstrap.ps1` |
 
-For the last two from afar, turn on Remote Desktop on the PC and connect to its Tailscale address.
+**The Pis** need nothing new in Tailscale. They use their own SSH keys: `ssh pi@master.homecloud.internal`, and the same for `worker1`, `worker2`, `worker3` and `postgres`.
+
+For the last two rows from afar, turn on Remote Desktop on the PC and connect to its Tailscale address.
 
 ## Backups
 
@@ -291,7 +298,7 @@ Readarr, Bazarr, Actual Budget and Paperless-ngx are already counted in the VM's
 
 1. Add the service to a compose file, or add a new stack folder with its own
 2. Keep settings under `${CONFIG_DIR:?}/<service>` and media under `${MEDIA_DIR:?}`
-3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file`, as `photos` has
+3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
 4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart
 5. Deploy it
 
