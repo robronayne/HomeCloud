@@ -1,6 +1,3 @@
-# One entry per chart. kustomization.yaml adds the settings they all share.
-# Flux updates the image versions here, on the lines marked "$imagepolicy".
----
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -91,7 +88,7 @@ spec:
       chart: ./cluster/helm/gluetun
   values:
     image:
-      tag: v3.41.3 # {"$imagepolicy": "flux-system:gluetun:tag"}
+      tag: v3.41.4 # {"$imagepolicy": "flux-system:gluetun:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
