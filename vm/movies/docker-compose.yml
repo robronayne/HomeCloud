@@ -1,6 +1,10 @@
 # =============================================================================
 # Media Stack - Emby + Arr Suite
 # =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
+#   CONFIG_DIR  where each service keeps its settings
+#   MEDIA_DIR   the media disk
+# =============================================================================
 # Emby:      http://localhost:8096  - Media server
 # Ombi:      http://localhost:5000  - Request manager (works with Emby)
 # Sonarr:    http://localhost:8989  - TV show library manager
@@ -17,17 +21,19 @@ services:
     container_name: emby
     restart: unless-stopped
     environment:
-      - PUID=1000
-      - PGID=1000
+      # Emby's image reads UID and GID, not PUID and PGID like the others
+      - UID=1000
+      - GID=1000
       - TZ=America/Los_Angeles
     ports:
-      - "8096:8096"   # HTTP
-      - "8920:8920"   # HTTPS
+      - "8096:8096"
     volumes:
-      - ./emby:/config
-      - D:/movies:/mnt/movies
-      - D:/tv:/mnt/tv
-      - D:/downloads:/mnt/downloads
+      - ${CONFIG_DIR:?}/emby:/config
+      - ${MEDIA_DIR:?}/movies:/mnt/movies
+      - ${MEDIA_DIR:?}/tv:/mnt/tv
+      - ${MEDIA_DIR:?}/downloads:/mnt/downloads
+    # A transcode is the one thing here that can take all the memory
+    mem_limit: 2g
 
   # ---------------------------------------------------------------------------
   # Ombi - Request Manager (Emby-compatible alternative to Jellyseerr)
@@ -43,7 +49,7 @@ services:
     ports:
       - "5000:3579"
     volumes:
-      - ./ombi:/config
+      - ${CONFIG_DIR:?}/ombi:/config
     networks:
       - default
       - downloads_network
@@ -62,9 +68,9 @@ services:
     ports:
       - "8989:8989"
     volumes:
-      - ./sonarr:/config
-      - D:/tv:/tv
-      - D:/downloads:/downloads
+      - ${CONFIG_DIR:?}/sonarr:/config
+      - ${MEDIA_DIR:?}/tv:/tv
+      - ${MEDIA_DIR:?}/downloads:/downloads
     networks:
       - default
       - downloads_network
@@ -83,9 +89,9 @@ services:
     ports:
       - "7878:7878"
     volumes:
-      - ./radarr:/config
-      - D:/movies:/movies
-      - D:/downloads:/downloads
+      - ${CONFIG_DIR:?}/radarr:/config
+      - ${MEDIA_DIR:?}/movies:/movies
+      - ${MEDIA_DIR:?}/downloads:/downloads
     networks:
       - default
       - downloads_network
@@ -104,12 +110,12 @@ services:
     ports:
       - "9696:9696"
     volumes:
-      - ./prowlarr:/config
+      - ${CONFIG_DIR:?}/prowlarr:/config
     networks:
       - default
       - downloads_network
 
-# Shared with a download client in another stack.
+# Shared with a download client in another stack. Ansible creates it.
 networks:
   downloads_network:
     external: true

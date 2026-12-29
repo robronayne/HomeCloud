@@ -1,0 +1,26 @@
+# Managed by Ansible, in vm/ansible/roles/proxy. One name for each service, sent to
+# the port it already publishes on this VM.
+{
+	# Plain http. Tailscale already encrypts it, and these names are not public
+	auto_https off
+}
+
+{% for service in proxy_services %}
+http://{{ service.name }}.{{ domain }} {
+	reverse_proxy host.docker.internal:{{ service.port }}
+}
+
+{% endfor %}
+# The VM's own name lists what runs here
+http://{{ vm_hostname }}.{{ domain }} {
+	header Content-Type "text/html; charset=utf-8"
+	respond <<HTML
+		<!doctype html><title>HomeCloud VM</title>
+		<h1>HomeCloud VM</h1>
+		<ul>
+{% for service in proxy_services %}
+		<li><a href="http://{{ service.name }}.{{ domain }}">{{ service.name }}</a></li>
+{% endfor %}
+		</ul>
+		HTML 200
+}

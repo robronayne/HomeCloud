@@ -1,0 +1,20 @@
+# Managed by Ansible, in vm/ansible/roles/base. Read only when the distro starts.
+
+[boot]
+systemd=true
+
+[user]
+default={{ homecloud_user }}
+
+[network]
+hostname={{ vm_hostname }}
+# systemd-resolved owns /etc/resolv.conf, so Tailscale can add its names
+generateResolvConf=false
+
+[automount]
+enabled=true
+mountFsTab=true
+
+[interop]
+# Keeps Windows folders off PATH. Looking through them slows every command down.
+appendWindowsPath=false

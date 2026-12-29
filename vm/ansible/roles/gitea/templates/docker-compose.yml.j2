@@ -1,0 +1,28 @@
+# Managed by Ansible, in vm/ansible/roles/gitea
+name: gitea
+
+services:
+  gitea:
+    image: {{ gitea_image }}
+    container_name: gitea
+    restart: unless-stopped
+    environment:
+      - USER_UID={{ homecloud_uid }}
+      - USER_GID={{ homecloud_gid }}
+      - TZ=America/Los_Angeles
+      - GITEA__database__DB_TYPE=sqlite3
+      - GITEA__server__DOMAIN=gitea.{{ domain }}
+      - GITEA__server__ROOT_URL=http://gitea.{{ domain }}/
+      # Pushes go over http from this VM, so no second SSH server
+      - GITEA__server__DISABLE_SSH=true
+      # Skip the setup page. The admin account is created by Ansible.
+      - GITEA__security__INSTALL_LOCK=true
+      - GITEA__service__DISABLE_REGISTRATION=true
+      - GITEA__service__REQUIRE_SIGNIN_VIEW=true
+      # Pack the repositories now and then. The nightly database text shrinks a lot.
+      - GITEA__cron_0x2E_git_gc_repos__ENABLED=true
+    ports:
+      - "{{ gitea_port }}:3000"
+    volumes:
+      - {{ config_root }}/gitea:/data
+    mem_limit: 512m

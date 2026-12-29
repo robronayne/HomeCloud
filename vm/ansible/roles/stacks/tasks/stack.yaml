@@ -1,0 +1,97 @@
+---
+- name: "{{ stack.name }} | Create the stack folder"
+  file:
+    path: "{{ stacks_root }}/{{ stack.name }}"
+    state: directory
+    owner: root
+    group: docker
+    mode: "0750"
+
+- name: "{{ stack.name }} | Create the config folders"
+  file:
+    path: "{{ config_root }}/{{ stack.name }}/{{ item }}"
+    state: directory
+    owner: "{{ homecloud_uid }}"
+    group: "{{ homecloud_gid }}"
+    mode: "0755"
+  loop: "{{ stack.dirs | default([]) }}"
+
+# The compose file in the repository is the one that runs. Nothing is rewritten on
+# the way.
+- name: "{{ stack.name }} | Copy docker-compose.yml"
+  copy:
+    src: "{{ stack.compose }}"
+    dest: "{{ stacks_root }}/{{ stack.name }}/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
+
+# ------------------------------------------------------------------------------
+# SECRETS
+# ------------------------------------------------------------------------------
+- name: "{{ stack.name }} | Look for .env"
+  stat:
+    path: "{{ stacks_root }}/{{ stack.name }}/.env"
+  register: stack_env
+
+# Only the first time. From then on the one on the VM counts, so a computer without the
+# secrets can still deploy. Windows line endings would become part of each password.
+- name: "{{ stack.name }} | Copy .env from this checkout"
+  copy:
+    content: "{{ lookup('file', stack.env_file) | regex_replace('\\r', '') }}\n"
+    dest: "{{ stacks_root }}/{{ stack.name }}/.env"
+    owner: root
+    group: docker
+    mode: "0640"
+  no_log: true
+  when:
+    - stack.env_file is defined
+    - not stack_env.stat.exists
+    - stack.env_file is file
+
+- name: "{{ stack.name }} | Stop if its secrets are missing"
+  fail:
+    msg: >-
+      This stack needs passwords. Copy {{ stack.env_file }}.example to
+      {{ stack.env_file }}, fill it in, and run this again.
+  when:
+    - stack.env_file is defined
+    - not stack_env.stat.exists
+    - stack.env_file is not file
+
+# Only these lines are managed. Anything else in .env is left as it is.
+- name: "{{ stack.name }} | Set the paths in .env"
+  blockinfile:
+    path: "{{ stacks_root }}/{{ stack.name }}/.env"
+    create: yes
+    owner: root
+    group: docker
+    mode: "0640"
+    marker: "# {mark} PATHS, managed by Ansible"
+    block: |
+      {% for key, value in stack.env.items() %}
+      {{ key }}={{ value }}
+      {% endfor %}
+
+# ------------------------------------------------------------------------------
+# START
+# ------------------------------------------------------------------------------
+- name: "{{ stack.name }} | Check docker-compose.yml"
+  command: docker compose config --quiet
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  changed_when: false
+
+- name: "{{ stack.name }} | Pull images"
+  command: docker compose pull --quiet
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  changed_when: false
+  when: stacks_pull | bool
+
+- name: "{{ stack.name }} | Start"
+  command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_up
+  changed_when: stack_up.stderr is search('Created|Started|Recreated')

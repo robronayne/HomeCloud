@@ -1,0 +1,4 @@
+# Everything here is read from inside Linux, where Windows line endings break shell
+# scripts and .env files. Keep LF no matter what core.autocrlf says.
+* text=auto eol=lf
+*.ps1 text eol=crlf
