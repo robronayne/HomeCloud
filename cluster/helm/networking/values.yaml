@@ -15,6 +15,22 @@ machines:
   worker3: 10.77.0.13
   postgres: 10.77.0.20
 
+# The WSL VM is its own Tailscale device, so its names point straight at it and never
+# pass through Traefik. Its own proxy picks the service, see vm/ansible. Set address to
+# what "tailscale ip -4" prints on the VM. While it is empty, none of these names exist.
+# Keep services in step with proxy_services in vm/ansible/group_vars/all.yaml.
+vm:
+  name: vm
+  address: "100.86.130.1"
+  services:
+    - emby
+    - ombi
+    - sonarr
+    - radarr
+    - prowlarr
+    - immich
+    - gitea
+
 # ==============================================================================
 # METADATA
 # ==============================================================================
