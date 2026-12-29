@@ -29,6 +29,8 @@ stacks_root: /opt/homecloud/stacks
 # Generated passwords, readable by root only
 secrets_dir: /etc/homecloud
 state_dir: /var/lib/homecloud
+# Backups report how they went in here, and Node Exporter passes it on to Prometheus
+metrics_dir: "{{ state_dir }}/metrics"
 
 # ==============================================================================
 # MEDIA DISK
@@ -95,6 +97,7 @@ stacks:
     env:
       CONFIG_DIR: "{{ config_root }}/photos"
       MEDIA_DIR: "{{ media_root }}"
+      METRICS_DIR: "{{ metrics_dir }}"
     dirs:
       - db-backup
 

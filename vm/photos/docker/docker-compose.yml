@@ -7,6 +7,7 @@
 # Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
 #   CONFIG_DIR  database, cache and dumps
 #   MEDIA_DIR   the media disk
+#   METRICS_DIR where the backups report how they went, for Prometheus
 # =============================================================================
 
 name: immich
@@ -59,13 +60,15 @@ services:
   # ---------------------------------------------------------------------------
   # S3 Sync - Daily backup to Glacier Deep Archive (2 regions)
   # ---------------------------------------------------------------------------
-  # Backs up photos + PostgreSQL database to cold storage every 24 hours
+  # Backs up photos + PostgreSQL database to cold storage every 24 hours. Prometheus sends
+  # an alert when it fails, or has not worked for 36 hours
   s3-sync:
     container_name: immich_s3_sync
     image: alpine:latest
     volumes:
       - ${MEDIA_DIR:?}/immich/upload:/upload:ro
       - ${CONFIG_DIR:?}/db-backup:/db-backup
+      - ${METRICS_DIR:?}:/metrics
     environment:
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -77,33 +80,79 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        # Install AWS CLI and dcron
-        apk add --no-cache aws-cli dcron
-        
+        # Install AWS CLI and dcron. The network can be slow to start with the VM
+        until apk add --no-cache aws-cli dcron; do
+          echo "ERROR Could not install the AWS CLI. Trying again in 30 seconds."
+          sleep 30
+        done
+
         # Create backup script
         cat > /backup.sh << 'EOF'
         #!/bin/sh
-        echo "[Daily Backup - 2am PST] Starting cold storage sync..."
-        
-        echo "Syncing photos to cold storage bucket 1 (us-west-1)..."
-        aws s3 sync /upload s3://$${S3_BUCKET_1}/upload --storage-class DEEP_ARCHIVE --region $${AWS_REGION_1}
-        
-        echo "Syncing photos to cold storage bucket 2 (us-west-2)..."
-        aws s3 sync /upload s3://$${S3_BUCKET_2}/upload --storage-class DEEP_ARCHIVE --region $${AWS_REGION_2}
-        
-        echo "Backing up database..."
-        if [ -f /db-backup/immich-db.sql ]; then
-          aws s3 cp /db-backup/immich-db.sql s3://$${S3_BUCKET_1}/db-backup/immich-db-$$(date +%Y%m%d).sql --storage-class DEEP_ARCHIVE --region $${AWS_REGION_1}
-          aws s3 cp /db-backup/immich-db.sql s3://$${S3_BUCKET_2}/db-backup/immich-db-$$(date +%Y%m%d).sql --storage-class DEEP_ARCHIVE --region $${AWS_REGION_2}
+        # Saves how a backup went, for Prometheus: file, name, 1 or 0, and size
+        report() {
+          file="/metrics/immich-$$1.prom"
+          now=$$(date +%s)
+          last=$$now
+          if [ "$$3" != 1 ]; then
+            last=$$(sed -n 's/^homecloud_backup_last_success_timestamp_seconds{.*} //p' "$$file" 2>/dev/null)
+          fi
+          {
+            echo "homecloud_backup_success{backup=\"$$2\"} $$3"
+            echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+            echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $${last:-0}"
+            if [ -n "$$4" ]; then echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$4"; fi
+          } > "$$file.tmp"
+          chmod 644 "$$file.tmp"
+          mv "$$file.tmp" "$$file"
+        }
+
+        photos() {  # bucket, region
+          echo "Syncing photos to cold storage ($$2)..."
+          aws s3 sync --no-progress /upload "s3://$$1/upload" --storage-class DEEP_ARCHIVE --region "$$2"
+        }
+
+        database() {  # bucket, region
+          echo "Uploading the database dump ($$2)..."
+          aws s3 cp --no-progress "$$dump" "s3://$$1/db-backup/immich-db-$$(date +%Y%m%d).sql" --storage-class DEEP_ARCHIVE --region "$$2"
+        }
+
+        finish() {  # file, region, 1 or 0
+          report "$$1" "Immich upload to $$2" "$$3"
+          if [ "$$3" = 1 ]; then echo "INFO Backup to $$2 succeeded"; else echo "ERROR Backup to $$2 failed"; fi
+        }
+
+        dump=/db-backup/immich-db.sql
+        started=$$(date +%s)
+        dump_time() { stat -c %Y "$$dump" 2>/dev/null || echo 0; }
+
+        echo "[Daily Backup - 2am] Starting cold storage sync..."
+        ok1=1; ok2=1
+        photos "$$S3_BUCKET_1" "$$AWS_REGION_1" || ok1=0
+        photos "$$S3_BUCKET_2" "$$AWS_REGION_2" || ok2=0
+
+        # db-backup starts at the same time as this. Give it 10 minutes to finish
+        tries=0
+        while [ "$$(dump_time)" -lt "$$((started - 120))" ] && [ "$$tries" -lt 60 ]; do
+          sleep 10
+          tries=$$((tries + 1))
+        done
+        if [ -s "$$dump" ] && [ "$$(dump_time)" -gt "$$((started - 93600))" ]; then
+          database "$$S3_BUCKET_1" "$$AWS_REGION_1" || ok1=0
+          database "$$S3_BUCKET_2" "$$AWS_REGION_2" || ok2=0
+        else
+          echo "ERROR There is no database dump from the last 26 hours to upload"
+          ok1=0; ok2=0
         fi
-        
-        echo "[Daily Backup] Complete. Next backup tomorrow at 2am PST."
+
+        finish upload-1 "$$AWS_REGION_1" "$$ok1"
+        finish upload-2 "$$AWS_REGION_2" "$$ok2"
         EOF
-        
+
         chmod +x /backup.sh
         
-        # Add cron job for 2am PST daily
-        echo "0 2 * * * /backup.sh >> /var/log/backup.log 2>&1" > /etc/crontabs/root
+        # Add cron job for 2am PST daily. It writes to this container's log
+        echo "0 2 * * * /backup.sh > /proc/1/fd/1 2>&1" > /etc/crontabs/root
         
         # Run backup immediately on startup
         /backup.sh
@@ -123,6 +172,7 @@ services:
     image: postgres:14-alpine
     volumes:
       - ${CONFIG_DIR:?}/db-backup:/db-backup
+      - ${METRICS_DIR:?}:/metrics
     environment:
       - PGPASSWORD=${DB_PASSWORD}
       - TZ=America/Los_Angeles
@@ -132,15 +182,51 @@ services:
         # Create backup script
         cat > /db-backup.sh << 'EOF'
         #!/bin/sh
-        echo "[DB Backup - 2am PST] Creating PostgreSQL dump..."
-        pg_dump -h database -U ${DB_USERNAME:-postgres} immich > /db-backup/immich-db.sql
-        echo "[DB Backup] Complete. Next dump tomorrow at 2am PST."
+        # Saves how a backup went, for Prometheus: file, name, 1 or 0, and size
+        report() {
+          file="/metrics/immich-$$1.prom"
+          now=$$(date +%s)
+          last=$$now
+          if [ "$$3" != 1 ]; then
+            last=$$(sed -n 's/^homecloud_backup_last_success_timestamp_seconds{.*} //p' "$$file" 2>/dev/null)
+          fi
+          {
+            echo "homecloud_backup_success{backup=\"$$2\"} $$3"
+            echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+            echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $${last:-0}"
+            if [ -n "$$4" ]; then echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$4"; fi
+          } > "$$file.tmp"
+          chmod 644 "$$file.tmp"
+          mv "$$file.tmp" "$$file"
+        }
+
+        dump=/db-backup/immich-db.sql
+        echo "[DB Backup - 2am] Creating PostgreSQL dump..."
+
+        # After the VM starts, the database takes a while to accept connections
+        tries=0
+        until pg_isready -q -h database || [ "$$tries" -ge 60 ]; do
+          sleep 5
+          tries=$$((tries + 1))
+        done
+
+        # The last good dump is only replaced by another good one
+        if pg_dump -h database -U ${DB_USERNAME:-postgres} immich > "$$dump.tmp" && [ -s "$$dump.tmp" ]; then
+          mv "$$dump.tmp" "$$dump"
+          size=$$(stat -c %s "$$dump")
+          report database "Immich database dump" 1 "$$size"
+          echo "INFO Database dump succeeded, $$size bytes"
+        else
+          rm -f "$$dump.tmp"
+          report database "Immich database dump" 0
+          echo "ERROR Database dump failed. The last good one is kept."
+        fi
         EOF
-        
+
         chmod +x /db-backup.sh
         
-        # Add cron job for 2am PST daily
-        echo "0 2 * * * /db-backup.sh >> /var/log/db-backup.log 2>&1" > /etc/crontabs/root
+        # Add cron job for 2am PST daily. It writes to this container's log
+        echo "0 2 * * * /db-backup.sh > /proc/1/fd/1 2>&1" > /etc/crontabs/root
         
         # Run backup immediately on startup
         /db-backup.sh
