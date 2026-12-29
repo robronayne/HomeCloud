@@ -36,7 +36,7 @@ The key is separate from the OpenVPN login used on the VM.
 
 ### 2. Create the Secret
 
-Do this by hand only on a new cluster. Once [cluster-secrets](../cluster-secrets/README.md) is installed, the key comes from the `protonvpn-wireguard` item in Vaultwarden.
+Do this by hand only on a new cluster. Once [cluster-secrets](../cluster-secrets/README.md) is installed, the key comes from the `protonvpn-wireguard-cluster` item in Vaultwarden.
 
 The prompt keeps the key out of your shell history:
 
@@ -93,7 +93,7 @@ kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl 
 The current key expires on **December 26, 2027**. After that the VPN stops, and so do the scrapers.
 
 1. Create a new configuration as in [step 1](#1-get-the-wireguard-key)
-2. Put the new key in the `protonvpn-wireguard` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret)
+2. Put the new key in the `protonvpn-wireguard-cluster` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret)
 3. Run `kubectl rollout restart -n vpn deploy/gluetun`
 4. Update the date above, and in `expiryReminders` in the [Prometheus values](../prometheus/values.yaml). Then upgrade Prometheus, which reminds you 30 days ahead
 
