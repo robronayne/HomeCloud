@@ -1,0 +1,21 @@
+# Copied to %UserProfile%\.wslconfig by bootstrap.ps1. Applies to every WSL distro on
+# this PC, and only after "wsl --shutdown". The sizing is explained in ../README.md.
+
+[wsl2]
+# The PC has 11.9 GB. The services need about 3.3 GB at rest, plus room for a
+# transcode or two and the file cache. Windows keeps the other half.
+memory=6GB
+# Catches short bursts, such as a transcode and a photo import at the same time
+swap=4GB
+# 12 threads on the host. A transcode can use all it is given, so leave 4 for Windows.
+processors=8
+# Never shut the VM down for being idle. The services have no open terminal.
+vmIdleTimeout=-1
+
+[general]
+# Same, for the distro itself
+instanceIdleTimeout=-1
+
+[experimental]
+# Give memory used for file cache back to Windows once the VM is idle
+autoMemoryReclaim=dropCache
