@@ -105,7 +105,9 @@
 # TUNING
 # ------------------------------------------------------------------------------
 # Emby, Sonarr and Radarr each watch every library folder for changes
-# Redis saves from a copy of itself, which needs overcommit when memory is low
+# Redis saves from a copy of itself, which needs overcommit when memory is low.
+# Linux would swap idle services out to cache more of the films it streams, so make it
+# wait until memory is really needed.
 - name: Set the kernel limits
   copy:
     dest: /etc/sysctl.d/60-homecloud.conf
@@ -115,6 +117,7 @@
       fs.inotify.max_user_watches = 524288
       fs.inotify.max_user_instances = 1024
       vm.overcommit_memory = 1
+      vm.swappiness = 10
   notify: Reload sysctl
 
 - name: Create the journald settings folder

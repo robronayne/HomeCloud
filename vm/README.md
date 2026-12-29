@@ -9,7 +9,7 @@ vm/
 ├── wsl/                        # Building the VM, from Windows
 │   ├── bootstrap.ps1           # Run this one. Builds or updates everything
 │   ├── setup_windows.ps1       # The steps that need administrator rights, run by bootstrap.ps1
-│   ├── wslconfig               # Memory, CPU and idle settings for WSL
+│   ├── wslconfig               # CPU, swap and idle settings for WSL. bootstrap.ps1 adds the memory
 │   ├── seed.sh                 # Creates the Linux user and installs Ansible
 │   ├── run_playbook.sh         # Runs the playbook inside the VM
 │   └── check_services.sh       # Is every service up?
@@ -129,7 +129,7 @@ You need Windows 11 with WSL (`wsl --install --no-distribution`), and a big driv
 
 | Step in `bootstrap.ps1` | What it does |
 |---|---|
-| Size | Copies `wslconfig` to `%UserProfile%\.wslconfig` |
+| Size | Writes `%UserProfile%\.wslconfig` from `wslconfig`, with memory to match the PC |
 | VM | Installs Ubuntu as `homecloud-vm`, with the user `homecloud` and Ansible |
 | `setup_windows.ps1` | Creates the [media disk](#the-media-drive), opens the [home network](#home-network) ports, and adds the task that starts the VM with the PC |
 | Ansible | Everything inside the VM |
@@ -178,7 +178,13 @@ Run `sudo homecloud-config-history "Before the upgrade"` in the VM first. Most o
 
 ## Size of the VM
 
-The PC has 6 cores, 12 threads and 11.9 GB of memory. `wslconfig` gives the VM 6 GB, 4 GB of swap and 8 threads.
+The PC has 6 cores and 12 threads. `bootstrap.ps1` gives the VM memory to match the PC, and `wslconfig` gives it 8 threads and 4 GB of swap.
+
+| Memory Windows reports | The VM gets | Enough for |
+|---|---|---|
+| 11.9 GB, now | 6 GB | Everything idle and one burst |
+| 15.4 GB, with less [reserved for graphics](#more-memory) | 9 GB | Three people at once |
+| 31 GB, with two 16 GB sticks | 22 GB | Everything, with room to grow |
 
 | | Memory | From |
 |---|---|---|
@@ -193,9 +199,25 @@ The PC has 6 cores, 12 threads and 11.9 GB of memory. `wslconfig` gives the VM 6
 
 - **Memory** is the tight one. 6 GB leaves Windows the other half, and two bursts at once no longer fit, so they push idle services into swap. Emby and Immich are capped at 2 GB each in their compose files, so one runaway job cannot take the VM down.
 - **CPU** is idle most of the time. A software transcode uses every thread it gets, so the VM has 8 and Windows keeps 4.
-- **More memory in the PC** is the upgrade that matters if the list of services keeps growing.
+- **Three people streaming** is mostly about formats. A device that plays the file as it is costs almost nothing. One that needs it converted takes several threads and up to 0.5 GB, because the VM cannot use the graphics chip. Prefer apps that play HEVC, such as those on an Apple TV or a recent smart TV, and choose **Original** quality.
 
 `.wslconfig` applies to all of WSL, and only after `wsl --shutdown`.
+
+### More Memory
+
+The PC has 16 GB, but Windows only sees 11.9 GB. The BIOS most likely keeps the other 4 GB for the graphics chip, which a server does not need.
+
+1. **In the BIOS**, find **UMA Frame Buffer Size**, often under **Advanced → AMD CBS → NBIO → GFX Configuration**, and set it to `512M`. The names differ between boards. On some, first set the option above it to **UMA_SPECIFIED**
+2. **In PowerShell**, once Windows has started again:
+
+   ```powershell
+   .\vm\wsl\bootstrap.ps1        # sees the new amount
+   .\vm\scripts\stop_servers.ps1
+   wsl --shutdown
+   .\vm\scripts\start_servers.ps1
+   ```
+
+For more, the PC takes two 16 GB sticks of DDR4-3200 SO-DIMM, the most it reports it can use. Run the same commands after fitting them.
 
 ## The Media Drive
 

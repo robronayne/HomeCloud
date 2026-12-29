@@ -7,7 +7,7 @@
     inside the VM. Safe to run again at any time. Run it as yourself, not as
     administrator: Windows asks once, in step 4, the first time.
 
-    1. Copies wslconfig to %UserProfile%\.wslconfig (memory, CPU, no idle shutdown)
+    1. Writes %UserProfile%\.wslconfig from wslconfig (memory, CPU, no idle shutdown)
     2. Installs the distro if it is missing
     3. Creates the Linux user and installs Ansible (seed.sh)
     4. Creates the media disk, opens the home network ports, and starts the VM with the
@@ -82,7 +82,11 @@ $wslDir = ConvertTo-WslPath $PSScriptRoot
 # ------------------------------------------------------------------------------
 $source = Join-Path $PSScriptRoot "wslconfig"
 $target = Join-Path $env:USERPROFILE ".wslconfig"
-$wanted = Get-Content $source -Raw
+# The VM gets what Windows does not need: 6 GB on this PC as it is, more once it has more.
+# See "Size of the VM" in ..\README.md.
+$pcMemory = [math]::Round((Get-CimInstance Win32_OperatingSystem).TotalVisibleMemorySize / 1MB)
+$vmMemory = if ($pcMemory -ge 30) { $pcMemory - 9 } else { [math]::Max(4, $pcMemory - 6) }
+$wanted = (Get-Content $source -Raw) -replace '(?m)^memory=\d+GB', "memory=${vmMemory}GB"
 $current = if (Test-Path $target) { Get-Content $target -Raw } else { "" }
 if ($wanted -ne $current) {
     if ($current) {
@@ -90,7 +94,7 @@ if ($wanted -ne $current) {
         Copy-Item $target $backup
         Write-Output "Saved the old .wslconfig as $backup"
     }
-    Copy-Item $source $target -Force
+    Set-Content $target $wanted -NoNewline -Encoding ASCII
     Write-Warning ".wslconfig changed. It applies after 'wsl --shutdown', which stops every WSL distro."
 }
 
