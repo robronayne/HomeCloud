@@ -12,7 +12,6 @@
 # Radarr:    http://localhost:7878  - Movie library manager
 # Readarr:   http://localhost:8787  - Book library manager
 # Calibre-Web: http://localhost:8083 - Read and download the books
-# Bazarr:    http://localhost:6767  - Subtitles for Sonarr and Radarr
 # Prowlarr:  http://localhost:9696  - Indexer/source manager (via VPN)
 # qBittorrent: http://localhost:8080 - Download client (via VPN)
 # =============================================================================
@@ -171,25 +170,6 @@ services:
     volumes:
       - ${CONFIG_DIR:?}/calibre-web:/config
       - ${MEDIA_DIR:?}/books:/books
-
-  # ---------------------------------------------------------------------------
-  # Bazarr - Subtitles
-  # ---------------------------------------------------------------------------
-  bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-    ports:
-      - "6767:6767"
-    volumes:
-      # Sonarr's and Radarr's own paths, so Bazarr finds the files they name
-      - ${CONFIG_DIR:?}/bazarr:/config
-      - ${MEDIA_DIR:?}/movies:/movies
-      - ${MEDIA_DIR:?}/tv:/tv
 
   # ---------------------------------------------------------------------------
   # Gluetun - VPN for Prowlarr, FlareSolverr and qBittorrent

@@ -90,7 +90,6 @@ stacks:
       - readarr
       - calibre
       - calibre-web
-      - bazarr
       - qbittorrent
       - gluetun
 
@@ -140,7 +139,6 @@ proxy_services:
   - { name: radarr, port: 7878 }
   - { name: readarr, port: 8787 }
   - { name: calibre, port: 8083 }
-  - { name: bazarr, port: 6767 }
   - { name: prowlarr, port: 9696 }
   - { name: qbittorrent, port: 8080 }
   - { name: immich, port: 2283 }

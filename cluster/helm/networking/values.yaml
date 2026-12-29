@@ -29,7 +29,6 @@ vm:
     - radarr
     - readarr
     - calibre
-    - bazarr
     - prowlarr
     - qbittorrent
     - immich

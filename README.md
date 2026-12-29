@@ -78,11 +78,10 @@ Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with 
 | Service | Port | Purpose | Storage |
 |---------|------|---------|---------|
 | Immich (+ PostgreSQL, Redis) | 2283 | Photo and video backup with mobile auto-upload | `immich` on the media drive, daily backup to Glacier Deep Archive in two regions |
-| Emby | 8096 | Media server | `movies` and `tv` on the media drive |
+| Emby | 8096 | Media server, and subtitles | `movies` and `tv` on the media drive |
 | Ombi | 5000 | Request manager for Emby | |
 | Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `tv` and `movies` on the media drive |
 | Readarr, Calibre-Web | 8787, 8083 | Book library manager, and the library in the browser | `books` on the media drive |
-| Bazarr | 6767 | Subtitles for Sonarr and Radarr | |
 | Prowlarr, FlareSolverr | 9696 | Indexer manager for Sonarr, Radarr and Readarr, through ProtonVPN | |
 | qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `downloads` on the media drive |
 | Actual Budget | 5006 | Budget, at `https://actual.homecloud.internal` | |

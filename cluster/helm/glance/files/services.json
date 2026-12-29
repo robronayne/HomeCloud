@@ -10,7 +10,6 @@
     {"key": "Radarr", "icon": "radarr", "about": "Movie library", "link": "radarr", "scheme": "http"},
     {"key": "Readarr", "icon": "readarr", "about": "Book library", "link": "readarr", "scheme": "http"},
     {"key": "Calibre-Web", "icon": "calibre-web", "about": "Read and download books", "link": "calibre", "scheme": "http"},
-    {"key": "Bazarr", "icon": "bazarr", "about": "Subtitles", "link": "bazarr", "scheme": "http"},
     {"key": "Prowlarr", "icon": "prowlarr", "about": "Indexers", "link": "prowlarr", "scheme": "http"},
     {"key": "qBittorrent", "icon": "qbittorrent", "about": "Downloads", "link": "qbittorrent", "scheme": "http"},
     {"key": "Gitea", "icon": "gitea", "about": "History of the VM's settings", "link": "gitea", "scheme": "http"},

@@ -51,7 +51,6 @@ vm/
 | movies | Readarr | `readarr.homecloud.internal` | 8787 | Book library manager |
 | movies | Calibre-Web | `calibre.homecloud.internal` | 8083 | Read and download the books |
 | movies | Calibre | | | Adds Readarr's books to the library |
-| movies | Bazarr | `bazarr.homecloud.internal` | 6767 | Subtitles for Sonarr and Radarr |
 | movies | Prowlarr | `prowlarr.homecloud.internal` | 9696 | Indexer manager for Sonarr, Radarr and Readarr, through the VPN |
 | movies | FlareSolverr | | | Opens indexers that check for a browser, through the VPN |
 | movies | qBittorrent | `qbittorrent.homecloud.internal` | 8080 | Download client, through the VPN |
@@ -106,7 +105,7 @@ Windows PC
 | `/srv/homecloud/<stack>/<service>` | Settings and databases | Gitea. Immich's database by Glacier |
 | `/srv/homecloud/actual`, `paperless` | Budgets and documents | **Not backed up yet** |
 | `/opt/homecloud/stacks/<stack>` | `docker-compose.yml` and `.env` | Gitea |
-| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr, Bazarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
+| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
 | `/mnt/media/immich` | Photos | Glacier Deep Archive, two regions |
 | `/mnt/media/movies`, `tv`, `downloads`, `books` | Media | Not backed up, replaceable |
 

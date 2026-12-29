@@ -10,7 +10,6 @@ checks=(
   "Radarr|http://127.0.0.1:7878/ping"
   "Readarr|http://127.0.0.1:8787/ping"
   "Calibre-Web|http://127.0.0.1:8083/login"
-  "Bazarr|http://127.0.0.1:6767/"
   "Prowlarr|http://127.0.0.1:9696/ping"
   "qBittorrent|http://127.0.0.1:8080/"
   "Immich|http://127.0.0.1:2283/api/server/ping"
