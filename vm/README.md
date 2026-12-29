@@ -103,7 +103,8 @@ Windows PC
 | In the VM | What | Backed up by |
 |---|---|---|
 | `/srv/homecloud/<stack>/<service>` | Settings and databases | Gitea. Immich's database by Glacier |
-| `/srv/homecloud/actual`, `papra` | Budgets and documents | **Not backed up yet** |
+| `/srv/homecloud/papra` | Documents | Glacier Deep Archive, two regions |
+| `/srv/homecloud/actual` | Budgets | **Not backed up yet** |
 | `/opt/homecloud/stacks/<stack>` | `docker-compose.yml` and `.env` | Gitea |
 | `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
 | `/mnt/media/immich` | Photos | Glacier Deep Archive, two regions |
@@ -116,7 +117,7 @@ You need Windows 11 with WSL (`wsl --install --no-distribution`), and a big driv
 1. **Fill in the secrets**, in three files that git ignores. Copy each from the `.env.example` beside it:
    - `photos/docker/.env`: AWS keys and a database password, see [photos/README.md](photos/README.md)
    - `movies/.env`: a ProtonVPN key, see [movies/README.md](movies/README.md#setup)
-   - `papra/.env`: two random keys, see [papra/README.md](papra/README.md#setup)
+   - `papra/.env`: two random keys, and the AWS keys again, see [papra/README.md](papra/README.md#setup)
 2. **Build everything**, from PowerShell in the repository. Windows asks for administrator rights once:
 
    ```powershell
@@ -311,7 +312,7 @@ Every settings file and settings database is committed to a private repository o
 - **A night without changes gets no commit.** The services note the time of every task they run, so a night where only those times changed counts as one.
 - **The repository is on the same disk as what it tracks**, the PC's C: drive. It undoes a bad change or a bad upgrade. It does not survive the loss of that disk. For that, add a push mirror in Gitea, under the repository's **Settings → Mirror Settings**, to a private repository somewhere else.
 - **It holds secrets**, such as API keys and the Immich `.env`, exactly as the files do. It is private. Give any mirror the same care.
-- **Papra and Actual are not in it.** Nothing backs up their documents and budgets yet.
+- **Papra and Actual are not in it.** Papra has [its own backup](papra/README.md#backups). Nothing backs up the budgets yet.
 - **Immich is not in it.** Its sidecars dump the database every day at 02:00, and send the dump and the photos to Glacier in two regions.
 - **Commit by hand** before you change something: `sudo homecloud-config-history "Before upgrading Sonarr"`
 

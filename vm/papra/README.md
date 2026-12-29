@@ -2,7 +2,7 @@
 
 [Papra](https://github.com/papra-hq/papra) keeps documents that matter, such as taxes. Runs in the [WSL VM](../README.md).
 
-Open **https://papra.homecloud.internal**, with `https`. The name goes through the cluster, which has the certificate, [as Actual's does](../actual/README.md#why-this-one-uses-https). The login is `paperless-login` in Vaultwarden, from the service this replaced. Papra wants an email address, so add `@homecloud.internal` to the username.
+Open **https://papra.homecloud.internal**, with `https`. The name goes through the cluster, which has the certificate, [as Actual's does](../actual/README.md#why-this-one-uses-https). The login is `papra-login` in Vaultwarden.
 
 ## How the Documents Are Protected
 
@@ -35,4 +35,25 @@ sudo grep ENCRYPTION_KEY /opt/homecloud/stacks/papra/.env
 
 ## Backups
 
-**Nothing backs up the documents yet, so keep the originals.** They are in `/srv/homecloud/papra`, on the VM's own disk, and not in Gitea. A copy needs that whole folder and `ENCRYPTION_KEY`.
+Every night at 02:30, the documents and their database go to [Glacier Deep Archive in two regions](../photos/README.md), in the same buckets as the photos.
+
+- **Encrypted before it leaves**, with `ENCRYPTION_KEY`. AWS sees one file, `papra/papra.tar.gpg`
+- **Only when something changed.** Each upload replaces the last, and AWS keeps the replaced ones for a year
+- **You get an alert** when it fails, or has not worked for 36 hours. Its log is in Grafana, under **VM - Health**
+- **The latest archive is also on the VM**, in `/srv/homecloud/papra/backup`
+
+To back up now: `docker restart papra_backup`
+
+### Restoring
+
+1. In the S3 console, open `papra/papra.tar.gpg` and choose **Initiate restore**. It takes 12 to 48 hours. For an older one, turn on **Show versions** first
+2. Download it, and in the VM, unpack it with the key from Vaultwarden:
+
+   ```bash
+   docker stop papra
+   gpg --decrypt papra.tar.gpg | sudo tar -x -C /srv/homecloud/papra/data
+   sudo chown -R 1000:1000 /srv/homecloud/papra/data
+   docker start papra
+   ```
+
+On a new VM, `.env` needs the same `ENCRYPTION_KEY`, or the documents do not open.

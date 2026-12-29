@@ -114,11 +114,13 @@ stacks:
   - name: papra
     compose: "{{ repo_vm_dir }}/papra/docker-compose.yml"
     env_file: "{{ repo_vm_dir }}/papra/.env"
-    env_secrets: [AUTH_SECRET, ENCRYPTION_KEY]
+    env_secrets: [AUTH_SECRET, ENCRYPTION_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
     env:
       CONFIG_DIR: "{{ config_root }}/papra"
+      METRICS_DIR: "{{ metrics_dir }}"
     dirs:
       - data
+      - backup
 
 # ==============================================================================
 # NAMES
