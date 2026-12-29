@@ -106,7 +106,7 @@ Windows PC
 | `/srv/homecloud/<stack>/<service>` | Settings and databases | Gitea. Immich's database by Glacier |
 | `/srv/homecloud/actual`, `paperless` | Budgets and documents | **Not backed up yet** |
 | `/opt/homecloud/stacks/<stack>` | `docker-compose.yml` and `.env` | Gitea |
-| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr, Bazarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden |
+| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr, Bazarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
 | `/mnt/media/immich` | Photos | Glacier Deep Archive, two regions |
 | `/mnt/media/movies`, `tv`, `downloads`, `books` | Media | Not backed up, replaceable |
 

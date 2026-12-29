@@ -213,7 +213,7 @@ Some indexers show a "checking your browser" page, and Prowlarr fails on them. F
 1. Open http://localhost:6767
 2. **Settings** → **Languages**: add your languages to the filter, make a profile with them, and choose it as the default for series and movies
 3. **Settings** → **Sonarr**: turn it on, with host `sonarr`, port `8989` and its API key. The same in **Radarr**, with `radarr` and `7878`. Leave the path mappings empty: the paths are the same
-4. **Settings** → **Providers**: add the websites to search. [OpenSubtitles.com](https://www.opensubtitles.com) has the most, and needs a free account
+4. **Settings** → **Providers**: add the websites to search. [OpenSubtitles.com](https://www.opensubtitles.com) has the most, and needs a free account, which limits how many it downloads a day. This one's login is `opensubtitles-login` in Vaultwarden. Nothing copies it here, so after changing it there, change it in Bazarr too
 5. **Settings** → **General** → **Security**: set a login
 
 ### Step 11: Calibre-Web - The Book Library
@@ -237,7 +237,13 @@ Readarr was retired in 2025. This is [Bookshelf](https://github.com/pennydreadfu
 
 **Always add books through Readarr or Calibre-Web, never by copying files into `/mnt/media/books`.** Only what is in `metadata.db` shows up.
 
-### Step 13: Test the System
+### Step 13: Add What Is Already on the Drive
+
+In Sonarr and Radarr, **Library Import** adds the folders that are there. Set **Monitor** to `None` to only list them, so nothing is downloaded or replaced. This library was added that way on 2026-12-29.
+
+To let Sonarr fetch new episodes of a series, open it and turn on the bookmark beside its name, and beside each season you want.
+
+### Step 14: Test the System
 
 1. In Ombi, search for content in your library
 2. Click **Request** to add to your collection
@@ -265,5 +271,6 @@ docker logs gluetun          # in the VM
 - **They open but reach nothing**: the VPN is down, or its key expired
 - **Readarr finds no books**: it looks them up at [hardcover.bookinfo.pro](https://github.com/blampe/rreading-glasses), a free service run by volunteers. Its search [has not answered since 2026-11-26](https://github.com/blampe/rreading-glasses/issues/617). Until it does, search for `isbn:` and the number on the back of the book, such as `isbn:9780141439976`. Not every ISBN is known
 - **Readarr has no indexers**: Prowlarr only passes on the ones that return books. Add one that does, in Prowlarr
-- **Bazarr is empty**: it only knows what is in Sonarr and Radarr. Add the series and movies already on the drive there, with **Library Import**
+- **Bazarr is empty**: it only knows what is in Sonarr and Radarr. [Add what is already on the drive](#step-13-add-what-is-already-on-the-drive) there
+- **Sonarr shows no files for a series**: its files are numbered differently from [TheTVDB](https://thetvdb.com), which Sonarr follows. Tom and Jerry is one: TheTVDB uses the year as the season
 - **Do not upgrade Calibre past 9.15** until [this bug](https://github.com/pennydreadful/bookshelf/issues/198) is fixed. The version is pinned in `docker-compose.yml`
