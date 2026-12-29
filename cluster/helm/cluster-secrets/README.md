@@ -31,7 +31,7 @@ Add these as **Login** items, owned by the organization and in that collection. 
 
 | Item name | Username | Password |
 |---|---|---|
-| `protonvpn-wireguard` | anything | WireGuard private key |
+| `protonvpn-wireguard-cluster` | anything | WireGuard private key |
 | `dockerhub-login` | `robronayne` | Docker Hub access token |
 | `grafana-login` | `admin` | Grafana admin password |
 | `tailscale-auth-key` | anything | Tailscale auth key |
@@ -80,7 +80,7 @@ Then restart whatever uses it:
 
 | Item | After it syncs |
 |---|---|
-| `protonvpn-wireguard` | `kubectl rollout restart -n vpn deploy/gluetun` |
+| `protonvpn-wireguard-cluster` | `kubectl rollout restart -n vpn deploy/gluetun` |
 | `grafana-login` | `kubectl rollout restart -n monitoring deploy/grafana` |
 | `pihole-login` | `kubectl rollout restart -n dns deploy/pihole` and `kubectl rollout restart -n monitoring deploy/glance` |
 | `syncthing-login` | `kubectl rollout restart -n apps deploy/syncthing` |

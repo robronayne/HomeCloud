@@ -68,7 +68,7 @@ docker exec qbittorrent curl -s https://ipinfo.io/ip    # ProtonVPN's
 curl -s https://ipinfo.io/ip                            # yours
 ```
 
-To replace an expired key, edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there.
+The key is also saved as `protonvpn-wireguard-vm` in Vaultwarden, but nothing copies it from there. To replace an expired one, update that item and edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there.
 
 The steps below set up each service the first time.
 
