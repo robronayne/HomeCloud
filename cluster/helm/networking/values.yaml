@@ -5,7 +5,6 @@
 # Ingress. ".internal" is reserved for private networks, so it can never clash with
 # a real website.
 domain: homecloud.internal
-
 # Machines get their own names, such as master.homecloud.internal. These are the
 # fixed addresses set by the fixed_ip Ansible role, not the ones from the router.
 machines:
@@ -14,7 +13,6 @@ machines:
   worker2: 10.77.0.12
   worker3: 10.77.0.13
   postgres: 10.77.0.20
-
 # ==============================================================================
 # METADATA
 # ==============================================================================
@@ -23,7 +21,6 @@ metadata:
   labels:
     app.kubernetes.io/component: remote-access
     app.kubernetes.io/part-of: networking
-
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
@@ -31,7 +28,6 @@ image:
   repository: ghcr.io/tailscale/tailscale
   tag: v1.106.6 # {"$imagepolicy": "flux-system:tailscale:tag"}
   pullPolicy: IfNotPresent
-
 # ==============================================================================
 # TAILSCALE
 # ==============================================================================
@@ -41,11 +37,10 @@ tailscale:
   authSecretName: tailscale-auth
   # What the tailnet can reach. None of these depend on the router.
   routes:
-    - 10.43.0.10/32  # Cluster DNS
-    - 10.43.0.80/32  # Traefik, same as gateway.clusterIP
-    - 10.77.0.0/24   # The Pis
+    - 10.43.0.10/32 # Cluster DNS
+    - 10.43.0.80/32 # Traefik, same as gateway.clusterIP
+    - 10.77.0.0/24 # The Pis
   extraArgs: []
-
 # ==============================================================================
 # GATEWAY
 # ==============================================================================
@@ -57,7 +52,6 @@ gateway:
   selector:
     app.kubernetes.io/name: traefik
     app.kubernetes.io/instance: traefik-kube-system
-
 # Traefik writes one line for each web request, which fluent-bit sends to Loki. Only these
 # parts are kept. Everything after "?" in an address is dropped, since it can hold tokens.
 accessLog:
@@ -80,7 +74,6 @@ accessLog:
         User-Agent: keep
     queryParameters:
       defaultMode: drop
-
 # ==============================================================================
 # METRICS
 # ==============================================================================
@@ -88,7 +81,7 @@ accessLog:
 metrics:
   image:
     repository: python
-    tag: 3.13-slim # {"$imagepolicy": "flux-system:python:tag"}
+    tag: 3.13.18-slim # {"$imagepolicy": "flux-system:python:tag"}
     pullPolicy: IfNotPresent
   resources:
     limits:
@@ -97,7 +90,6 @@ metrics:
     requests:
       cpu: "10m"
       memory: "24Mi"
-
 # ==============================================================================
 # CERTIFICATE
 # ==============================================================================
@@ -105,8 +97,8 @@ metrics:
 certificate:
   # The certificate every service uses
   secretName: homecloud-tls
-  duration: 2160h     # 90 days
-  renewBefore: 720h   # 30 days
+  duration: 2160h # 90 days
+  renewBefore: 720h # 30 days
   # The certificate your devices trust. Changing any of this means trusting it again
   # on every device.
   ca:
@@ -114,13 +106,12 @@ certificate:
     # Where cert-manager and trust-manager look for it
     namespace: cert-manager
     commonName: HomeCloud Root CA
-    duration: 87600h    # 10 years
-    renewBefore: 8760h  # 1 year
+    duration: 87600h # 10 years
+    renewBefore: 8760h # 1 year
   # Namespaces whose pods need to trust it
   copyCaToNamespaces:
     - monitoring
     - vault
-
 # ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================
@@ -131,7 +122,6 @@ resources:
   requests:
     cpu: "50m"
     memory: "64Mi"
-
 # ==============================================================================
 # SECURITY
 # ==============================================================================

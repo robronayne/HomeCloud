@@ -6,15 +6,13 @@ metadata:
   labels:
     app.kubernetes.io/component: vpn-gateway
     app.kubernetes.io/part-of: networking
-
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
 image:
   repository: qmcgaw/gluetun
-  tag: v3.41.3 # {"$imagepolicy": "flux-system:gluetun:tag"}
+  tag: v3.41.4 # {"$imagepolicy": "flux-system:gluetun:tag"}
   pullPolicy: IfNotPresent
-
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
@@ -24,7 +22,6 @@ config:
   # Synced from Vaultwarden by the cluster-secrets chart. Must hold the key
   # "wireguard-private-key".
   secretName: protonvpn
-
 # ==============================================================================
 # EGRESS LOCKDOWN
 # ==============================================================================
@@ -41,17 +38,15 @@ egressLockdown:
     - vault
     - external-secrets
   allowedCidrs:
-    - 10.42.0.0/16    # k3s pods
-    - 10.43.0.0/16    # k3s services
-    - 10.77.0.0/24    # The Pis: Kubernetes API, node exporters, PostgreSQL
-
+    - 10.42.0.0/16 # k3s pods
+    - 10.43.0.0/16 # k3s services
+    - 10.77.0.0/24 # The Pis: Kubernetes API, node exporters, PostgreSQL
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
 service:
   type: ClusterIP
   port: 8888
-
 # ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================

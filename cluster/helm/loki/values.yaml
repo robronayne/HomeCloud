@@ -6,7 +6,6 @@ metadata:
   labels:
     app.kubernetes.io/component: logs
     app.kubernetes.io/part-of: observability
-
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
@@ -14,14 +13,12 @@ image:
   repository: grafana/loki
   tag: 3.7.11 # {"$imagepolicy": "flux-system:loki:tag"}
   pullPolicy: IfNotPresent
-
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
 # Logs from every service are deleted after this long. The scrapers' own files in the
 # importer bucket below are never deleted.
 retention: 14d
-
 # Loki keeps its data in Garage, on the SSD
 garage:
   endpoint: garage.storage.svc.cluster.local:3900
@@ -30,7 +27,6 @@ garage:
   bucket: loki
   # Written to this namespace by the garage chart
   secretName: garage-creds
-
 # ==============================================================================
 # LOG IMPORTER
 # ==============================================================================
@@ -38,7 +34,7 @@ garage:
 importer:
   image:
     repository: python
-    tag: 3.13-slim # {"$imagepolicy": "flux-system:python:tag"}
+    tag: 3.13.18-slim # {"$imagepolicy": "flux-system:python:tag"}
     pullPolicy: IfNotPresent
   bucket: argo-logs
   # Label for these logs, to filter by in Grafana
@@ -51,7 +47,6 @@ importer:
     requests:
       cpu: "10m"
       memory: "32Mi"
-
 # ==============================================================================
 # STORAGE
 # ==============================================================================
@@ -63,7 +58,6 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
-
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
@@ -71,7 +65,6 @@ persistence:
 service:
   type: ClusterIP
   port: 3100
-
 # Lets machines outside Kubernetes, such as the postgres Pi, send logs. Only sending works
 # here, and it needs the login in the loki-push secret, which is generated on install.
 # HTTPS uses the certificate from the networking chart.
@@ -79,7 +72,6 @@ ingress:
   host: loki.homecloud.internal
   className: traefik
   secretName: loki-push
-
 # ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================
@@ -90,7 +82,6 @@ resources:
   requests:
     cpu: "50m"
     memory: "128Mi"
-
 # ==============================================================================
 # SECURITY
 # ==============================================================================
@@ -106,7 +97,6 @@ securityContext:
     capabilities:
       drop:
         - ALL
-
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
