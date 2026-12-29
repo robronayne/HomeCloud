@@ -24,3 +24,24 @@ spec:
       targetPort: health
   selector:
     {{- include "networking.selectorLabels" . | nindent 4 }}
+{{- if .Values.vm.address }}
+---
+# The WSL VM, as vm.networking.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.vm.name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    {{- range $name, $port := .Values.vm.ports }}
+    - name: {{ $name }}
+      port: {{ $port }}
+      targetPort: {{ $name }}
+    {{- end }}
+  selector:
+    {{- include "networking.selectorLabels" . | nindent 4 }}
+{{- end }}

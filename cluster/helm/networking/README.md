@@ -129,6 +129,16 @@ Give it an Ingress with a host under `homecloud.internal`, like [Grafana's](../g
 
 To see it on the home page and check that it is up, add it to [Glance](../glance/README.md#changing-the-page) and [Uptime Kuma](../uptime-kuma/README.md#adding-a-service). Its logs are collected without any setup.
 
+## Reaching the VM from the Cluster
+
+Pods are not on the tailnet, so they cannot reach the WSL VM by themselves. The `vm-forward` container in the Tailscale pod passes on the ports in `vm.ports`, and nothing else:
+
+```
+Prometheus, Uptime Kuma, Portainer ──► vm.networking.svc.cluster.local ──► Tailscale ──► VM
+```
+
+It logs a line when a port stops answering: `kubectl logs -n networking deploy/networking-tailscale -c vm-forward`
+
 ## Tailscale Logins That Expire
 
 The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**.
