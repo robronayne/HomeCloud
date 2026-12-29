@@ -11,7 +11,7 @@ metadata:
 # ==============================================================================
 image:
   repository: qmcgaw/gluetun
-  tag: v3.41.4 # {"$imagepolicy": "flux-system:gluetun:tag"}
+  tag: v3.41.3 # {"$imagepolicy": "flux-system:gluetun:tag"}
   pullPolicy: IfNotPresent
 # ==============================================================================
 # CONFIGURATION

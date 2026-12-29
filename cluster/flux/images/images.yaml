@@ -150,6 +150,7 @@ spec:
   image: qmcgaw/gluetun
   interval: 6h
 ---
+# 3.41.4 never connects to ProtonVPN
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
 metadata:
@@ -162,7 +163,7 @@ spec:
     pattern: '^v\d+\.\d+\.\d+$'
   policy:
     semver:
-      range: '^3.41.3'
+      range: '^3.41.3, !=3.41.4'
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
