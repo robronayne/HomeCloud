@@ -5,8 +5,9 @@
 | Group | Checks |
 |---|---|
 | Services | Every web page, the way you open it: through DNS, Traefik, and HTTPS. A bad certificate counts as down |
+| VM Services | Each service on the [WSL VM](../../../vm/README.md), through Tailscale and the VM's own proxy |
 | Infrastructure | Kubernetes, PostgreSQL, Loki, Tailscale, the VPN, and DNS |
-| Machines | All five Pis |
+| Machines | All five Pis, and the VM |
 
 A service is down after 3 failed checks in a row, so a quick restart does not count. [Glance](../glance/README.md) and the **Services - Health** dashboard in Grafana show the same results.
 
@@ -36,6 +37,14 @@ Add it under `monitorGroups` in [`values.yaml`](./values.yaml), then upgrade:
 ```yaml
 - name: My App
   url: https://my-app.homecloud.internal/health
+```
+
+One on the WSL VM needs the VM's address, and its own name as the host:
+
+```yaml
+- name: My App
+  url: http://vm.networking.svc.cluster.local/health
+  headers: '{"Host": "my-app.homecloud.internal"}'
 ```
 
 The pod restarts and applies the list. Changes made on the web page to a monitor from this list are overwritten. Monitors you add there yourself are left alone.

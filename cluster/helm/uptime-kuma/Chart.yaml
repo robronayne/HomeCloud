@@ -2,7 +2,7 @@ apiVersion: v2
 name: uptime-kuma
 description: Checks that every service is up, and keeps a history of outages
 type: application
-version: 0.1.2
+version: 0.2.0
 appVersion: "2.5.13"
 keywords:
   - monitoring
