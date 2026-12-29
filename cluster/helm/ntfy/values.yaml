@@ -6,13 +6,15 @@ metadata:
   labels:
     app.kubernetes.io/component: notifications
     app.kubernetes.io/part-of: observability
+
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
 image:
   repository: binwiederhier/ntfy
-  tag: v2.40.0 # {"$imagepolicy": "flux-system:ntfy:tag"}
+  tag: v2.40.0 # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
+
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
@@ -27,20 +29,24 @@ config:
   upstreamUrl: https://ntfy.sh
   # How long a phone that was off can still collect a message
   cacheDuration: 72h
+
 # This namespace reaches the internet only through ProtonVPN
 proxy:
   url: http://gluetun.vpn.svc.cluster.local:8888
   noProxy: localhost,127.0.0.1,.svc.cluster.local
+
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
 service:
   type: ClusterIP
   port: 8080
+
 # HTTPS uses the certificate from the networking chart
 ingress:
   host: ntfy.homecloud.internal
   className: traefik
+
 # ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================
@@ -51,6 +57,7 @@ resources:
   requests:
     cpu: "10m"
     memory: "32Mi"
+
 # ==============================================================================
 # SECURITY
 # ==============================================================================
@@ -66,6 +73,7 @@ securityContext:
     capabilities:
       drop:
         - ALL
+
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
@@ -78,6 +86,7 @@ affinity:
           matchExpressions:
             - key: node-role.kubernetes.io/control-plane
               operator: DoesNotExist
+
 # If its Pi goes down, move after 30 seconds instead of 5 minutes, to report it
 tolerations:
   - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}

@@ -4,6 +4,7 @@
 global:
   environment: prod
   clusterDomain: cluster.local
+
 # ==============================================================================
 # METADATA
 # ==============================================================================
@@ -12,14 +13,17 @@ metadata:
   labels:
     app.kubernetes.io/component: visualization
     app.kubernetes.io/part-of: monitoring
+  annotations: {}
+
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
 image:
   repository: grafana/grafana
-  tag: "10.4.19" # {"$imagepolicy": "flux-system:grafana:tag"}
+  tag: "10.4.19" # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
   pullSecrets: []
+
 # ==============================================================================
 # DEPLOYMENT CONFIGURATION
 # ==============================================================================
@@ -28,6 +32,7 @@ deployment:
   strategy:
     type: Recreate
   restartPolicy: Always
+
 # ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================
@@ -38,6 +43,7 @@ resources:
   requests:
     cpu: "250m"
     memory: "256Mi"
+
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
@@ -48,10 +54,12 @@ service:
   protocol: TCP
   annotations: {}
   sessionAffinity: None
+
 # HTTPS uses the certificate from the networking chart
 ingress:
   host: grafana.homecloud.internal
   className: traefik
+
 # ==============================================================================
 # STORAGE
 # ==============================================================================
@@ -64,6 +72,7 @@ persistence:
     - ReadWriteOnce
   size: 512Mi
   existingClaim: ""
+
 # ==============================================================================
 # SECURITY
 # ==============================================================================
@@ -80,18 +89,21 @@ securityContext:
     capabilities:
       drop:
         - ALL
+
 rbac:
   enabled: false
   serviceAccount:
     create: false
     name: ""
     annotations: {}
+
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
 config:
   # Secret with the admin username and password, created by the cluster-secrets chart
   adminSecretName: grafana-admin
+  
   # Datasources
   datasources:
     - name: Prometheus
@@ -107,6 +119,7 @@ config:
       access: proxy
       isDefault: false
       editable: false
+  
   # Dashboard providers
   dashboardProviders:
     - name: default
@@ -118,6 +131,7 @@ config:
       allowUiUpdates: true
       options:
         path: /var/lib/grafana/dashboards
+
 # ==============================================================================
 # DASHBOARDS
 # ==============================================================================
@@ -126,26 +140,32 @@ dashboards:
   machineMetrics:
     enabled: true
     title: "Raspberry Pi - Machine Metrics"
+  
   # Kubernetes metrics dashboard
   k8sMetrics:
     enabled: true
     title: "Kubernetes - Cluster Metrics"
+  
   # PostgreSQL metrics dashboard
   postgresMetrics:
     enabled: true
     title: "PostgreSQL - Database Metrics"
+  
   # Uptime, restarts, scheduled jobs, and certificates, needs the uptime-kuma chart
   servicesHealth:
     enabled: true
     title: "Services - Health"
+  
   # Logs of every service, needs the loki and fluent-bit charts
   logs:
     enabled: true
     title: "Services - Logs"
+  
   # Web requests, Tailscale devices, and DNS, needs the networking and loki charts
   networkTraffic:
     enabled: true
     title: "Network - Traffic"
+
 # ==============================================================================
 # HEALTH CHECKS
 # ==============================================================================
@@ -160,6 +180,7 @@ healthChecks:
     timeoutSeconds: 5
     successThreshold: 1
     failureThreshold: 3
+  
   readiness:
     enabled: true
     httpGet:
@@ -170,6 +191,7 @@ healthChecks:
     timeoutSeconds: 3
     successThreshold: 1
     failureThreshold: 3
+
 # ==============================================================================
 # SCHEDULING
 # ==============================================================================
@@ -187,6 +209,7 @@ scheduling:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
   priorityClassName: ""
+
 # ==============================================================================
 # OUTBOUND PROXY
 # ==============================================================================

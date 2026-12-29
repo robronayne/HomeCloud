@@ -306,14 +306,14 @@ Follow the [Portainer README](./portainer/README.md), then the [Flux README](../
 
 ### Upgrading Existing Deployments
 
-Push the change to `main`, and Flux deploys it. For a service that is paused in Flux:
+Push the change to `main`, and Flux deploys it. For a service that is paused in Flux, `--reset-then-reuse-values` keeps the image version it is running:
 
 ```bash
 # Upgrade Prometheus
-helm upgrade prometheus ./helm/prometheus -n monitoring
+helm upgrade prometheus ./helm/prometheus -n monitoring --reset-then-reuse-values
 
 # Upgrade Argo Workflows
-helm upgrade argo-workflows ./helm/argo-workflows -n argo
+helm upgrade argo-workflows ./helm/argo-workflows -n argo --reset-then-reuse-values
 ```
 
 If CRDs need updating:

@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: dxflrs/garage
-  tag: v2.6.0 # {"$imagepolicy": "flux-system:garage:tag"}
+  tag: v2.6.0 # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
 
 # ==============================================================================

@@ -1,4 +1,5 @@
 # One entry per chart. kustomization.yaml adds the settings they all share.
+# Flux updates the image versions here, on the lines marked "$imagepolicy".
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -9,6 +10,10 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/argo-workflows
+  values:
+    controller:
+      image:
+        tag: v3.7.18 # {"$imagepolicy": "flux-system:argo-workflows:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -19,6 +24,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/cluster-secrets
+  values:
+    image:
+      tag: 3.13.18-slim # {"$imagepolicy": "flux-system:python:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -29,6 +37,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/filebrowser
+  values:
+    image:
+      tag: 2.1.1-stable # {"$imagepolicy": "flux-system:filebrowser:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -39,6 +50,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/fluent-bit
+  values:
+    image:
+      tag: 5.2.2 # {"$imagepolicy": "flux-system:fluent-bit:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -49,6 +63,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/garage
+  values:
+    image:
+      tag: v2.6.0 # {"$imagepolicy": "flux-system:garage:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -59,6 +76,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/glance
+  values:
+    image:
+      tag: v0.8.9 # {"$imagepolicy": "flux-system:glance:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -69,6 +89,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/gluetun
+  values:
+    image:
+      tag: v3.41.3 # {"$imagepolicy": "flux-system:gluetun:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -79,6 +102,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/grafana
+  values:
+    image:
+      tag: 10.4.19 # {"$imagepolicy": "flux-system:grafana:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -89,6 +115,12 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/loki
+  values:
+    image:
+      tag: 3.7.11 # {"$imagepolicy": "flux-system:loki:tag"}
+    importer:
+      image:
+        tag: 3.13.18-slim # {"$imagepolicy": "flux-system:python:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -99,6 +131,12 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/networking
+  values:
+    image:
+      tag: v1.106.6 # {"$imagepolicy": "flux-system:tailscale:tag"}
+    metrics:
+      image:
+        tag: 3.13.18-slim # {"$imagepolicy": "flux-system:python:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -109,6 +147,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/ntfy
+  values:
+    image:
+      tag: v2.40.0 # {"$imagepolicy": "flux-system:ntfy:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -119,6 +160,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/pihole
+  values:
+    image:
+      tag: 2026.12.0 # {"$imagepolicy": "flux-system:pihole:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -129,6 +173,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/portainer
+  values:
+    image:
+      tag: 2.45.6 # {"$imagepolicy": "flux-system:portainer:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -139,6 +186,15 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/prometheus
+  values:
+    image:
+      tag: v3.17.0 # {"$imagepolicy": "flux-system:prometheus:tag"}
+    alertmanager:
+      image:
+        tag: v0.35.1 # {"$imagepolicy": "flux-system:alertmanager:tag"}
+    kubeStateMetrics:
+      image:
+        tag: v2.21.0 # {"$imagepolicy": "flux-system:kube-state-metrics:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -149,6 +205,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/syncthing
+  values:
+    image:
+      tag: 2.2.0 # {"$imagepolicy": "flux-system:syncthing:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -159,6 +218,9 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/uptime-kuma
+  values:
+    image:
+      tag: 2.5.13-slim-rootless # {"$imagepolicy": "flux-system:uptime-kuma:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -169,3 +231,6 @@ spec:
   chart:
     spec:
       chart: ./cluster/helm/vaultwarden
+  values:
+    image:
+      tag: 1.38.0 # {"$imagepolicy": "flux-system:vaultwarden:tag"}

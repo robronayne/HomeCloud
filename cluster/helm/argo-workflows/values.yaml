@@ -21,7 +21,7 @@ metadata:
 controller:
   image:
     repository: quay.io/argoproj/workflow-controller
-    tag: v3.7.18 # {"$imagepolicy": "flux-system:argo-workflows:tag"}
+    tag: v3.7.18 # Flux uses the version in flux/releases/releases.yaml
     pullPolicy: IfNotPresent
   
   replicaCount: 1

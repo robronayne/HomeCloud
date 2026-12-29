@@ -5,7 +5,7 @@
 | Folder | Contents |
 |---|---|
 | `flux-system/` | Flux itself, and what it reads |
-| `releases/` | The charts from [`helm/`](../helm/README.md) to deploy |
+| `releases/` | The charts from [`helm/`](../helm/README.md) to deploy, and their image versions |
 | `images/` | Which image versions to install automatically |
 
 Flux does not manage cert-manager, trust-manager, External Secrets, the Argo CRDs, or Traefik. Those are still installed as their READMEs describe.
@@ -13,6 +13,8 @@ Flux does not manage cert-manager, trust-manager, External Secrets, the Argo CRD
 ## Changing a Service
 
 Edit its chart, commit, and push to `main`. Flux checks every minute.
+
+Image versions are the exception. Flux uses the ones in [`releases.yaml`](./releases/releases.yaml), not the ones in each chart's `values.yaml`, which are only for installing by hand.
 
 **Do not use `helm upgrade` on these charts.** Flux replaces the change with what is on `main`. To try something by hand, pause the service first:
 
@@ -25,9 +27,9 @@ flux resume helmrelease -n monitoring grafana   # Back to main
 
 Flux looks for new images every 6 hours. It commits new versions to `main` as "Flux" and then deploys them, so run `git pull` before you push.
 
-- **Minor and patch versions are automatic.** Major ones are not: change the `range` in [`images.yaml`](./images/images.yaml), and the tag in the chart
+- **Minor and patch versions are automatic.** Major ones are not: change the `range` in [`images.yaml`](./images/images.yaml)
 - **Python stays on 3.13**, and **Pi-hole** has dates for versions, so it gets all of them
-- **To undo an update**, revert the commit and narrow the `range`, or Flux installs it again
+- **To undo an update**, revert the commit and skip that version in its `range`, as gluetun does, or Flux installs it again
 - **To pause all updates**, set `suspend: true` in [`automation.yaml`](./images/automation.yaml)
 
 The scraper image is not included. Every job already downloads the newest one.
@@ -36,10 +38,12 @@ The scraper image is not included. Every job already downloads the newest one.
 
 1. Add the chart to [`helm/`](../helm/README.md)
 2. Add it to [`releases.yaml`](./releases/releases.yaml), and any new namespace to [`namespaces.yaml`](./releases/namespaces.yaml)
-3. Add its image to [`images.yaml`](./images/images.yaml), and mark the tag in the chart's `values.yaml`:
+3. Add its image to [`images.yaml`](./images/images.yaml), and the version to its entry in `releases.yaml`:
 
 ```yaml
-tag: v1.2.3 # {"$imagepolicy": "flux-system:my-app:tag"}
+  values:
+    image:
+      tag: v1.2.3 # {"$imagepolicy": "flux-system:my-app:tag"}
 ```
 
 Removing a service from `releases.yaml` does not uninstall it, because that can delete its data. Run `kubectl delete helmrelease -n <namespace> <name>` too.

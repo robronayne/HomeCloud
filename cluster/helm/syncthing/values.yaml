@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: ghcr.io/syncthing/syncthing
-  tag: "2.2.0" # {"$imagepolicy": "flux-system:syncthing:tag"}
+  tag: "2.2.0" # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
 
 # ==============================================================================

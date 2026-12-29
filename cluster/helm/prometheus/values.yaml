@@ -20,7 +20,7 @@ metadata:
 # ==============================================================================
 image:
   repository: prom/prometheus
-  tag: v3.17.0 # {"$imagepolicy": "flux-system:prometheus:tag"}
+  tag: v3.17.0 # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
   pullSecrets: []
 
@@ -203,7 +203,7 @@ config:
 alertmanager:
   image:
     repository: prom/alertmanager
-    tag: v0.35.1 # {"$imagepolicy": "flux-system:alertmanager:tag"}
+    tag: v0.35.1 # Flux uses the version in flux/releases/releases.yaml
     pullPolicy: IfNotPresent
   # The topic, and the template in the ntfy chart that writes the message
   ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud
@@ -232,7 +232,7 @@ expiryReminders:
 kubeStateMetrics:
   image:
     repository: registry.k8s.io/kube-state-metrics/kube-state-metrics
-    tag: v2.21.0 # {"$imagepolicy": "flux-system:kube-state-metrics:tag"}
+    tag: v2.21.0 # Flux uses the version in flux/releases/releases.yaml
     pullPolicy: IfNotPresent
   resources:
     limits:
