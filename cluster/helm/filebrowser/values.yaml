@@ -12,7 +12,7 @@ metadata:
 # ==============================================================================
 image:
   repository: ghcr.io/gtsteffaniak/filebrowser
-  tag: "2.1.1-stable" # {"$imagepolicy": "flux-system:filebrowser:tag"}
+  tag: "2.1.1-stable" # Flux uses the version in flux/releases/releases.yaml
   pullPolicy: IfNotPresent
 
 # ==============================================================================

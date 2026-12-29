@@ -1,4 +1,4 @@
-# Writes new versions to the charts' values.yaml files, on the lines marked "$imagepolicy",
+# Writes new versions to ../releases/releases.yaml, on the lines marked "$imagepolicy",
 # and pushes them to main. Set "suspend: true" to pause all image updates.
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
@@ -28,5 +28,5 @@ spec:
     push:
       branch: main
   update:
-    path: ./cluster/helm
+    path: ./cluster/flux/releases
     strategy: Setters
