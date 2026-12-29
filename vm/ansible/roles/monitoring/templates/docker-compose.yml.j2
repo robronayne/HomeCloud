@@ -14,8 +14,12 @@ services:
       - --disable_metrics=advtcp,cpu_topology,cpuset,disk,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
     ports:
       - "{{ cadvisor_port }}:8080"
+    # Where the kernel reports containers that ran out of memory
+    devices:
+      - /dev/kmsg
     volumes:
       - /:/rootfs:ro
+      - /etc/machine-id:/etc/machine-id:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro

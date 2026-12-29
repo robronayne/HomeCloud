@@ -3,6 +3,10 @@
 {
 	# Plain http. Tailscale already encrypts it, and these names are not public
 	auto_https off
+	# The newer versions need https
+	servers {
+		protocols h1
+	}
 }
 
 {% for service in proxy_services %}

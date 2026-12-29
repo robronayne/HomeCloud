@@ -242,7 +242,7 @@ pages:
                 {{ $key := .String "key" }}
                 {{ $path := printf `data.result.#(metric.key==%q).value.1` $key }}
                 {{ $by := printf `data.result.#(metric.monitor_name==%q).value.1` $key }}
-                <a class="hc-service" href="{{ if .Exists "scheme" }}{{ .String "scheme" }}{{ else }}https{{ end }}://{{ .String "link" }}.${DOMAIN}{{ .String "path" }}" target="_blank" rel="noreferrer">
+                <a class="hc-service" href="{{ if eq (.String "scheme") "http" }}http{{ else }}https{{ end }}://{{ .String "link" }}.${DOMAIN}{{ .String "path" }}" target="_blank" rel="noreferrer">
                   <img src="/assets/{{ .String "icon" }}.svg" alt="" loading="lazy">
                   <div class="min-width-0 grow">
                     <div class="flex justify-between items-center">
