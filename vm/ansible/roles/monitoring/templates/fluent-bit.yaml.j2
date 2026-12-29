@@ -1,0 +1,72 @@
+# Managed by Ansible, from the monitoring role. The Loki login is in the environment.
+service:
+  flush: 5
+  log_level: warn
+
+pipeline:
+  inputs:
+    # Every container, including ones added later
+    - name: tail
+      tag: docker
+      path: /var/lib/docker/containers/*/*-json.log
+      path_key: file
+      multiline.parser: docker
+      db: /var/lib/fluent-bit/docker.db
+      read_from_head: true
+      refresh_interval: 15
+      skip_long_lines: true
+      # Stops reading while Loki is down, and continues from the same place
+      mem_buf_limit: 8MB
+
+    # Immich's PostgreSQL writes to files of its own
+    - name: tail
+      tag: immich-postgres
+      path: {{ config_root }}/photos/postgres/log/*.log
+      db: /var/lib/fluent-bit/immich-postgres.db
+      read_from_head: false
+      skip_long_lines: true
+      mem_buf_limit: 8MB
+
+    - name: systemd
+      tag: host
+      path: /var/log/journal
+      systemd_filter:
+{# Its own errors would come back in as new lines to send #}
+{% for unit in monitoring_units | reject('equalto', 'fluent-bit.service') %}
+        - _SYSTEMD_UNIT={{ unit }}
+{% endfor %}
+      systemd_filter_type: or
+      db: /var/lib/fluent-bit/journal.db
+      read_from_tail: true
+      mem_buf_limit: 8MB
+
+  filters:
+    - name: lua
+      match: docker
+      script: /etc/fluent-bit/tidy.lua
+      call: tidy_docker
+
+    - name: modify
+      match: immich-postgres
+      add: service immich
+
+    - name: lua
+      match_regex: ^(immich-postgres|host)$
+      script: /etc/fluent-bit/tidy.lua
+      call: tidy_host
+
+  outputs:
+    - name: loki
+      match: '*'
+      host: loki.{{ domain }}
+      port: 443
+      tls: on
+      tls.verify: on
+      tls.ca_file: /etc/fluent-bit/homecloud-ca.crt
+      http_user: ${LOKI_USERNAME}
+      http_passwd: ${LOKI_PASSWORD}
+      labels: service=$service, job=$job, level=$level, node=$node
+      remove_keys: service, job, level, node
+      drop_single_key: raw
+      compress: gzip
+      retry_limit: no_limits

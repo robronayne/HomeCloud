@@ -166,6 +166,11 @@ dashboards:
     enabled: true
     title: "Network - Traffic"
 
+  # The WSL VM and its containers, needs the monitoring role in vm/ansible
+  vmHealth:
+    enabled: true
+    title: "VM - Health"
+
 # ==============================================================================
 # HEALTH CHECKS
 # ==============================================================================

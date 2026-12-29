@@ -1,0 +1,36 @@
+{{- if .Values.dashboards.vmHealth.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "grafana.fullname" . }}-dashboard-vm
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  vm-health.json: |
+    {{- $panels := list
+      "dashboards/vm/01-vm.json"
+      "dashboards/vm/02-running-for.json"
+      "dashboards/vm/03-services-down.json"
+      "dashboards/vm/04-cpu.json"
+      "dashboards/vm/05-memory.json"
+      "dashboards/vm/06-system-disk.json"
+      "dashboards/vm/07-media-drive.json"
+      "dashboards/vm/08-errors-logged.json"
+      "dashboards/vm/09-services.json"
+      "dashboards/vm/10-system-services.json"
+      "dashboards/vm/11-cpu-usage.json"
+      "dashboards/vm/12-memory-usage.json"
+      "dashboards/vm/13-cpu-by-container.json"
+      "dashboards/vm/14-memory-by-container.json"
+      "dashboards/vm/15-network-by-container.json"
+      "dashboards/vm/16-disk-traffic.json"
+      "dashboards/vm/17-container-starts.json"
+      "dashboards/vm/18-log-lines-by-service.json"
+      "dashboards/vm/19-immich-backups.json"
+      "dashboards/vm/20-backup-log.json"
+      "dashboards/vm/21-errors-and-warnings.json"
+    -}}
+    {{ include "grafana.assembleDashboard" (dict "base" "dashboards/vm/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
+{{- end }}

@@ -1,0 +1,12 @@
+---
+- name: Restart Node Exporter
+  systemd:
+    name: prometheus-node-exporter
+    state: restarted
+
+- name: Restart Fluent Bit
+  systemd:
+    name: fluent-bit
+    state: restarted
+    daemon_reload: yes
+  when: loki_files.results | map(attribute='stat.exists') is all

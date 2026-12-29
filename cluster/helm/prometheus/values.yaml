@@ -136,6 +136,23 @@ config:
         - worker3:10250
       metricsPath: /metrics/cadvisor
 
+    # The WSL VM, through the networking chart. Its own jobs, so that the numbers for the
+    # Pis and for Kubernetes do not include it.
+    - jobName: vm
+      interval: 30s
+      targets:
+        - vm.networking.svc.cluster.local:9100
+      labels:
+        instance: vm:9100
+
+    - jobName: vm-containers
+      interval: 30s
+      targets:
+        - vm.networking.svc.cluster.local:8081
+      labels:
+        instance: vm:8081
+      keepMetrics: container_(cpu_usage_seconds_total|fs_(reads|writes)_bytes_total|last_seen|memory_working_set_bytes|network_(receive|transmit)_bytes_total|oom_events_total|spec_memory_limit_bytes|start_time_seconds)
+
   # Services in Kubernetes. Finds each pod by its label, so it keeps working when a pod
   # moves to another Pi. "keepMetrics" drops everything else, to save space.
   podScrapeConfigs:

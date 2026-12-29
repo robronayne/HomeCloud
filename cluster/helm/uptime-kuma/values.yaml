@@ -74,6 +74,35 @@ monitorGroups:
         url: https://garage.homecloud.internal/
         accepted_statuscodes: ["403"]  # Up, and refusing a request without a key
 
+  # On the WSL VM. Pods reach it through the networking chart, and its proxy picks the
+  # service by the name in "Host". So this covers Tailscale and the proxy too.
+  - name: VM Services
+    monitors:
+      - name: Emby
+        url: http://vm.networking.svc.cluster.local/System/Info/Public
+        headers: '{"Host": "emby.homecloud.internal"}'
+      - name: Immich
+        url: http://vm.networking.svc.cluster.local/api/server/ping
+        headers: '{"Host": "immich.homecloud.internal"}'
+      - name: Ombi
+        url: http://vm.networking.svc.cluster.local/api/v1/Status
+        headers: '{"Host": "ombi.homecloud.internal"}'
+      - name: Sonarr
+        url: http://vm.networking.svc.cluster.local/ping
+        headers: '{"Host": "sonarr.homecloud.internal"}'
+      - name: Radarr
+        url: http://vm.networking.svc.cluster.local/ping
+        headers: '{"Host": "radarr.homecloud.internal"}'
+      - name: Prowlarr
+        url: http://vm.networking.svc.cluster.local/ping
+        headers: '{"Host": "prowlarr.homecloud.internal"}'
+      - name: qBittorrent
+        url: http://vm.networking.svc.cluster.local/
+        headers: '{"Host": "qbittorrent.homecloud.internal"}'
+      - name: Gitea
+        url: http://vm.networking.svc.cluster.local/api/healthz
+        headers: '{"Host": "gitea.homecloud.internal"}'
+
   - name: Infrastructure
     monitors:
       - name: Kubernetes API
@@ -115,6 +144,8 @@ monitorGroups:
       - {name: worker2, type: port, hostname: 10.77.0.12, port: 9100}
       - {name: worker3, type: port, hostname: 10.77.0.13, port: 9100}
       - {name: postgres, type: port, hostname: 10.77.0.20, port: 9100}
+      # Not a port check, because what forwards to the VM accepts connections without it
+      - {name: vm, url: "http://vm.networking.svc.cluster.local:9100/"}
 
 # ==============================================================================
 # NETWORKING

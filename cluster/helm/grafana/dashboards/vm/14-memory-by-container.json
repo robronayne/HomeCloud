@@ -1,0 +1,65 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 30,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "bytes"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 21
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "last"
+      ],
+      "displayMode": "table",
+      "placement": "right",
+      "showLegend": true,
+      "sortBy": "Last",
+      "sortDesc": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (name) (container_memory_working_set_bytes{job=\"vm-containers\", name!=\"\"})",
+      "refId": "A",
+      "legendFormat": "{{`{{name}}`}}"
+    }
+  ],
+  "type": "timeseries",
+  "id": 14,
+  "title": "Memory by Container",
+  "pluginVersion": "10.2.3"
+}

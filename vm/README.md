@@ -17,7 +17,7 @@ vm/
 ├── ansible/                    # Everything inside the VM
 │   ├── group_vars/all.yaml     # Every setting, with the reason for it
 │   ├── playbooks/site.yaml     # The whole VM, in order
-│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy
+│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy, monitoring
 │
 ├── photos/                     # Photos and videos
 │   ├── terraform/              # AWS S3 cold storage infrastructure
@@ -50,6 +50,7 @@ vm/
 | movies | Gluetun | | | ProtonVPN connection for those two |
 | gitea | Gitea | `gitea.homecloud.internal` | 3000 | Every version of every setting on the VM |
 | proxy | Caddy | `vm.homecloud.internal` | 80 | Gives each service its name |
+| monitoring | cAdvisor, Portainer agent | | 8081, 9001 | Let the cluster [watch this VM](#monitoring) |
 
 On the PC itself, every port also answers on `localhost`. Emby also answers on the [home network](#home-network).
 
@@ -292,6 +293,37 @@ sudo install -o 1000 -g 1000 -m 644 /tmp/sonarr.db /srv/homecloud/movies/sonarr/
 docker compose start sonarr
 ```
 
+## Monitoring
+
+The Pi cluster watches this VM, in the same places as everything else:
+
+| Where | What |
+|---|---|
+| Grafana, **VM - Health** | The VM's processor, memory and disks, each container, and what is up |
+| Grafana, **Services - Logs** | The logs of every service, kept in Garage for 14 days |
+| [Glance](https://glance.homecloud.internal) | Every service, with its uptime |
+| [Uptime Kuma](https://uptime-kuma.homecloud.internal) | A check of each service every minute |
+| [Portainer](https://portainer.homecloud.internal) | The containers, to look at and restart |
+
+```
+Fluent Bit ──► Loki, over HTTPS
+Node Exporter :9100 · cAdvisor :8081 ◄── Prometheus
+Portainer agent :9001 ◄── Portainer
+Caddy :80 ◄── Uptime Kuma
+```
+
+- **New containers** need no setup for logs, metrics and Portainer. Add them to Glance and Uptime Kuma [by hand](#adding-a-service).
+- **Node Exporter and Fluent Bit** run outside Docker, so they keep working when Docker does not.
+- **The cluster connects through its Tailscale pod**, which passes on only the ports in `vm.ports` in the [networking chart](../cluster/helm/networking/README.md#reaching-the-vm-from-the-cluster).
+
+**The first time**, run it from a computer where `kubectl` reaches the cluster, such as your Mac. It copies the logins for Loki and Portainer to the VM, and from then on any computer can deploy:
+
+```bash
+cd vm/ansible && ansible-playbook playbooks/site.yaml --tags monitoring
+```
+
+Do the same after a rebuild of the VM, or when one of those logins or the cluster's certificate authority changes. Then [add the VM to Portainer](../cluster/helm/portainer/README.md#the-wsl-vm), once.
+
 ## Adding a Service
 
 Readarr, Bazarr, Actual Budget and Paperless-ngx are already counted in the VM's size.
@@ -300,9 +332,10 @@ Readarr, Bazarr, Actual Budget and Paperless-ngx are already counted in the VM's
 2. Keep settings under `${CONFIG_DIR:?}/<service>` and media under `${MEDIA_DIR:?}`
 3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
 4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart
-5. Deploy it
+5. Add it to [Uptime Kuma](../cluster/helm/uptime-kuma/README.md#adding-a-service) and [Glance](../cluster/helm/glance/README.md#changing-the-page)
+6. Deploy it
 
-Its settings are committed to Gitea without any setup.
+Its settings are committed to Gitea, and its logs sent to Loki, without any setup.
 
 ## Troubleshooting
 
@@ -316,4 +349,5 @@ wsl -d homecloud-vm -- systemctl status docker mnt-media.mount tailscaled
 - **Names do not resolve**: check `vm.address` in the networking chart against `tailscale ip -4` on the VM, and see the [networking README](../cluster/helm/networking/README.md#troubleshooting)
 - **`address already in use` when a stack starts**: another program on the PC, such as Docker Desktop, uses the same port
 - **`tailnet policy does not permit you to SSH`**: the rule in [Managing the VM from Another Computer](#managing-the-vm-from-another-computer) is missing
+- **No logs in Grafana**: `journalctl -u fluent-bit -n 20` on the VM. If the login changed, see [Monitoring](#monitoring)
 - **A TV cannot reach Emby**: check that it is on the same Wi-Fi, and that the PC's address has not changed. Some guest networks keep devices apart

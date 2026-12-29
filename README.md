@@ -83,6 +83,8 @@ Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with 
 | qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `downloads` on the media drive |
 | Gitea | 3000 | Every version of every setting on the VM | |
 
+The cluster below also watches these: metrics and logs in Grafana, uptime in Uptime Kuma and Glance, and containers in Portainer. See [Monitoring](vm/README.md#monitoring).
+
 ### Raspberry Pi Cluster
 
 Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first four; PostgreSQL runs bare metal on the fifth. See [cluster/README.md](cluster/README.md).
@@ -101,7 +103,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
 | Syncthing | master | `apps` | Keeps folders in sync between devices |
-| Portainer | any | `portainer` | Web page for managing Kubernetes |
+| Portainer | any | `portainer` | Web page for managing Kubernetes, and the containers on the VM |
 | Flux | any | `flux-system` | Deploys the Helm charts from `main`, and updates their images |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |

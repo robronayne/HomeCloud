@@ -8,6 +8,12 @@
     - shared_network.rc != 0
     - "'already exists' not in shared_network.stderr"
 
+- name: Create the folder where backups report how they went
+  file:
+    path: "{{ metrics_dir }}"
+    state: directory
+    mode: "0755"
+
 - name: Deploy each stack
   include_tasks: stack.yaml
   loop: "{{ stacks }}"

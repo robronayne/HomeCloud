@@ -175,3 +175,7 @@ spec:
           - configMap:
               name: {{ include "grafana.fullname" . }}-dashboard-network
           {{- end }}
+          {{- if .Values.dashboards.vmHealth.enabled }}
+          - configMap:
+              name: {{ include "grafana.fullname" . }}-dashboard-vm
+          {{- end }}

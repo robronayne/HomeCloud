@@ -2,7 +2,7 @@ apiVersion: v2
 name: portainer
 description: Portainer, a web page for managing everything in Kubernetes
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "2.45.6"
 keywords:
   - kubernetes

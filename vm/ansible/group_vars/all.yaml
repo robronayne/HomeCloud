@@ -29,6 +29,8 @@ stacks_root: /opt/homecloud/stacks
 # Generated passwords, readable by root only
 secrets_dir: /etc/homecloud
 state_dir: /var/lib/homecloud
+# Backups report how they went in here, and Node Exporter passes it on to Prometheus
+metrics_dir: "{{ state_dir }}/metrics"
 
 # ==============================================================================
 # MEDIA DISK
@@ -95,6 +97,7 @@ stacks:
     env:
       CONFIG_DIR: "{{ config_root }}/photos"
       MEDIA_DIR: "{{ media_root }}"
+      METRICS_DIR: "{{ metrics_dir }}"
     dirs:
       - db-backup
 
@@ -151,3 +154,26 @@ gitea_port: 3000
 gitea_admin_user: homecloud
 gitea_config_repo: vm-config
 config_history_time: "03:10"
+
+# ==============================================================================
+# MONITORING
+# ==============================================================================
+# What the cluster's Prometheus, Loki and Portainer need from this VM. See "Monitoring"
+# in ../../README.md. Keep the ports in step with vm.ports in the cluster's networking
+# chart, which is how the cluster reaches them.
+monitoring_enabled: true
+node_exporter_port: 9100
+cadvisor_port: 8081
+cadvisor_image: ghcr.io/google/cadvisor:v0.62.0
+portainer_agent_port: 9001
+# "lts" is the kind of version the cluster's Portainer runs
+portainer_agent_image: portainer/agent:lts
+# Services outside Docker whose logs and state are worth having. New containers need no
+# setup.
+monitoring_units:
+  - docker.service
+  - tailscaled.service
+  - ssh.service
+  - mnt-media.mount
+  - homecloud-config-history.service
+  - fluent-bit.service

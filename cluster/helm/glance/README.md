@@ -7,7 +7,7 @@
 | Top row | Services up, uptime, nodes, pods, restarts, log errors, web requests | Prometheus, Loki |
 | Needs Attention | Only what is wrong right now | Prometheus |
 | Services | Each service, its uptime, and its response time | Uptime Kuma |
-| Capacity | The whole cluster's processor and memory, the SSD, and the fullest and hottest Pi | Prometheus |
+| Capacity | The whole cluster's processor and memory, the SSD, the fullest and hottest Pi, and the VM | Prometheus |
 | Tailscale | Devices, whether they are online, and their traffic today | Tailscale |
 | Pi-hole | Lookups and how many were blocked | Pi-hole |
 | Log Errors, Web Requests | Which services have the most today | Loki |
@@ -28,7 +28,7 @@ helm upgrade --install glance ./helm/glance -n monitoring
 
 | To change | Edit |
 |---|---|
-| The services listed | [`files/services.json`](./files/services.json). `key` is the monitor's name in Uptime Kuma, or the Helm release |
+| The services listed | [`files/services.json`](./files/services.json). `key` is the monitor's name in Uptime Kuma, or the Helm release. Add `"scheme": "http"` for one on the WSL VM |
 | The boxes | [`files/glance.yml`](./files/glance.yml) |
 | The look | [`files/homecloud.css`](./files/homecloud.css) |
 

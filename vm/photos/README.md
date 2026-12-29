@@ -174,7 +174,7 @@ Run these in the VM, in `/opt/homecloud/stacks/photos`. To get there, use `wsl -
 | **Stop** | `docker compose down` |
 | **View logs** | `docker compose logs -f` |
 | **Restart** | `docker compose restart` |
-| **Force backup now** | `docker compose restart s3-sync` |
+| **Force backup now** | `docker compose restart db-backup s3-sync` |
 | **Check status** | `docker compose ps` |
 
 ---
@@ -185,6 +185,17 @@ Run these in the VM, in `/opt/homecloud/stacks/photos`. To get there, use `wsl -
 2. Install the **Immich** app
 3. Server URL: `http://immich.homecloud.internal`
 4. Sign in and turn on auto-backup
+
+---
+
+## Watching the Backups
+
+The database dump and the upload to each region report how they went to [the cluster](../README.md#monitoring):
+
+- **On your phone**: an alert when one fails, or when 36 hours pass without a full backup. The second also covers a PC that is off
+- **In Grafana**: **VM - Health** shows the last result, time and size of each, and their logs
+
+A failed dump never replaces the last good one. **Older dumps in Glacier can be empty**: before 2026-12-29, a failed dump was uploaded as a file of 0 bytes. Check the size before restoring one.
 
 ---
 

@@ -18,6 +18,9 @@ spec:
         {{- include "networking.selectorLabels" . | nindent 8 }}
       annotations:
         checksum/metrics: {{ .Files.Get "files/tailnet_metrics.py" | sha256sum }}
+        {{- if .Values.vm.address }}
+        checksum/vm-forward: {{ .Files.Get "files/vm_forward.py" | sha256sum }}
+        {{- end }}
     spec:
       enableServiceLinks: false
       serviceAccountName: {{ include "networking.fullname" . }}-tailscale
@@ -53,6 +56,11 @@ spec:
             {{- with .Values.tailscale.extraArgs }}
             - name: TS_EXTRA_ARGS
               value: {{ join " " . | quote }}
+            {{- end }}
+            {{- if .Values.vm.address }}
+            # The way out to the VM. Only containers in this pod can use it
+            - name: TS_SOCKS5_SERVER
+              value: "127.0.0.1:1055"
             {{- end }}
             - name: TS_ENABLE_HEALTH_CHECK
               value: "true"
@@ -104,6 +112,33 @@ spec:
             - name: metrics
               mountPath: /etc/metrics
               readOnly: true
+        {{- if .Values.vm.address }}
+        # Lets other pods reach the VM. Tailscale keeps working if this fails.
+        - name: vm-forward
+          image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.tag }}"
+          imagePullPolicy: {{ .Values.metrics.image.pullPolicy }}
+          command: ["python", "/etc/metrics/vm_forward.py"]
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: VM_ADDRESS
+              value: {{ .Values.vm.address | quote }}
+            - name: VM_PORTS
+              value: {{ values .Values.vm.ports | sortAlpha | join "," | quote }}
+            - name: SOCKS_ADDRESS
+              value: "127.0.0.1:1055"
+          ports:
+            {{- range $name, $port := .Values.vm.ports }}
+            - name: {{ $name }}
+              containerPort: {{ add $port 10000 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.metrics.resources | nindent 12 }}
+          volumeMounts:
+            - name: metrics
+              mountPath: /etc/metrics
+              readOnly: true
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}

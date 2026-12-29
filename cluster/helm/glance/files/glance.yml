@@ -97,19 +97,22 @@ pages:
             title-url: https://grafana.${DOMAIN}/d/machine-metrics
             cache: 1m
             url: ${PROMETHEUS_URL}/api/v1/query
-            # Of the whole cluster. "who" names a Pi only for the worst case
+            # Of the whole cluster, then the VM. "who" names a Pi only for the worst case
             parameters:
               query: >-
-                label_replace(100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))), "is", "1 Processor", "", "")
-                or label_replace(100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)), "is", "2 Memory", "", "")
+                label_replace(100 * (1 - avg(rate(node_cpu_seconds_total{job="raspberry-pi-nodes", mode="idle"}[5m]))), "is", "1 Processor", "", "")
+                or label_replace(100 * (1 - sum(node_memory_MemAvailable_bytes{job="raspberry-pi-nodes"}) / sum(node_memory_MemTotal_bytes{job="raspberry-pi-nodes"})), "is", "2 Memory", "", "")
                 or label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint="/mnt/ssd"} / node_filesystem_size_bytes{mountpoint="/mnt/ssd"}), "is", "3 SSD", "", "")
-                or label_replace(label_replace(topk(1, 100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})), "is", "4 Fullest microSD", "", ""), "who", "$1", "instance", "(.*):.*")
+                or label_replace(label_replace(topk(1, 100 * (1 - node_filesystem_avail_bytes{job="raspberry-pi-nodes", mountpoint="/"} / node_filesystem_size_bytes{job="raspberry-pi-nodes", mountpoint="/"})), "is", "4 Fullest microSD", "", ""), "who", "$1", "instance", "(.*):.*")
                 or label_replace(label_replace(topk(1, max by (instance) (node_thermal_zone_temp)), "is", "5 Hottest Pi", "", ""), "who", "$1", "instance", "(.*):.*")
+                or label_replace(100 * (1 - avg(rate(node_cpu_seconds_total{job="vm", mode="idle"}[5m]))), "is", "6 VM processor", "", "")
+                or label_replace(100 * (1 - sum(node_memory_MemAvailable_bytes{job="vm"}) / sum(node_memory_MemTotal_bytes{job="vm"})), "is", "7 VM memory", "", "")
+                or label_replace(100 * (1 - sum(node_filesystem_avail_bytes{job="vm", mountpoint="/mnt/media"}) / sum(node_filesystem_size_bytes{job="vm", mountpoint="/mnt/media"})), "is", "8 Media drive", "", "")
             template: |
               <ul class="list list-gap-14">
               {{ range sortByString "metric.is" "asc" (.JSON.Array "data.result") }}
                 {{ $value := .Float "value.1" }}
-                {{ $name := .String "metric.is" | trimPrefix "1 " | trimPrefix "2 " | trimPrefix "3 " | trimPrefix "4 " | trimPrefix "5 " }}
+                {{ $name := .String "metric.is" | trimPrefix "1 " | trimPrefix "2 " | trimPrefix "3 " | trimPrefix "4 " | trimPrefix "5 " | trimPrefix "6 " | trimPrefix "7 " | trimPrefix "8 " }}
                 {{ $limit := 85.0 }}{{ if eq $name "Hottest Pi" }}{{ $limit = 75.0 }}{{ end }}
                 <li>
                   <div class="flex justify-between">
@@ -186,10 +189,12 @@ pages:
                 or label_replace(label_replace(max by (name) (increase(argo_cronworkflow_failed[3h])) >= 2, "what", "$1", "name", "argo-workflows-(.*)"), "problem", "keeps failing", "", "")
                 or label_replace(label_replace(min by (name) (externalsecret_condition{type="Ready"}) == 0, "what", "$1", "name", "(.*)"), "problem", "secret is not syncing from Vaultwarden", "", "")
                 or label_replace(label_replace(min by (name) (certmanager_certificate_expiration_timestamp_seconds) - time() < 1814400, "what", "$1", "name", "(.*)"), "problem", "certificate was not renewed on time", "", "")
-                or label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/ssd"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/ssd"}) > 85, "what", "$1 $2", "instance", "(.*):.*"), "problem", "disk is over 85% full", "", "")
+                or label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"}) > 85, "what", "$1 $2", "instance", "(.*):.*"), "problem", "disk is over 85% full", "", "")
                 or label_replace(label_replace(100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10, "what", "$1", "instance", "(.*):.*"), "problem", "is almost out of memory", "", "")
                 or label_replace(label_replace(max by (instance) (node_thermal_zone_temp) > 80, "what", "$1", "instance", "(.*):.*"), "problem", "is over 80°C and slowing down", "", "")
                 or label_replace(label_replace(max by (job, instance) (up) == 0, "what", "$1", "job", "(.*)"), "problem", "is not sending metrics", "", "")
+                or label_replace(label_replace(max by (backup) (homecloud_backup_success) == 0, "what", "$1", "backup", "(.*)"), "problem", "failed", "", "")
+                or label_replace(label_replace(time() - min(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d])) > 129600, "what", "Immich", "", ""), "problem", "has not been fully backed up for 36 hours", "", "")
                 or label_replace(label_replace(absent(monitor_status), "what", "Uptime Kuma", "", ""), "problem", "is not reporting", "", "")
                 or label_replace(label_replace(absent(kube_node_info), "what", "kube-state-metrics", "", ""), "problem", "is not reporting", "", "")
             template: |
@@ -237,7 +242,7 @@ pages:
                 {{ $key := .String "key" }}
                 {{ $path := printf `data.result.#(metric.key==%q).value.1` $key }}
                 {{ $by := printf `data.result.#(metric.monitor_name==%q).value.1` $key }}
-                <a class="hc-service" href="https://{{ .String "link" }}.${DOMAIN}{{ .String "path" }}" target="_blank" rel="noreferrer">
+                <a class="hc-service" href="{{ if .Exists "scheme" }}{{ .String "scheme" }}{{ else }}https{{ end }}://{{ .String "link" }}.${DOMAIN}{{ .String "path" }}" target="_blank" rel="noreferrer">
                   <img src="/assets/{{ .String "icon" }}.svg" alt="" loading="lazy">
                   <div class="min-width-0 grow">
                     <div class="flex justify-between items-center">
@@ -399,6 +404,8 @@ pages:
                     url: https://grafana.${DOMAIN}/d/k8s-metrics
                   - title: Raspberry Pi - Machine Metrics
                     url: https://grafana.${DOMAIN}/d/machine-metrics
+                  - title: VM - Health
+                    url: https://grafana.${DOMAIN}/d/vm-health
                   - title: PostgreSQL - Database Metrics
                     url: https://grafana.${DOMAIN}/d/postgres-metrics
                   - title: Uptime Kuma

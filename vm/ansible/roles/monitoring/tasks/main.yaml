@@ -1,0 +1,212 @@
+---
+# Lets the cluster watch this VM: Prometheus reads metrics from it, Fluent Bit sends its
+# logs to Loki, and Portainer manages its containers. See "Monitoring" in ../../../README.md.
+
+# ------------------------------------------------------------------------------
+# METRICS OF THE VM
+# ------------------------------------------------------------------------------
+# Outside Docker, so it still answers when Docker is what broke
+- name: Install Node Exporter
+  apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: no
+
+- name: Configure Node Exporter
+  copy:
+    dest: /etc/default/prometheus-node-exporter
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      ARGS="--web.listen-address=:{{ node_exporter_port }} --collector.textfile.directory={{ metrics_dir }} --collector.systemd --collector.systemd.unit-include=({{ monitoring_units | map('regex_escape') | join('|') }}) --collector.systemd.unit-exclude=^$ --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|tmp|init|usr/lib|mnt/wsl|mnt/wslg|mnt/[a-z]|var/lib/docker|var/lib/containerd)($|/)"
+  notify: Restart Node Exporter
+
+- name: Start Node Exporter on boot
+  systemd:
+    name: prometheus-node-exporter
+    enabled: yes
+    state: started
+
+# ------------------------------------------------------------------------------
+# LOGINS FROM THE CLUSTER
+# ------------------------------------------------------------------------------
+# The cluster creates these. They are read with the kubectl of the computer that runs
+# Ansible. One without kubectl, such as the VM itself, leaves the copies on the VM alone.
+- name: Read the logins from the cluster
+  command: "kubectl get {{ item.what }} -n {{ item.namespace }} -o json --request-timeout=10s"
+  delegate_to: localhost
+  become: false
+  loop:
+    - { what: secret/loki-push, namespace: monitoring }
+    - { what: configmap/homecloud-ca, namespace: monitoring }
+    - { what: secret/portainer-agent, namespace: portainer }
+  loop_control:
+    label: "{{ item.what }}"
+  register: cluster_logins
+  changed_when: false
+  failed_when: false
+  check_mode: no
+  no_log: true
+
+- name: Sort them out
+  set_fact:
+    loki_push: "{{ (cluster_logins.results[0].stdout | default('', true) | default('{}', true) | from_json).data | default({}) }}"
+    homecloud_ca: "{{ (cluster_logins.results[1].stdout | default('', true) | default('{}', true) | from_json).data | default({}) }}"
+    portainer_agent: "{{ (cluster_logins.results[2].stdout | default('', true) | default('{}', true) | from_json).data | default({}) }}"
+  no_log: true
+
+# ------------------------------------------------------------------------------
+# LOGS
+# ------------------------------------------------------------------------------
+- name: Add the Fluent Bit signing key
+  get_url:
+    url: https://packages.fluentbit.io/fluentbit.key
+    dest: /etc/apt/keyrings/fluentbit.asc
+    mode: "0644"
+
+- name: Add the Fluent Bit repository
+  apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/fluentbit.asc]
+      https://packages.fluentbit.io/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}
+      {{ ansible_distribution_release }} main
+    state: present
+    filename: fluentbit
+
+- name: Install Fluent Bit
+  apt:
+    name: fluent-bit
+    state: present
+
+- name: Create the folder that remembers how far it has read
+  file:
+    path: /var/lib/fluent-bit
+    state: directory
+    mode: "0700"
+
+- name: Copy the certificate authority
+  copy:
+    content: "{{ homecloud_ca['ca.crt'] }}"
+    dest: /etc/fluent-bit/homecloud-ca.crt
+    mode: "0644"
+  when: "'ca.crt' in homecloud_ca"
+  notify: Restart Fluent Bit
+
+- name: Save the login for sending logs
+  copy:
+    content: |
+      LOKI_USERNAME={{ loki_push.username | b64decode }}
+      LOKI_PASSWORD={{ loki_push.password | b64decode }}
+    dest: "{{ secrets_dir }}/loki-push.env"
+    mode: "0600"
+  no_log: true
+  when: "'password' in loki_push"
+  notify: Restart Fluent Bit
+
+- name: Copy the script that labels each line, shared with the cluster
+  copy:
+    src: "{{ repo_vm_dir }}/../cluster/helm/fluent-bit/files/tidy.lua"
+    dest: /etc/fluent-bit/tidy.lua
+    mode: "0644"
+  notify: Restart Fluent Bit
+
+- name: Configure Fluent Bit
+  template:
+    src: fluent-bit.yaml.j2
+    dest: /etc/fluent-bit/homecloud.yaml
+    mode: "0644"
+  notify: Restart Fluent Bit
+
+- name: Create the Fluent Bit service settings folder
+  file:
+    path: /etc/systemd/system/fluent-bit.service.d
+    state: directory
+    mode: "0755"
+
+- name: Use this configuration instead of the packaged one
+  copy:
+    dest: /etc/systemd/system/fluent-bit.service.d/homecloud.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Service]
+      Environment=NODE_NAME={{ vm_hostname }}
+      EnvironmentFile={{ secrets_dir }}/loki-push.env
+      ExecStart=
+      ExecStart=/opt/fluent-bit/bin/fluent-bit -c /etc/fluent-bit/homecloud.yaml
+      Restart=always
+      RestartSec=10
+  notify: Restart Fluent Bit
+
+- name: Look for the login and certificate on the VM
+  stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ secrets_dir }}/loki-push.env"
+    - /etc/fluent-bit/homecloud-ca.crt
+  register: loki_files
+
+- name: Start Fluent Bit on boot
+  systemd:
+    name: fluent-bit
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  when: loki_files.results | map(attribute='stat.exists') is all
+
+- name: Say so if the logs have nowhere to go
+  debug:
+    msg: >-
+      Logs are not sent yet, because the login for Loki is missing. Run this once with
+      --tags monitoring from a computer where kubectl reaches the cluster.
+  when: loki_files.results | map(attribute='stat.exists') is not all
+
+# ------------------------------------------------------------------------------
+# CONTAINERS
+# ------------------------------------------------------------------------------
+- name: Create the monitoring stack folder
+  file:
+    path: "{{ stacks_root }}/monitoring"
+    state: directory
+    owner: root
+    group: docker
+    mode: "0750"
+
+- name: Save the password that Portainer uses
+  copy:
+    content: |
+      AGENT_SECRET={{ portainer_agent.secret | b64decode }}
+    dest: "{{ stacks_root }}/monitoring/.env"
+    owner: root
+    group: docker
+    mode: "0640"
+  no_log: true
+  when: "'secret' in portainer_agent"
+
+- name: Look for the password on the VM
+  stat:
+    path: "{{ stacks_root }}/monitoring/.env"
+  register: portainer_env
+
+- name: Write docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ stacks_root }}/monitoring/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
+
+- name: Start the monitoring containers
+  command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ stacks_root }}/monitoring"
+  register: monitoring_up
+  changed_when: monitoring_up.stderr is search('Created|Started|Recreated')
+
+- name: Say so if Portainer cannot connect
+  debug:
+    msg: >-
+      The Portainer agent is not running, because its password is missing. Deploy the
+      portainer chart, then run this with --tags monitoring from a computer where kubectl
+      reaches the cluster.
+  when: not portainer_env.stat.exists

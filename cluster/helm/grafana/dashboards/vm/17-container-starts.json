@@ -1,0 +1,64 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "bars",
+        "fillOpacity": 80,
+        "lineWidth": 0,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "short"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 39
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "sum"
+      ],
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (name) (changes(container_start_time_seconds{job=\"vm-containers\", name!=\"\"}[$__rate_interval])) > 0",
+      "refId": "A",
+      "legendFormat": "{{`{{name}}`}}"
+    }
+  ],
+  "type": "timeseries",
+  "description": "Empty when nothing has restarted",
+  "id": 17,
+  "title": "Container Starts",
+  "pluginVersion": "10.2.3"
+}

@@ -13,6 +13,8 @@ checks=(
   "Immich|http://127.0.0.1:2283/api/server/ping"
   "Gitea|http://127.0.0.1:3000/api/healthz"
   "Proxy|http://127.0.0.1:80/"
+  "Metrics|http://127.0.0.1:9100/"
+  "cAdvisor|http://127.0.0.1:8081/healthz"
 )
 
 failed=0

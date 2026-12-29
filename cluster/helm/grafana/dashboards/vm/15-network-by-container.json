@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "Bps"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 30
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "last"
+      ],
+      "displayMode": "table",
+      "placement": "right",
+      "showLegend": true,
+      "sortBy": "Last",
+      "sortDesc": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (name) (rate(container_network_receive_bytes_total{job=\"vm-containers\", name!~\"|prowlarr|qbittorrent\", interface!=\"tun0\"}[$__rate_interval]) + rate(container_network_transmit_bytes_total{job=\"vm-containers\", name!~\"|prowlarr|qbittorrent\", interface!=\"tun0\"}[$__rate_interval]))",
+      "refId": "A",
+      "legendFormat": "{{`{{name}}`}}"
+    }
+  ],
+  "type": "timeseries",
+  "description": "Sent and received. gluetun includes Prowlarr and qBittorrent, which only have its network",
+  "id": 15,
+  "title": "Network by Container",
+  "pluginVersion": "10.2.3"
+}

@@ -108,7 +108,7 @@ config:
 
 ### Alerts
 
-Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
+Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). They cover the Pis, certificates, and the [Immich backups](../../../vm/photos/README.md#watching-the-backups) on the WSL VM. The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
 
 For passwords and keys with an expiry date, add a line to `expiryReminders`. You get an alert 30 days ahead:
 
