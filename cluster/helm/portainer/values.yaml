@@ -21,6 +21,8 @@ image:
 config:
   # Password for the "admin" account, generated on first install and kept in this secret
   adminSecretName: portainer-admin
+  # Password for the agent on the WSL VM, generated the same way
+  agentSecretName: portainer-agent
 
 # ==============================================================================
 # OUTBOUND PROXY

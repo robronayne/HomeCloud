@@ -34,8 +34,13 @@ spec:
             - --trusted-origins=https://{{ .Values.ingress.host }}
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
-          {{- if .Values.proxy.enabled }}
           env:
+            - name: AGENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.agentSecretName }}
+                  key: secret
+          {{- if .Values.proxy.enabled }}
             - name: HTTP_PROXY
               value: {{ .Values.proxy.url | quote }}
             - name: HTTPS_PROXY
