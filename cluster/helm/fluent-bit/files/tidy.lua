@@ -2,7 +2,8 @@
 --   service  the Helm release, or the systemd service
 --   job      the container, or "access" for Traefik's log of web requests
 --   level    DEBUG, INFO, WARNING, ERROR, or UNKNOWN
--- The postgres Pi uses this file too, through the fluent_bit Ansible role.
+-- The postgres Pi uses this file too, through the fluent_bit Ansible role, and so does the
+-- WSL VM, through the monitoring role in vm/ansible.
 
 local LEVELS = {
   TRACE = "DEBUG", DEBUG = "DEBUG", DBG = "DEBUG",
@@ -27,6 +28,9 @@ local NOISE = {
 local function clean(text)
   text = text:gsub("\27%[[%d;]*m", "")  -- Terminal colors
   text = text:gsub("([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]%s+)'[^']*'", "%1'***'")  -- SQL passwords
+  text = text:gsub("([Aa][Pp][Ii]_?[Kk][Ee][Yy]=)[^&%s\"']+", "%1***")  -- Keys in web addresses
+  text = text:gsub("([Tt]oken=)[^&%s\"']+", "%1***")
+  text = text:gsub("(password is provided for this session: )%S+", "%1***")  -- qBittorrent
   return (text:gsub("%s+$", ""))
 end
 
@@ -37,6 +41,10 @@ local function is_noise(text)
   end
   -- Garage logs each request, and Loki makes many. Failed ones are kept
   if text:find("%) %u+ /loki[/?]") and not text:find("error ", 1, true) then return true end
+  -- Traefik logs each delivery of logs from the machines outside Kubernetes
+  if text:find('"RequestPath":"/loki/api/v1/push"', 1, true) and text:find('"DownstreamStatus":2', 1, true) then
+    return true
+  end
   return false
 end
 
@@ -101,6 +109,64 @@ function tidy_host(tag, timestamp, record)
     service = service,
     job = service,
     level = find_level(text) or fallback,
+    node = os.getenv("NODE_NAME"),
+  }
+end
+
+-- ------------------------------------------------------------------------------
+-- Docker containers on the WSL VM
+-- ------------------------------------------------------------------------------
+-- How the services there write their level, such as "[Info] ", "fail: " and "Error App: "
+local DOCKER_LEVELS = {
+  trace = "DEBUG", trce = "DEBUG", debug = "DEBUG", dbug = "DEBUG", t = "DEBUG", d = "DEBUG",
+  info = "INFO", i = "INFO",
+  warn = "WARNING", warning = "WARNING", w = "WARNING",
+  error = "ERROR", fail = "ERROR", fatal = "ERROR", crit = "ERROR", e = "ERROR", f = "ERROR",
+}
+
+local function find_docker_level(text)
+  local word = text:match("^%[(%a+)%] ")       -- Sonarr, Radarr, Prowlarr: [Info] RssSyncService
+    or text:match("^(%a+): ")                  -- Ombi: fail: Ombi.Api
+    or text:match("^[%w_]+: (%a+): ")          -- pg_dump: error: connection
+    or text:match("^(%a+) [%w%.]+: ")          -- Emby: Info App: Starting
+    or text:sub(1, 80):match(" %[(%a)%] ")     -- Gitea: HTTPRequest [I] router
+  return word and DOCKER_LEVELS[word:lower()] or find_level(text)
+end
+
+-- Docker names each log file after the container's ID. The name is in a file beside it.
+local containers = {}
+
+local function find_container(path)
+  local folder = path:match("^(.*)/") or ""
+  if containers[folder] then return containers[folder] end
+  local file = io.open(folder .. "/config.v2.json", "r")
+  if not file then return { service = "unknown", job = "unknown" } end
+  local config = file:read("*a")
+  file:close()
+  local name = config:match('"Name":"/([^"]+)"') or "unknown"
+  local project = config:match('"com%.docker%.compose%.project":"([^"]+)"')
+  local container = { service = name, job = config:match('"com%.docker%.compose%.service":"([^"]+)"') or name }
+  -- immich_server, immich_redis and so on are all one service
+  if project and name:sub(1, #project + 1) == project .. "_" then container.service = project end
+  containers[folder] = container
+  return container
+end
+
+function tidy_docker(tag, timestamp, record)
+  local text = clean(record.log or "")
+  if is_noise(text) then return -1, 0, 0 end
+  local container = find_container(record.file or "")
+  local level = find_docker_level(text)
+  if level then
+    container.level = level
+  elseif text:find("^%s") then
+    level = container.level  -- The rest of the message on the line before
+  end
+  return 2, timestamp, {
+    message = text,
+    service = container.service,
+    job = container.job,
+    level = level or "UNKNOWN",
     node = os.getenv("NODE_NAME"),
   }
 end

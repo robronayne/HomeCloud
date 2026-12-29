@@ -5,6 +5,7 @@
 ```
 pods, k3s, SSH, fail2ban ──► Fluent Bit on each node ──► Loki ──► Garage (SSD)
 PostgreSQL Pi ──► its own Fluent Bit, over HTTPS ─────►
+WSL VM ──► its own Fluent Bit, over HTTPS ────────────►
 ```
 
 A new service needs no setup. Its logs show up under its Helm release name.
@@ -24,7 +25,7 @@ cd ansible
 ansible-playbook playbooks/deploy_fluent_bit.yaml
 ```
 
-Run it again after changing [`files/tidy.lua`](./files/tidy.lua), which both use.
+The [WSL VM](../../../vm/README.md#monitoring) has its own playbook. Run both again after changing [`files/tidy.lua`](./files/tidy.lua), which all of them use.
 
 ## Labels
 
@@ -35,7 +36,7 @@ Every line gets these, so you can search by them:
 | `service` | `vaultwarden`, `k3s`, `ssh`, `postgresql` |
 | `job` | The container, or `access` for Traefik's log of web requests |
 | `level` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `UNKNOWN` if the line has none |
-| `node` | `worker1` |
+| `node` | `worker1`, or `vm` for the WSL VM |
 | `namespace` | `vault`. Pods only |
 
 ## What Is Left Out
@@ -44,7 +45,8 @@ Every line gets these, so you can search by them:
 - **Web requests from Uptime Kuma** that worked. They would be most of the request log
 - **Requests that Loki makes to Garage**, unless they fail
 - **Known harmless lines** that repeat forever, listed in `tidy.lua`
-- **Passwords in SQL commands**, which are replaced with `***`
+- **Deliveries of logs** from the PostgreSQL Pi and the VM, in the request log
+- **Passwords in SQL commands, and keys in web addresses**, which are replaced with `***`
 
 ## Troubleshooting
 
