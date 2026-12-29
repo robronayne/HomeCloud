@@ -121,7 +121,7 @@ Each one needs Tailscale, signed in, and the CA file that `trust_ca.sh` saves to
 - **iPhone or iPad**: AirDrop the file to it. Install it under **Settings → General → VPN & Device Management**, then turn it on under **Settings → General → About → Certificate Trust Settings**. It is not trusted until you do both
 - **Windows**: `certutil -addstore -user Root homecloud-ca.crt`
 - **Firefox**: if it still warns, import the file under **Settings → Privacy & Security → View Certificates → Authorities**
-- **Windows VM**: install Tailscale on Windows itself, not in the cluster. It then keeps its name and address even when the cluster is off. In the admin console, name it `windows` and choose **Disable key expiry**. In the app, turn on **Run unattended** so it connects before anyone signs in
+- **WSL VM**: it runs its own Tailscale, set up by [Ansible](../../../vm/README.md#names-and-remote-access), and joins as the device `vm` with the tag `tag:homecloud`. Its names, such as `emby.homecloud.internal`, point straight at it and not at Traefik. Set `vm.address` in `values.yaml` to what `tailscale ip -4` prints on the VM, and list each service under `vm.services`. They use `http://`
 
 ## Adding a Service
 

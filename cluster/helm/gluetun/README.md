@@ -1,10 +1,10 @@
 # Gluetun Helm Chart
 
-Sends outbound cluster traffic through ProtonVPN, using the same [gluetun](https://github.com/passteque/gluetun) image as the [VM media stack](../../../vm/movies/README.md).
+Sends outbound cluster traffic through ProtonVPN, using [gluetun](https://github.com/passteque/gluetun).
 
 ## How It Works
 
-On the VM, qBittorrent shares gluetun's network. Here, one gluetun pod holds the VPN connection and offers an HTTP proxy that the whole cluster shares:
+One gluetun pod holds the VPN connection and offers an HTTP proxy that the whole cluster shares:
 
 ```
 Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► ProtonVPN ──► internet

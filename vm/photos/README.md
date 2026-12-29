@@ -1,6 +1,6 @@
 # Immich Photo Backup - Local Primary + Cold Storage
 
-Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as primary storage and AWS Glacier Deep Archive for daily disaster recovery backups.
+Run [Immich](https://immich.app/) in the [WSL VM](../README.md), with the media drive as primary storage and AWS Glacier Deep Archive for daily disaster recovery backups.
 
 **Cost: ~$0.20/month per 100GB**
 
@@ -8,7 +8,7 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Your Computer (Always On)                                  │
+│  WSL VM on the PC (always on)                               │
 │                                                             │
 │  ┌────────────────────────────────────────────────────┐     │
 │  │  Docker Compose                                    │     │
@@ -21,8 +21,8 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
 │  │  S3 Sync (daily cold storage backup)               │     │
 │  └────────────────────────────────────────────────────┘     │
 │                                                             │
-│  D: DRIVE - CLOUD SSD (PRIMARY STORAGE)                     │
-│  └── D:\immich\upload  ← All photos stored here             │
+│  MEDIA DRIVE (PRIMARY STORAGE)                              │
+│  └── /mnt/media/immich/upload  ← All photos                 │
 └──────────────────────────┬──────────────────────────────────┘
                            │
                            │ Daily backup (every 24 hours)
@@ -63,8 +63,8 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
     │                      └────┬─────┘                        │
     │                           │                              │
     │                      ┌────▼─────────┐                    │
-    │                      │ D: DRIVE     │                    │
-    │                      │ (Cloud SSD)  │                    │
+    │                      │ Media drive  │                    │
+    │                      │ (D:)         │                    │
     │                      └────┬─────────┘                    │
     │                           │                              │
     │                           │  2. Daily backup             │
@@ -92,7 +92,7 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
 
 ┌──────────────────────────────────────────────────────────────────────┐
 │  KEY POINTS:                                                         │
-│  • Photos + database stored on D: drive (Cloud SSD)                  │
+│  • Photos on the media drive, database on the VM's own disk          │
 │  • Daily backup to Glacier Deep Archive (2 regions)                  │
 │  • Max data loss: 24 hours (time between daily backups)              │
 │  • Restore time: 12-48 hours (Glacier retrieval)                     │
@@ -103,7 +103,7 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
 
 | Component | Cost/Month |
 |-----------|------------|
-| Local SSD (100GB) | $0.00 |
+| Local storage (100GB) | $0.00 |
 | Glacier Deep Archive (100GB x 2 regions) | $0.20 |
 | **Total** | **~$0.20** |
 
@@ -115,10 +115,11 @@ Run [Immich](https://immich.app/) on your computer with D: drive Cloud SSD as pr
 
 ```bash
 # macOS
-brew install awscli terraform docker
+brew install awscli terraform
 
-# Windows (run as Administrator in PowerShell)
-winget install Amazon.AWSCLI HashiCorp.Terraform Docker.DockerDesktop
+# Windows
+winget install Amazon.AWSCLI
+winget install HashiCorp.Terraform
 
 # Configure AWS
 aws configure
@@ -128,7 +129,7 @@ aws configure
 
 ```bash
 # macOS/Linux                          # Windows (PowerShell)
-cd photos/terraform                    cd photos\terraform
+cd vm/photos/terraform                 cd vm\photos\terraform
 cp terraform.tfvars.example terraform.tfvars
 terraform init
 terraform apply                        # Type 'yes' to confirm
@@ -136,7 +137,7 @@ terraform apply                        # Type 'yes' to confirm
 
 Save the output - you'll need it for Step 2.
 
-### Step 2: Configure Docker
+### Step 2: Fill in the Secrets
 
 ```bash
 # macOS/Linux                          # Windows (PowerShell)
@@ -157,9 +158,7 @@ S3_BUCKET_2=<from terraform output s3_cold_storage_2>
 
 ### Step 3: Start Immich
 
-```bash
-docker compose up -d
-```
+Deploy it with the rest of the VM: see [Building the VM](../README.md#building-the-vm). Ansible copies the `.env` from step 2 to the VM the first time. After that the copy on the VM is the one that counts: edit it there, in `/opt/homecloud/stacks/photos/.env`.
 
 Open http://localhost:2283 and create your admin account.
 
@@ -167,35 +166,31 @@ Open http://localhost:2283 and create your admin account.
 
 ## Essential Commands
 
-| Action | macOS/Linux | Windows (PowerShell) |
-|--------|-------------|----------------------|
-| **Start** | `docker compose up -d` | `docker compose up -d` |
-| **Stop** | `docker compose down` | `docker compose down` |
-| **View logs** | `docker compose logs -f` | `docker compose logs -f` |
-| **Restart** | `docker compose restart` | `docker compose restart` |
-| **Force backup now** | `docker compose restart s3-sync` | `docker compose restart s3-sync` |
-| **Check status** | `docker compose ps` | `docker compose ps` |
-| **Find local IP** | `ipconfig getifaddr en0` | `ipconfig` (look for IPv4) |
+Run these in the VM, in `/opt/homecloud/stacks/photos`. To get there, use `wsl -d homecloud-vm` on the PC, or `ssh homecloud@vm` from [another computer](../README.md#managing-the-vm-from-another-computer).
+
+| Action | Command |
+|--------|---------|
+| **Start** | `docker compose up -d` |
+| **Stop** | `docker compose down` |
+| **View logs** | `docker compose logs -f` |
+| **Restart** | `docker compose restart` |
+| **Force backup now** | `docker compose restart s3-sync` |
+| **Check status** | `docker compose ps` |
 
 ---
 
 ## Mobile App Setup
 
-1. Install **Immich** app on iPhone/Android
-2. Server URL: `http://YOUR_COMPUTER_IP:2283`
-3. Create account and enable auto-backup
-
-**Find your IP:**
-```bash
-# macOS                                # Windows
-ipconfig getifaddr en0                 ipconfig | findstr IPv4
-```
+1. Install **Tailscale** on the phone and sign in
+2. Install the **Immich** app
+3. Server URL: `http://immich.homecloud.internal`
+4. Sign in and turn on auto-backup
 
 ---
 
 ## Disaster Recovery
 
-### If Your SSD Fails
+### If the Drive Fails
 
 **Step 1: Initiate Glacier Restore (via AWS Console - easier)**
 1. Go to S3 Console → Your bucket
@@ -204,14 +199,11 @@ ipconfig getifaddr en0                 ipconfig | findstr IPv4
 
 **Step 2: Download After Restore Completes**
 ```bash
-# macOS/Linux
-aws s3 sync s3://YOUR_BUCKET/upload /path/to/new/ssd/upload
-
-# Windows (to D: drive Cloud SSD)
-aws s3 sync s3://YOUR_BUCKET/upload D:\immich\upload
+# In the VM. The aws command is not installed there by default: sudo snap install aws-cli --classic
+aws s3 sync s3://YOUR_BUCKET/upload /mnt/media/immich/upload
 ```
 
-**Step 3: Update docker-compose.yml volume path and restart**
+**Step 3: Restart Immich**
 ```bash
 docker compose up -d
 ```

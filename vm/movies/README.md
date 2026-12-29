@@ -1,6 +1,6 @@
 # Media Stack - Emby + Arr Suite
 
-Self-hosted media server with automated library management and privacy-focused download client.
+Self-hosted media server with automated library management. Runs in the [WSL VM](../README.md).
 
 > **⚠️ Legal Notice**  
 > This stack is designed for managing legally obtained media content. Users must ensure compliance with all applicable copyright laws and terms of service. Legitimate use cases include:
@@ -8,8 +8,6 @@ Self-hosted media server with automated library management and privacy-focused d
 > - Downloading content from legal sources (public domain, Creative Commons)
 > - Organizing media you own physical copies of
 > - Accessing content through legitimate subscription services
->
-> The VPN component is provided for privacy protection, not to facilitate illegal activity.
 
 ## Architecture
 
@@ -23,18 +21,11 @@ Self-hosted media server with automated library management and privacy-focused d
      library"         Manager)        Management)        Sources)
                                            │
                                            ▼
-                                    ┌─────────────┐
-                                    │  Gluetun    │◄── ProtonVPN
-                                    │  (VPN)      │
-                                    └──────┬──────┘
-                                           │
-                                    ┌──────▼──────┐
-                                    │ qBittorrent │
-                                    │ (Downloads) │
-                                    └──────┬──────┘
+                                    Download client
+                                    (its own stack)
                                            │
                                            ▼
-                                    D:/movies or D:/tv
+                                    media drive: movies or tv
                                            │
                                            ▼
                                     ┌─────────────┐
@@ -52,13 +43,14 @@ Self-hosted media server with automated library management and privacy-focused d
 | Sonarr | 8989 | TV show library manager |
 | Radarr | 7878 | Movie library manager |
 | Prowlarr | 9696 | Indexer/source manager |
-| qBittorrent | 8080 | Download client (BitTorrent) |
+
+A download client is not part of this stack. Sonarr, Radarr and Prowlarr are on the Docker network `downloads_network`, so a client in another stack that joins it is reachable by its container name.
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and add ProtonVPN OpenVPN credentials
-2. Create downloads directory: `New-Item -ItemType Directory -Force -Path "D:\downloads"`
-3. Start: `docker compose up -d`
+The stack is deployed with the VM: see [Building the VM](../README.md#building-the-vm). It needs no `.env` of its own. The steps below set up each service the first time.
+
+The links work on the PC. From another device on the tailnet, use the names, such as `http://emby.homecloud.internal`.
 
 ## Configuration Guide
 
@@ -72,18 +64,7 @@ Self-hosted media server with automated library management and privacy-focused d
 3. **Settings** → **Advanced** → **API Keys**
 4. Click **+ New API Key** → Name it `Ombi` → Copy the key (save for later)
 
-### Step 2: qBittorrent - Download Client
-
-1. Open http://localhost:8080
-2. Check container logs for temporary password:
-   ```powershell
-   docker logs qbittorrent --tail 20
-   ```
-3. Look for: `The WebUI administrator password... temporary password is: XXXXXX`
-4. Login with **admin** / **[temp password]**
-5. **Change password immediately**: Options → Web UI → Authentication → Save
-
-### Step 3: Prowlarr - Configure Indexers
+### Step 2: Prowlarr - Configure Indexers
 
 1. Open http://localhost:9696
 2. Go to **Indexers** → **Add Indexer**
@@ -94,39 +75,31 @@ Self-hosted media server with automated library management and privacy-focused d
    - Legal torrent distributions (Linux ISOs, open source software, etc.)
 5. Click **Test All** to verify connectivity
 
-### Step 4: Sonarr - TV Show Library Manager
+### Step 3: Sonarr - TV Show Library Manager
 
 1. Open http://localhost:8989
 2. **Settings** → **General** → Copy **API Key** (save for later)
-3. If it says "restart required", run: `docker restart sonarr`
-4. **Settings** → **Download Clients** → **+ Add** → **qBittorrent**:
-   - Host: `gluetun`
-   - Port: `8080`
-   - Username: `admin`
-   - Password: (your qBittorrent password)
+3. If it says "restart required", run in the VM: `docker restart sonarr`
+4. **Settings** → **Download Clients** → **+ Add** → your client:
+   - Host: its container name on `downloads_network`
    - Category: `tv-sonarr`
    - Click **Test** → **Save**
 5. **Settings** → **Media Management** → **Root Folders**
 6. **Add Root Folder** → Enter: `/tv` → **Save**
 
-### Step 5: Radarr - Movie Library Manager
+### Step 4: Radarr - Movie Library Manager
 
 1. Open http://localhost:7878
 2. **Settings** → **General** → Copy **API Key** (save for later)
-3. If it says "restart required", run: `docker restart radarr`
-4. **Settings** → **Download Clients** → **+ Add** → **qBittorrent**:
-   - Host: `gluetun`
-   - Port: `8080`
-   - Username: `admin`
-   - Password: (your qBittorrent password)
+3. If it says "restart required", run in the VM: `docker restart radarr`
+4. **Settings** → **Download Clients** → **+ Add** → your client:
+   - Host: its container name on `downloads_network`
    - Category: `movies-radarr`
    - Click **Test** → **Save**
 5. **Settings** → **Media Management** → **Root Folders**
 6. **Add Root Folder** → Enter: `/movies` → **Save**
 
-> **Note:** Use `gluetun` as host since qBittorrent uses Gluetun's network
-
-### Step 6: Prowlarr - Connect to Sonarr/Radarr
+### Step 5: Prowlarr - Connect to Sonarr/Radarr
 
 **In Prowlarr (http://localhost:9696):**
 
@@ -145,7 +118,7 @@ Self-hosted media server with automated library management and privacy-focused d
 
 > **Note:** Use container names (`sonarr`, `radarr`, `prowlarr`), not `localhost`
 
-### Step 7: Ombi - Request Manager
+### Step 6: Ombi - Request Manager
 
 1. Open http://localhost:5000
 2. Complete setup wizard (use SQLite)
@@ -169,7 +142,7 @@ Self-hosted media server with automated library management and privacy-focused d
    - Root Path: `/movies`
    - Click **Test** → **Save**
 
-### Step 8: Emby - Add Libraries
+### Step 7: Emby - Add Libraries
 
 1. Open http://localhost:8096
 2. **Settings** → **Library** → **Add Media Library**
@@ -182,17 +155,19 @@ Self-hosted media server with automated library management and privacy-focused d
    - Folders: `/mnt/tv`
    - Save
 
-### Step 9: Test the System
+### Step 8: Test the System
 
 1. In Ombi, search for content in your library
 2. Click **Request** to add to your collection
 3. Check Radarr/Sonarr for the new entry
-4. Monitor the download progress in qBittorrent (http://localhost:8080)
+4. Monitor the download progress in your download client
 5. Once complete, content appears in Emby for streaming
 
 ## Storage
 
-- **Movies**: `D:/movies`
-- **TV Shows**: `D:/tv`
-- **Downloads**: `D:/downloads`
-- **Config**: `./` (local to this directory)
+- **Movies**: `/mnt/media/movies`
+- **TV Shows**: `/mnt/media/tv`
+- **Downloads**: `/mnt/media/downloads`
+- **Settings**: `/srv/homecloud/movies`, on the VM's own disk
+
+From Windows, the media is at `\\wsl.localhost\homecloud-vm\mnt\media`. See [The Media Drive](../README.md#the-media-drive).

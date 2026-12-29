@@ -2,7 +2,7 @@
 
 ![HomeCloud Logo](HomeCloud.png)
 
-**Self-hosted home cloud.** Photo backup and a media stack on a Windows VM, and a Raspberry Pi Kubernetes cluster for object storage, monitoring, and scheduled data jobs.
+**Self-hosted home cloud.** Photo backup and a media stack in a WSL VM on a Windows PC, and a Raspberry Pi Kubernetes cluster for object storage, monitoring, and scheduled data jobs.
 
 > **Legal notice**
 > This project provides infrastructure for managing a personal media library. It is intended for legally obtained content only: personal media, home videos, purchased content, and content from legitimate sources. Users are responsible for complying with applicable laws and terms of service.
@@ -15,10 +15,12 @@ The repository is split by where things run.
 
 ```
 HomeCloud/
-├── vm/                       # Services on the Windows VM (Docker Compose)
+├── vm/                       # Services in a WSL VM on the Windows PC (Docker Compose)
+│   ├── wsl/                  # bootstrap.ps1: builds the VM and runs Ansible in it
+│   ├── ansible/              # Docker, Tailscale, the stacks, names, and backups
 │   ├── photos/               # Immich, plus Terraform for AWS cold storage
-│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
-│   ├── scripts/              # start_servers.ps1: launches Docker Desktop and both stacks
+│   ├── movies/               # Emby, Ombi, Sonarr, Radarr, Prowlarr
+│   ├── scripts/              # Start and stop the VM
 │   └── README.md
 │
 ├── cluster/                  # Raspberry Pi k3s cluster
@@ -40,12 +42,12 @@ HomeCloud/
 
 ```
               Tailscale private network, home and away
-        (cluster: *.homecloud.internal · Windows VM: planned)
+         (cluster and WSL VM: *.homecloud.internal names)
                                  │
                ┌─────────────────┴─────────────────┐
                ▼                                   ▼
 ┌──────────────────────────────┐    ┌──────────────────────────────────────────────────────────────┐
-│ Windows VM (Docker Compose)  │    │ Raspberry Pi cluster (k3s)                                   │
+│ WSL VM (Docker Compose)      │    │ Raspberry Pi cluster (k3s)                                   │
 │                              │    │                                                              │
 │  photos/                     │    │  master               worker1     worker2     worker3        │
 │  immich-server        :2283  │    │  ┌────────────────┐   ┌───────┐   ┌───────┐   ┌───────┐      │
@@ -60,25 +62,25 @@ HomeCloud/
 │  emby :8096 · ombi :5000     │    │  │ PostgreSQL  surf_analytics        :5432 │                 │
 │  sonarr :8989 · radarr :7878 │    │  │ postgres_exporter · node_exporter       │                 │
 │  prowlarr :9696              │    │  └─────────────────────────────────────────┘                 │
-│  qbittorrent :8080 → gluetun │    │                                                              │
-│  (ProtonVPN)                 │    │  Every node runs node_exporter; Prometheus scrapes them all. │
+│  gitea :3000 · caddy :80      │    │                                                              │
+│                              │    │  Every node runs node_exporter; Prometheus scrapes them all. │
 └──────────────────────────────┘    └──────────────────────────────────────────────────────────────┘
 ```
 
 ## Services
 
-### Windows VM
+### WSL VM
 
-Runs with Docker Compose and auto-starts on boot. See [vm/README.md](vm/README.md).
+Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with the PC. Each service is also `http://<name>.homecloud.internal` on the tailnet. See [vm/README.md](vm/README.md).
 
 | Service | Port | Purpose | Storage |
 |---------|------|---------|---------|
-| Immich (+ PostgreSQL, Redis) | 2283 | Photo and video backup with mobile auto-upload | `D:\immich`, daily backup to Glacier Deep Archive in two regions |
-| Emby | 8096 | Media server | `D:\movies`, `D:\tv` |
+| Immich (+ PostgreSQL, Redis) | 2283 | Photo and video backup with mobile auto-upload | `immich` on the media drive, daily backup to Glacier Deep Archive in two regions |
+| Emby | 8096 | Media server | `movies` and `tv` on the media drive |
 | Ombi | 5000 | Request manager for Emby | |
-| Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `D:\tv`, `D:\movies` |
+| Sonarr, Radarr | 8989, 7878 | TV and movie library managers | `tv` and `movies` on the media drive |
 | Prowlarr | 9696 | Indexer manager for Sonarr and Radarr | |
-| qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `D:\downloads` |
+| Gitea | 3000 | Every version of every setting on the VM | |
 
 ### Raspberry Pi Cluster
 
@@ -112,7 +114,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 
 Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes.
 
-See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unplugging the Pis](cluster/ansible/README.md#moving-or-unplugging-the-pis). The Windows VM services do not have names yet.
+See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unplugging the Pis](cluster/ansible/README.md#moving-or-unplugging-the-pis). The WSL VM is its own device on the tailnet, and its services have names too, such as `http://emby.homecloud.internal`. See [Names and Remote Access](vm/README.md#names-and-remote-access).
 
 ## CI
 
