@@ -72,6 +72,10 @@ stacks_pull: false
 stacks:
   - name: movies
     compose: "{{ repo_vm_dir }}/movies/docker-compose.yml"
+    # The passwords this stack cannot start without, and the file to copy to the VM while
+    # it has none. Git ignores that file. Start from .env.example beside it.
+    env_file: "{{ repo_vm_dir }}/movies/.env"
+    env_secrets: [WIREGUARD_PRIVATE_KEY]
     env:
       CONFIG_DIR: "{{ config_root }}/movies"
       MEDIA_DIR: "{{ media_root }}"
@@ -81,12 +85,13 @@ stacks:
       - sonarr
       - radarr
       - prowlarr
+      - qbittorrent
+      - gluetun
 
   - name: photos
     compose: "{{ repo_vm_dir }}/photos/docker/docker-compose.yml"
-    # Holds the database password and AWS keys, and git ignores it. Copied to the VM the
-    # first time. Start from .env.example beside it.
     env_file: "{{ repo_vm_dir }}/photos/docker/.env"
+    env_secrets: [DB_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
     env:
       CONFIG_DIR: "{{ config_root }}/photos"
       MEDIA_DIR: "{{ media_root }}"
@@ -107,6 +112,7 @@ proxy_services:
   - { name: sonarr, port: 8989 }
   - { name: radarr, port: 7878 }
   - { name: prowlarr, port: 9696 }
+  - { name: qbittorrent, port: 8080 }
   - { name: immich, port: 2283 }
   - { name: gitea, port: 3000 }
 

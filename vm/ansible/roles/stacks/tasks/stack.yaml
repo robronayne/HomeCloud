@@ -16,26 +16,22 @@
     mode: "0755"
   loop: "{{ stack.dirs | default([]) }}"
 
-# The compose file in the repository is the one that runs. Nothing is rewritten on
-# the way.
-- name: "{{ stack.name }} | Copy docker-compose.yml"
-  copy:
-    src: "{{ stack.compose }}"
-    dest: "{{ stacks_root }}/{{ stack.name }}/docker-compose.yml"
-    owner: root
-    group: docker
-    mode: "0640"
-
 # ------------------------------------------------------------------------------
 # SECRETS
 # ------------------------------------------------------------------------------
-- name: "{{ stack.name }} | Look for .env"
-  stat:
-    path: "{{ stacks_root }}/{{ stack.name }}/.env"
-  register: stack_env
+# Prints the names of secrets that have no value yet, never the values
+- name: "{{ stack.name }} | Look for its secrets on the VM"
+  shell: >-
+    for name in {{ stack.env_secrets | default([]) | join(' ') }}; do
+    grep -Eqs "^$name=.+" .env || echo "$name"; done
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_missing
+  changed_when: false
+  check_mode: no
 
-# Only the first time. From then on the one on the VM counts, so a computer without the
-# secrets can still deploy. Windows line endings would become part of each password.
+# Only while the VM has none. From then on the .env there counts, so a computer without
+# the secrets can still deploy. Windows line endings would become part of each password.
 - name: "{{ stack.name }} | Copy .env from this checkout"
   copy:
     content: "{{ lookup('file', stack.env_file) | regex_replace('\\r', '') }}\n"
@@ -45,19 +41,38 @@
     mode: "0640"
   no_log: true
   when:
-    - stack.env_file is defined
-    - not stack_env.stat.exists
+    - stack_missing.stdout | length > 0
     - stack.env_file is file
 
-- name: "{{ stack.name }} | Stop if its secrets are missing"
+- name: "{{ stack.name }} | Look again"
+  shell: >-
+    for name in {{ stack.env_secrets | default([]) | join(' ') }}; do
+    grep -Eqs "^$name=.+" .env || echo "$name"; done
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_missing
+  changed_when: false
+  check_mode: no
+
+- name: "{{ stack.name }} | Stop if any are missing"
   fail:
     msg: >-
-      This stack needs passwords. Copy {{ stack.env_file }}.example to
-      {{ stack.env_file }}, fill it in, and run this again.
-  when:
-    - stack.env_file is defined
-    - not stack_env.stat.exists
-    - stack.env_file is not file
+      {{ stack.name }} still needs {{ stack_missing.stdout_lines | join(', ') }}. Copy
+      {{ stack.env_file }}.example to {{ stack.env_file }}, fill it in, and run this again.
+  when: stack_missing.stdout | length > 0
+
+# ------------------------------------------------------------------------------
+# FILES
+# ------------------------------------------------------------------------------
+# The compose file in the repository is the one that runs. Nothing is rewritten on
+# the way.
+- name: "{{ stack.name }} | Copy docker-compose.yml"
+  copy:
+    src: "{{ stack.compose }}"
+    dest: "{{ stacks_root }}/{{ stack.name }}/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
 
 # Only these lines are managed. Anything else in .env is left as it is.
 - name: "{{ stack.name }} | Set the paths in .env"

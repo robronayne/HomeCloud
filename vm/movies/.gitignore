@@ -16,5 +16,11 @@ radarr/
 # Prowlarr (indexer manager)
 prowlarr/
 
+# qBittorrent (download client)
+qbittorrent/
+
+# Gluetun (VPN)
+gluetun/
+
 # Environment file with secrets
 .env

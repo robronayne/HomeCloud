@@ -28,6 +28,7 @@ vm:
     - sonarr
     - radarr
     - prowlarr
+    - qbittorrent
     - immich
     - gitea
 
