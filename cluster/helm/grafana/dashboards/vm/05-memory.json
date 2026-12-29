@@ -1,0 +1,69 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "green",
+            "value": null
+          },
+          {
+            "color": "yellow",
+            "value": 70
+          },
+          {
+            "color": "red",
+            "value": 90
+          }
+        ]
+      },
+      "unit": "percent",
+      "decimals": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 12,
+    "y": 0
+  },
+  "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+      "values": false,
+      "calcs": [
+        "lastNotNull"
+      ],
+      "fields": ""
+    },
+    "textMode": "auto"
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"vm\"} / node_memory_MemTotal_bytes{job=\"vm\"})",
+      "refId": "A"
+    }
+  ],
+  "type": "stat",
+  "description": "Of the 6 GB that Windows gives the VM",
+  "id": 5,
+  "title": "Memory",
+  "pluginVersion": "10.2.3"
+}

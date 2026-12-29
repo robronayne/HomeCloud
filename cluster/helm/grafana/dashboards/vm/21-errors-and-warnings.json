@@ -1,0 +1,39 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 14,
+    "w": 24,
+    "x": 0,
+    "y": 55
+  },
+  "id": 21,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{node=\"vm\", level=~\"ERROR|WARNING\"} | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{.service}}{{if and .job (ne .job .service)}}/{{.job}}{{end}}: {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
+      "maxLines": 1000,
+      "queryType": "range",
+      "refId": "A"
+    }
+  ],
+  "title": "Errors and Warnings",
+  "type": "logs",
+  "description": "All of the logs are in Services - Logs"
+}

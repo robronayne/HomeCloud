@@ -1,0 +1,64 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 30,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "percent",
+      "max": 100
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 13
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "last"
+      ],
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "100 * sum by (mode) (rate(node_cpu_seconds_total{job=\"vm\", mode!=\"idle\"}[$__rate_interval])) / scalar(count(node_cpu_seconds_total{job=\"vm\", mode=\"idle\"}))",
+      "refId": "A",
+      "legendFormat": "{{`{{mode}}`}}"
+    }
+  ],
+  "type": "timeseries",
+  "id": 11,
+  "title": "CPU Usage",
+  "pluginVersion": "10.2.3"
+}

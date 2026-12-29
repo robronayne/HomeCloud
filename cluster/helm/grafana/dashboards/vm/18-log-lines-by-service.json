@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "bars",
+        "fillOpacity": 80,
+        "lineWidth": 0,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "short"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 39
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "sum"
+      ],
+      "displayMode": "table",
+      "placement": "right",
+      "showLegend": true,
+      "sortBy": "Total",
+      "sortDesc": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "topk(15, sum by (service) (count_over_time({node=\"vm\"} [$__interval])))",
+      "refId": "A",
+      "legendFormat": "{{`{{service}}`}}",
+      "queryType": "range"
+    }
+  ],
+  "type": "timeseries",
+  "id": 18,
+  "title": "Log Lines by Service",
+  "pluginVersion": "10.2.3"
+}

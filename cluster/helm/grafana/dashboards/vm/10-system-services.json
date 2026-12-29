@@ -1,0 +1,104 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "What runs outside Docker",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "fillOpacity": 75,
+        "lineWidth": 0
+      },
+      "mappings": [
+        {
+          "type": "value",
+          "options": {
+            "0": {
+              "text": "Down",
+              "color": "red",
+              "index": 0
+            },
+            "1": {
+              "text": "Up",
+              "color": "green",
+              "index": 1
+            },
+            "2": {
+              "text": "Failing",
+              "color": "orange",
+              "index": 2
+            },
+            "3": {
+              "text": "Maintenance",
+              "color": "blue",
+              "index": 3
+            }
+          }
+        }
+      ],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "red",
+            "value": null
+          },
+          {
+            "color": "green",
+            "value": 1
+          },
+          {
+            "color": "orange",
+            "value": 2
+          },
+          {
+            "color": "blue",
+            "value": 3
+          }
+        ]
+      }
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 10,
+    "x": 14,
+    "y": 4
+  },
+  "id": 10,
+  "options": {
+    "alignValue": "center",
+    "legend": {
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": false
+    },
+    "mergeValues": true,
+    "rowHeight": 0.85,
+    "showValue": "never",
+    "tooltip": {
+      "mode": "single",
+      "sort": "none"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "max by (name) (node_systemd_unit_state{job=\"vm\", state=\"active\", type!=\"oneshot\"})",
+      "refId": "A",
+      "legendFormat": "{{`{{name}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "System Services",
+  "type": "state-timeline"
+}

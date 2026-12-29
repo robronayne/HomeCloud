@@ -1,0 +1,81 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "bytes"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 13
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "last"
+      ],
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "node_memory_MemTotal_bytes{job=\"vm\"} - node_memory_MemAvailable_bytes{job=\"vm\"}",
+      "refId": "A",
+      "legendFormat": "Used"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "node_memory_MemTotal_bytes{job=\"vm\"}",
+      "refId": "B",
+      "legendFormat": "Total"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "node_memory_SwapTotal_bytes{job=\"vm\"} - node_memory_SwapFree_bytes{job=\"vm\"}",
+      "refId": "C",
+      "legendFormat": "Swap used"
+    }
+  ],
+  "type": "timeseries",
+  "id": 12,
+  "title": "Memory Usage",
+  "pluginVersion": "10.2.3"
+}

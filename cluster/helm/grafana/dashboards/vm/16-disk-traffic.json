@@ -1,0 +1,73 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "none"
+        }
+      },
+      "mappings": [],
+      "min": 0,
+      "unit": "Bps"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 30
+  },
+  "options": {
+    "legend": {
+      "calcs": [
+        "last"
+      ],
+      "displayMode": "list",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(rate(node_disk_read_bytes_total{job=\"vm\"}[$__rate_interval]), \"dev\", \"/dev/$1\", \"device\", \"(.*)\") * on (dev) group_left (mountpoint) label_replace(node_filesystem_size_bytes{job=\"vm\", mountpoint=~\"/|/mnt/media\"} > bool 0, \"dev\", \"$1\", \"device\", \"(.*)\")",
+      "refId": "A",
+      "legendFormat": "{{`{{mountpoint}}`}} read"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "label_replace(rate(node_disk_written_bytes_total{job=\"vm\"}[$__rate_interval]), \"dev\", \"/dev/$1\", \"device\", \"(.*)\") * on (dev) group_left (mountpoint) label_replace(node_filesystem_size_bytes{job=\"vm\", mountpoint=~\"/|/mnt/media\"} > bool 0, \"dev\", \"$1\", \"device\", \"(.*)\")",
+      "refId": "B",
+      "legendFormat": "{{`{{mountpoint}}`}} written"
+    }
+  ],
+  "type": "timeseries",
+  "description": "\"/\" is the system disk, \"/mnt/media\" the media drive",
+  "id": 16,
+  "title": "Disk Traffic",
+  "pluginVersion": "10.2.3"
+}
