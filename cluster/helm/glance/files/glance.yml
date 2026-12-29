@@ -322,12 +322,17 @@ pages:
             cache: 1m
             url: ${PROMETHEUS_URL}/api/v1/query
             parameters:
-              query: max by (name) (argo_cronworkflow_last_scheduled_time)
+              # The Immich backups on the VM too. With the VM off, they stay for 2 days
+              query: >-
+                max by (name) (argo_cronworkflow_last_scheduled_time)
+                or max by (name) (label_replace(last_over_time(homecloud_backup_last_run_timestamp_seconds[2d]), "name", "$1", "backup", "(.*)"))
             subrequests:
               failed:
                 url: ${PROMETHEUS_URL}/api/v1/query
                 parameters:
-                  query: max by (name) (increase(argo_cronworkflow_failed[24h]))
+                  query: >-
+                    max by (name) (increase(argo_cronworkflow_failed[24h]))
+                    or max by (name) (label_replace(1 - last_over_time(homecloud_backup_success[2d]), "name", "$1", "backup", "(.*)"))
             template: |
               {{ $failed := (.Subrequest "failed").JSON }}
               <ul class="list list-gap-10">
