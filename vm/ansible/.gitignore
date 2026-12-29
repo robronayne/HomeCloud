@@ -1,0 +1,9 @@
+# Ansible retry files
+*.retry
+
+# Temporary files
+*.tmp
+.ansible/
+
+# Optional secrets, such as a Tailscale auth key. See vars/secrets.yaml.example
+vars/secrets.yaml

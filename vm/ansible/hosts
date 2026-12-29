@@ -1,0 +1,5 @@
+# "vm" is the VM's name on the tailnet. From another computer the playbooks connect with
+# SSH, see "Managing the VM from Another Computer" in ../README.md. Inside the VM,
+# ../wsl/run_playbook.sh skips SSH.
+[wsl]
+vm ansible_host=vm ansible_user=homecloud

@@ -1,0 +1,16 @@
+---
+- name: Create networks shared between stacks
+  command: "docker network create {{ item }}"
+  register: shared_network
+  loop: "{{ docker_shared_networks }}"
+  changed_when: shared_network.rc == 0
+  failed_when:
+    - shared_network.rc != 0
+    - "'already exists' not in shared_network.stderr"
+
+- name: Deploy each stack
+  include_tasks: stack.yaml
+  loop: "{{ stacks }}"
+  loop_control:
+    loop_var: stack
+    label: "{{ stack.name }}"

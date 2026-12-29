@@ -1,0 +1,51 @@
+---
+- name: Create the proxy folders
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: docker
+    mode: "0750"
+  loop:
+    - "{{ stacks_root }}/proxy"
+    - "{{ stacks_root }}/proxy/conf"
+
+- name: Write the Caddyfile
+  template:
+    src: Caddyfile.j2
+    dest: "{{ stacks_root }}/proxy/conf/Caddyfile"
+    owner: root
+    group: docker
+    mode: "0640"
+  register: proxy_caddyfile
+
+- name: Write docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ stacks_root }}/proxy/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
+
+- name: Check the Caddyfile
+  command: >-
+    docker run --rm
+    -v {{ stacks_root }}/proxy/conf:/etc/caddy:ro
+    {{ proxy_image }} caddy validate --config /etc/caddy/Caddyfile
+  changed_when: false
+  when: proxy_caddyfile is changed
+
+- name: Start the proxy
+  command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ stacks_root }}/proxy"
+  register: proxy_up
+  changed_when: proxy_up.stderr is search('Created|Started|Recreated')
+
+- name: Load the new Caddyfile
+  command: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+  args:
+    chdir: "{{ stacks_root }}/proxy"
+  when:
+    - proxy_caddyfile is changed
+    - proxy_up is not changed

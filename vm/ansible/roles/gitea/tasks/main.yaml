@@ -1,0 +1,139 @@
+---
+- name: Create the Gitea folders
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ stacks_root }}/gitea", owner: root, group: docker, mode: "0750" }
+    - { path: "{{ config_root }}/gitea", owner: "{{ homecloud_uid }}", group: "{{ homecloud_gid }}", mode: "0755" }
+
+# Letters and digits only, so it can sit in a git URL as it is
+- name: Create the Gitea admin password
+  shell: umask 077 && openssl rand -hex 24 > {{ secrets_dir }}/gitea-admin.password
+  args:
+    creates: "{{ secrets_dir }}/gitea-admin.password"
+
+- name: Read the Gitea admin password
+  slurp:
+    src: "{{ secrets_dir }}/gitea-admin.password"
+  register: gitea_password_file
+  no_log: true
+
+- name: Write docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ stacks_root }}/gitea/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
+
+- name: Install the config history script
+  template:
+    src: homecloud-config-history.sh.j2
+    dest: /usr/local/sbin/homecloud-config-history
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install the config history service
+  copy:
+    dest: /etc/systemd/system/homecloud-config-history.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Commit the HomeCloud settings to Gitea
+      After=docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/homecloud-config-history
+  notify: Reload systemd for Gitea
+
+- name: Install the config history timer
+  copy:
+    dest: /etc/systemd/system/homecloud-config-history.timer
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Commit the HomeCloud settings every night
+
+      [Timer]
+      OnCalendar=*-*-* {{ config_history_time }}:00
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd for Gitea
+
+- name: Apply the Gitea units
+  meta: flush_handlers
+
+- name: Set Gitea up once it runs
+  vars:
+    gitea_password: "{{ gitea_password_file.content | b64decode | trim }}"
+    gitea_api: "http://127.0.0.1:{{ gitea_port }}/api/v1"
+  block:
+    - name: Start Gitea
+      command: docker compose up -d --remove-orphans
+      args:
+        chdir: "{{ stacks_root }}/gitea"
+      register: gitea_up
+      changed_when: gitea_up.stderr is search('Created|Started|Recreated')
+
+    - name: Wait for Gitea
+      uri:
+        url: "http://127.0.0.1:{{ gitea_port }}/api/healthz"
+      register: gitea_version
+      until: gitea_version.status == 200
+      retries: 30
+      delay: 2
+
+    - name: List Gitea admins
+      command: docker exec -u git gitea gitea admin user list --admin
+      register: gitea_admins
+      changed_when: false
+
+    - name: Create the Gitea admin
+      command: >-
+        docker exec -u git gitea gitea admin user create --admin
+        --username {{ gitea_admin_user }}
+        --password {{ gitea_password }}
+        --email {{ gitea_admin_user }}@{{ domain }}
+        --must-change-password=false
+      no_log: true
+      when: gitea_admins.stdout is not search('\\b' + gitea_admin_user + '\\b')
+
+    - name: Create the config repository
+      uri:
+        url: "{{ gitea_api }}/user/repos"
+        method: POST
+        user: "{{ gitea_admin_user }}"
+        password: "{{ gitea_password }}"
+        force_basic_auth: yes
+        body_format: json
+        body:
+          name: "{{ gitea_config_repo }}"
+          description: Settings of the HomeCloud VM, committed every night
+          private: true
+          default_branch: main
+        # 409 means it is already there
+        status_code: [201, 409]
+      register: gitea_repo
+      changed_when: gitea_repo.status == 201
+      no_log: true
+
+    - name: Enable the config history timer
+      systemd:
+        name: homecloud-config-history.timer
+        enabled: yes
+        state: started
+
+    - name: Commit the settings as they are now
+      command: /usr/local/sbin/homecloud-config-history
+      register: config_history
+      changed_when: "'committed' in config_history.stdout"

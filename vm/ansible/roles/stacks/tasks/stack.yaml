@@ -1,0 +1,112 @@
+---
+- name: "{{ stack.name }} | Create the stack folder"
+  file:
+    path: "{{ stacks_root }}/{{ stack.name }}"
+    state: directory
+    owner: root
+    group: docker
+    mode: "0750"
+
+- name: "{{ stack.name }} | Create the config folders"
+  file:
+    path: "{{ config_root }}/{{ stack.name }}/{{ item }}"
+    state: directory
+    owner: "{{ homecloud_uid }}"
+    group: "{{ homecloud_gid }}"
+    mode: "0755"
+  loop: "{{ stack.dirs | default([]) }}"
+
+# ------------------------------------------------------------------------------
+# SECRETS
+# ------------------------------------------------------------------------------
+# Prints the names of secrets that have no value yet, never the values
+- name: "{{ stack.name }} | Look for its secrets on the VM"
+  shell: >-
+    for name in {{ stack.env_secrets | default([]) | join(' ') }}; do
+    grep -Eqs "^$name=.+" .env || echo "$name"; done
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_missing
+  changed_when: false
+  check_mode: no
+
+# Only while the VM has none. From then on the .env there counts, so a computer without
+# the secrets can still deploy. Windows line endings would become part of each password.
+- name: "{{ stack.name }} | Copy .env from this checkout"
+  copy:
+    content: "{{ lookup('file', stack.env_file) | regex_replace('\\r', '') }}\n"
+    dest: "{{ stacks_root }}/{{ stack.name }}/.env"
+    owner: root
+    group: docker
+    mode: "0640"
+  no_log: true
+  when:
+    - stack_missing.stdout | length > 0
+    - stack.env_file is file
+
+- name: "{{ stack.name }} | Look again"
+  shell: >-
+    for name in {{ stack.env_secrets | default([]) | join(' ') }}; do
+    grep -Eqs "^$name=.+" .env || echo "$name"; done
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_missing
+  changed_when: false
+  check_mode: no
+
+- name: "{{ stack.name }} | Stop if any are missing"
+  fail:
+    msg: >-
+      {{ stack.name }} still needs {{ stack_missing.stdout_lines | join(', ') }}. Copy
+      {{ stack.env_file }}.example to {{ stack.env_file }}, fill it in, and run this again.
+  when: stack_missing.stdout | length > 0
+
+# ------------------------------------------------------------------------------
+# FILES
+# ------------------------------------------------------------------------------
+# The compose file in the repository is the one that runs. Nothing is rewritten on
+# the way.
+- name: "{{ stack.name }} | Copy docker-compose.yml"
+  copy:
+    src: "{{ stack.compose }}"
+    dest: "{{ stacks_root }}/{{ stack.name }}/docker-compose.yml"
+    owner: root
+    group: docker
+    mode: "0640"
+
+# Only these lines are managed. Anything else in .env is left as it is.
+- name: "{{ stack.name }} | Set the paths in .env"
+  blockinfile:
+    path: "{{ stacks_root }}/{{ stack.name }}/.env"
+    create: yes
+    owner: root
+    group: docker
+    mode: "0640"
+    marker: "# {mark} PATHS, managed by Ansible"
+    block: |
+      {% for key, value in stack.env.items() %}
+      {{ key }}={{ value }}
+      {% endfor %}
+
+# ------------------------------------------------------------------------------
+# START
+# ------------------------------------------------------------------------------
+- name: "{{ stack.name }} | Check docker-compose.yml"
+  command: docker compose config --quiet
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  changed_when: false
+
+- name: "{{ stack.name }} | Pull images"
+  command: docker compose pull --quiet
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  changed_when: false
+  when: stacks_pull | bool
+
+- name: "{{ stack.name }} | Start"
+  command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ stacks_root }}/{{ stack.name }}"
+  register: stack_up
+  changed_when: stack_up.stderr is search('Created|Started|Recreated')

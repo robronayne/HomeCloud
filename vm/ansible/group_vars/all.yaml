@@ -1,0 +1,153 @@
+---
+# ==============================================================================
+# IDENTITY
+# ==============================================================================
+# The VM is vm.homecloud.internal, and each service is <name>.homecloud.internal.
+# Keep these in step with "vm" in ../../cluster/helm/networking/values.yaml.
+vm_hostname: vm
+domain: homecloud.internal
+
+# Owns the config folders. 1000 matches PUID and PGID in the compose files.
+homecloud_user: homecloud
+homecloud_uid: 1000
+homecloud_gid: 1000
+
+# Public keys allowed to SSH in. Set them in vars/secrets.yaml.
+ssh_authorized_keys: []
+
+# ==============================================================================
+# PATHS
+# ==============================================================================
+# vm/ in this repository, as seen from where the playbook runs
+repo_vm_dir: "{{ playbook_dir | dirname | dirname }}"
+
+# Service settings and databases. On the VM's own disk, which is far faster for
+# small files than the Windows drives.
+config_root: /srv/homecloud
+# One folder per stack, holding its docker-compose.yml and .env
+stacks_root: /opt/homecloud/stacks
+# Generated passwords, readable by root only
+secrets_dir: /etc/homecloud
+state_dir: /var/lib/homecloud
+
+# ==============================================================================
+# MEDIA DISK
+# ==============================================================================
+# Everything the services store on the big drive is in one Linux disk image,
+# D:\homecloud\media.vhdx. Windows attaches it at media_source before the VM starts, and
+# the compose files reach it through media_root. See "The Media Drive" in ../../README.md.
+media_root: /mnt/media
+media_source: /mnt/wsl/media
+# Docker is not started unless these exist, so an unplugged drive can never look like an
+# empty library. ../../wsl/setup_windows.ps1 creates them on a new disk.
+media_required_dirs:
+  - movies
+  - tv
+  - downloads
+  - books
+  - immich/upload
+
+# ==============================================================================
+# DOCKER
+# ==============================================================================
+# WSL picks a new 172.x network for itself on every boot. Docker's default ranges are
+# also 172.x and would sooner or later collide with it, so containers get their own.
+# 10.77.0.x is the Pis, 10.78.x.x is containers here.
+docker_address_pool: 10.78.0.0/16
+docker_address_pool_size: 24
+docker_log_max_size: 10m
+docker_log_max_files: 3
+# Networks that more than one stack joins
+docker_shared_networks:
+  - downloads_network
+
+# ==============================================================================
+# STACKS
+# ==============================================================================
+# The compose files use tags such as "latest". Images that are missing are always
+# fetched. true also fetches newer builds of the ones already here, which upgrades
+# the services: bootstrap.ps1 -AnsibleArgs '-e','stacks_pull=true'
+stacks_pull: false
+
+stacks:
+  - name: movies
+    compose: "{{ repo_vm_dir }}/movies/docker-compose.yml"
+    # The passwords this stack cannot start without, and the file to copy to the VM while
+    # it has none. Git ignores that file. Start from .env.example beside it.
+    env_file: "{{ repo_vm_dir }}/movies/.env"
+    env_secrets: [WIREGUARD_PRIVATE_KEY]
+    env:
+      CONFIG_DIR: "{{ config_root }}/movies"
+      MEDIA_DIR: "{{ media_root }}"
+    dirs:
+      - emby
+      - ombi
+      - sonarr
+      - radarr
+      - prowlarr
+      - qbittorrent
+      - gluetun
+
+  - name: photos
+    compose: "{{ repo_vm_dir }}/photos/docker/docker-compose.yml"
+    env_file: "{{ repo_vm_dir }}/photos/docker/.env"
+    env_secrets: [DB_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+    env:
+      CONFIG_DIR: "{{ config_root }}/photos"
+      MEDIA_DIR: "{{ media_root }}"
+    dirs:
+      - db-backup
+
+# ==============================================================================
+# NAMES
+# ==============================================================================
+# Each of these becomes http://<name>.homecloud.internal, sent to the port the
+# service already publishes. Adding a service means adding a line here and to
+# vm.services in the cluster's networking chart.
+proxy_enabled: true
+proxy_image: caddy:2-alpine
+proxy_services:
+  - { name: emby, port: 8096 }
+  - { name: ombi, port: 5000 }
+  - { name: sonarr, port: 8989 }
+  - { name: radarr, port: 7878 }
+  - { name: prowlarr, port: 9696 }
+  - { name: qbittorrent, port: 8080 }
+  - { name: immich, port: 2283 }
+  - { name: gitea, port: 3000 }
+
+# ==============================================================================
+# TAILSCALE
+# ==============================================================================
+tailscale_enabled: true
+# Tagged devices never have to log in again. The tag has to exist in the tailnet,
+# which the cluster's networking README already sets up.
+tailscale_tags:
+  - tag:homecloud
+# Reach the Pis and the cluster's names
+tailscale_accept_routes: true
+tailscale_accept_dns: true
+# SSH in with your Tailscale login instead of keys. Needs an ssh rule in the tailnet
+# policy, see "Managing the VM from Another Computer" in ../../README.md.
+tailscale_ssh: true
+# How long to wait for you to open the login link, when there is no auth key
+tailscale_login_wait_minutes: 10
+
+# Where the VM looks up names. The first is Windows' own resolver, through WSL. The
+# rest are used if that stops answering.
+dns_upstream:
+  - 10.255.255.254
+  - 1.1.1.1
+  - 9.9.9.9
+
+# ==============================================================================
+# GITEA
+# ==============================================================================
+# A small git server that keeps every version of the settings, so you can see what
+# changed and go back to it. See "Backups" in ../../README.md for what it holds.
+gitea_enabled: true
+gitea_image: gitea/gitea:1
+gitea_port: 3000
+gitea_admin_user: homecloud
+gitea_config_repo: vm-config
+config_history_time: "03:10"

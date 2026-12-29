@@ -1,0 +1,60 @@
+---
+- name: Create the config root
+  file:
+    path: "{{ config_root }}"
+    state: directory
+    owner: "{{ homecloud_uid }}"
+    group: "{{ homecloud_gid }}"
+    mode: "0755"
+
+- name: Create the stacks root
+  file:
+    path: "{{ stacks_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# ------------------------------------------------------------------------------
+# MEDIA DISK
+# ------------------------------------------------------------------------------
+# Windows attaches the disk image at media_source. Without it, that path is an empty
+# folder in memory.
+- name: Check that the media disk is attached
+  command: mountpoint -q {{ media_source }}
+  register: media_attached
+  changed_when: false
+  failed_when: false
+
+- name: Stop if it is not
+  fail:
+    msg: >-
+      {{ media_source }} is not attached. Run vm/scripts/start_servers.ps1 on Windows,
+      which attaches it. Nothing is started against an empty folder.
+  when: media_attached.rc != 0
+
+# systemd turns the fstab entry into mnt-media.mount, which Docker waits for. nofail lets
+# the VM start without the disk, so you can still get in and look. Docker does not.
+- name: Mount the media disk
+  mount:
+    path: "{{ media_root }}"
+    src: "{{ media_source }}"
+    fstype: none
+    opts: bind,nofail
+    state: mounted
+
+- name: Check that the media folders are there
+  stat:
+    path: "{{ media_root }}/{{ item }}"
+  loop: "{{ media_required_dirs }}"
+  register: media_dirs
+
+- name: Stop if the media disk looks wrong
+  fail:
+    msg: >-
+      {{ media_root }}/{{ item.item }} is missing. Is this the right disk? Nothing is
+      started against an empty folder.
+  when: not item.stat.exists
+  loop: "{{ media_dirs.results }}"
+  loop_control:
+    label: "{{ item.item }}"

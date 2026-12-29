@@ -1,0 +1,4 @@
+---
+- name: Reload systemd for Gitea
+  systemd:
+    daemon_reload: yes

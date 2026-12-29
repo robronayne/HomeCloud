@@ -1,11 +1,16 @@
 # =============================================================================
-# Media Stack - Emby + Arr Suite + qBittorrent with ProtonVPN
+# Media Stack - Emby + Arr Suite + qBittorrent behind ProtonVPN
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
+#   CONFIG_DIR  where each service keeps its settings
+#   MEDIA_DIR   the media disk
+# The ProtonVPN key is in .env too, see .env.example.
 # =============================================================================
 # Emby:      http://localhost:8096  - Media server
 # Ombi:      http://localhost:5000  - Request manager (works with Emby)
 # Sonarr:    http://localhost:8989  - TV show library manager
 # Radarr:    http://localhost:7878  - Movie library manager
-# Prowlarr:  http://localhost:9696  - Indexer/source manager
+# Prowlarr:  http://localhost:9696  - Indexer/source manager (via VPN)
 # qBittorrent: http://localhost:8080 - Download client (via VPN)
 # =============================================================================
 
@@ -18,17 +23,19 @@ services:
     container_name: emby
     restart: unless-stopped
     environment:
-      - PUID=1000
-      - PGID=1000
+      # Emby's image reads UID and GID, not PUID and PGID like the others
+      - UID=1000
+      - GID=1000
       - TZ=America/Los_Angeles
     ports:
-      - "8096:8096"   # HTTP
-      - "8920:8920"   # HTTPS
+      - "8096:8096"
     volumes:
-      - ./emby:/config
-      - D:/movies:/mnt/movies
-      - D:/tv:/mnt/tv
-      - D:/downloads:/mnt/downloads
+      - ${CONFIG_DIR:?}/emby:/config
+      - ${MEDIA_DIR:?}/movies:/mnt/movies
+      - ${MEDIA_DIR:?}/tv:/mnt/tv
+      - ${MEDIA_DIR:?}/downloads:/mnt/downloads
+    # A transcode is the one thing here that can take all the memory
+    mem_limit: 2g
 
   # ---------------------------------------------------------------------------
   # Ombi - Request Manager (Emby-compatible alternative to Jellyseerr)
@@ -44,7 +51,10 @@ services:
     ports:
       - "5000:3579"
     volumes:
-      - ./ombi:/config
+      - ${CONFIG_DIR:?}/ombi:/config
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
   # Sonarr - TV Show Library Manager
@@ -60,9 +70,12 @@ services:
     ports:
       - "8989:8989"
     volumes:
-      - ./sonarr:/config
-      - D:/tv:/tv
-      - D:/downloads:/downloads
+      - ${CONFIG_DIR:?}/sonarr:/config
+      - ${MEDIA_DIR:?}/tv:/tv
+      - ${MEDIA_DIR:?}/downloads:/downloads
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
   # Radarr - Movie Library Manager
@@ -78,36 +91,22 @@ services:
     ports:
       - "7878:7878"
     volumes:
-      - ./radarr:/config
-      - D:/movies:/movies
-      - D:/downloads:/downloads
+      - ${CONFIG_DIR:?}/radarr:/config
+      - ${MEDIA_DIR:?}/movies:/movies
+      - ${MEDIA_DIR:?}/downloads:/downloads
+    networks:
+      - default
+      - downloads_network
 
   # ---------------------------------------------------------------------------
-  # Prowlarr - Indexer/Source Manager
+  # Gluetun - VPN for Prowlarr and qBittorrent
   # ---------------------------------------------------------------------------
-  prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
-    container_name: prowlarr
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
-    ports:
-      - "9696:9696"
-    volumes:
-      - ./prowlarr:/config
-
-  # ---------------------------------------------------------------------------
-  # qBittorrent with ProtonVPN - Download Client (all traffic through VPN)
-  # ---------------------------------------------------------------------------
-  # NOTE: You need to set these environment variables in a .env file:
-  #   PROTONVPN_USERNAME=your_openvpn_username
-  #   PROTONVPN_PASSWORD=your_openvpn_password
-  # Get OpenVPN credentials from: https://account.protonvpn.com/account#openvpn
-  # ---------------------------------------------------------------------------
+  # Those two have no network of their own, only this one. Gluetun's firewall lets
+  # nothing out except through the VPN, so if it drops, they are offline.
   gluetun:
-    image: qmcgaw/gluetun:latest
+    # Pinned: v3.41.4 does not connect to ProtonVPN. Keep in step with the cluster's
+    # gluetun chart
+    image: qmcgaw/gluetun:v3.41.3
     container_name: gluetun
     restart: unless-stopped
     cap_add:
@@ -116,29 +115,67 @@ services:
       - /dev/net/tun:/dev/net/tun
     environment:
       - VPN_SERVICE_PROVIDER=protonvpn
-      - OPENVPN_USER=${PROTONVPN_USERNAME}
-      - OPENVPN_PASSWORD=${PROTONVPN_PASSWORD}
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY:?}
       - SERVER_COUNTRIES=United States
+      # WSL's network carries at most 1360 bytes, and the VPN adds 60 to each packet.
+      # Larger ones vanish: connections open, then hang.
+      - WIREGUARD_MTU=1280
       - TZ=America/Los_Angeles
     ports:
-      - "8080:8080"   # qBittorrent Web UI
-      - "6881:6881"   # qBittorrent TCP
-      - "6881:6881/udp" # qBittorrent UDP
+      - "9696:9696"   # Prowlarr
+      - "8080:8080"   # qBittorrent
     volumes:
-      - ./gluetun:/gluetun
+      - ${CONFIG_DIR:?}/gluetun:/gluetun
+    networks:
+      default:
+        # So Sonarr and Radarr find them by their own names
+        aliases:
+          - prowlarr
+          - qbittorrent
 
+  # ---------------------------------------------------------------------------
+  # Prowlarr - Indexer/Source Manager (all traffic through the VPN)
+  # ---------------------------------------------------------------------------
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:?}/prowlarr:/config
+
+  # ---------------------------------------------------------------------------
+  # qBittorrent - Download Client (all traffic through the VPN)
+  # ---------------------------------------------------------------------------
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
     restart: unless-stopped
-    network_mode: "service:gluetun"  # Route ALL traffic through VPN
+    network_mode: "service:gluetun"
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
+        restart: true
     environment:
       - PUID=1000
       - PGID=1000
       - TZ=America/Los_Angeles
       - WEBUI_PORT=8080
     volumes:
-      - ./qbittorrent:/config
-      - D:/downloads:/downloads
+      - ${CONFIG_DIR:?}/qbittorrent:/config
+      - ${MEDIA_DIR:?}/downloads:/downloads
+    mem_limit: 1g
+
+# Lets containers in other stacks reach these. Ansible creates it.
+networks:
+  downloads_network:
+    external: true

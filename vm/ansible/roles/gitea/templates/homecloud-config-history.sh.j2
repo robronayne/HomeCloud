@@ -1,0 +1,102 @@
+#!/bin/bash
+# Managed by Ansible, in vm/ansible/roles/gitea.
+#
+# Commits the settings of every service to the Gitea on this VM. Run each night by
+# homecloud-config-history.timer, or by hand, with a message if you like:
+#   sudo homecloud-config-history "Before upgrading Sonarr"
+#
+#   config/     text settings, copied from {{ config_root }}
+#   stacks/     docker-compose.yml, .env and Caddyfile of every stack
+#   databases/  each SQLite database as SQL text. Sonarr, Radarr, Prowlarr, Ombi and
+#               Emby keep most of their settings there
+#
+# Immich's PostgreSQL is not here. Its own sidecars dump it and send it to Glacier.
+#
+# The repository is private, and holds API keys and passwords in plain text, the
+# same as the files it is copied from.
+set -euo pipefail
+
+CONFIG_ROOT="{{ config_root }}"
+STACKS_ROOT="{{ stacks_root }}"
+WORK="{{ state_dir }}/config-history"
+REMOTE="http://{{ gitea_admin_user }}:$(cat "{{ secrets_dir }}/gitea-admin.password")@127.0.0.1:{{ gitea_port }}/{{ gitea_admin_user }}/{{ gitea_config_repo }}.git"
+MESSAGE="${1:-Settings on $(date '+%Y-%m-%d %H:%M')}"
+
+if [[ ! -d "$WORK/.git" ]]; then
+  mkdir -p "$WORK"
+  git init --quiet --initial-branch main "$WORK"
+fi
+chmod 700 "$WORK"
+cd "$WORK"
+git config user.name "HomeCloud VM"
+git config user.email "{{ vm_hostname }}@{{ domain }}"
+mkdir -p config stacks databases
+
+# ------------------------------------------------------------------------------
+# Text files
+# ------------------------------------------------------------------------------
+# Folders that hold nothing worth a diff, then the kinds of file that do
+copy_text() {
+  rsync --archive --delete --delete-excluded --prune-empty-dirs --max-size=512k \
+    "${@:3}" --exclude='postgres/' --exclude='redis/' \
+    --exclude='logs/' --exclude='Logs/' --exclude='cache/' --exclude='metadata/' \
+    --exclude='transcoding-temp/' --exclude='plugins/' --exclude='Sentry/' \
+    --exclude='asp/' --exclude='.aspnet/' --exclude='Definitions/' --exclude='Backups/' \
+    --exclude='db-backup/' --exclude='MediaCover/' \
+    --include='*/' \
+    --include='*.xml' --include='*.json' --include='*.yml' --include='*.yaml' \
+    --include='*.conf' --include='*.ini' --include='*.toml' --include='*.txt' \
+    --include='.env' --include='Caddyfile' \
+    --exclude='*' \
+    "$1/" "$2/"
+}
+# Gitea's own data would be a repository inside itself
+copy_text "$CONFIG_ROOT" config --exclude='/gitea/'
+copy_text "$STACKS_ROOT" stacks
+
+# ------------------------------------------------------------------------------
+# Databases
+# ------------------------------------------------------------------------------
+# SQL text instead of the file itself: it is consistent while the service runs, and
+# git stores only the lines that changed.
+status=0
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+
+while IFS= read -r -d '' db; do
+  name="${db#"$CONFIG_ROOT"/}.sql"
+  mkdir -p "$staging/$(dirname "$name")"
+  # As the owner of the database, so SQLite never leaves files behind that the
+  # service cannot open
+  if setpriv --reuid "$(stat -c %u "$db")" --regid "$(stat -c %g "$db")" --clear-groups \
+       sqlite3 -cmd ".timeout 15000" "$db" .dump > "$staging/$name" &&
+     [[ "$(tail -n 1 "$staging/$name")" == "COMMIT;" ]]; then
+    continue
+  fi
+  echo "Could not dump $db. Keeping the last good copy." >&2
+  rm -f "$staging/$name"
+  [[ -f "databases/$name" ]] && cp "databases/$name" "$staging/$name"
+  status=1
+done < <(find "$CONFIG_ROOT" -type f -name '*.db' -size +0 \
+           -not -name 'logs.db' -not -name 'activitylog.db' \
+           -not -path "$CONFIG_ROOT/gitea/*" -not -path '*/postgres/*' \
+           -not -path '*/logs/*' -not -path '*/cache/*' -not -path '*/Backups/*' -print0)
+rsync --recursive --checksum --delete "$staging/" databases/
+
+# ------------------------------------------------------------------------------
+# Commit
+# ------------------------------------------------------------------------------
+git add --all
+if git diff --cached --quiet; then
+  echo "nothing changed"
+else
+  git commit --quiet --message "$MESSAGE"
+  echo "committed $(git rev-parse --short HEAD)"
+  git gc --quiet
+fi
+
+# Push even when nothing changed, in case an earlier push failed
+if git rev-parse --verify --quiet HEAD >/dev/null; then
+  git push --quiet "$REMOTE" HEAD:main
+fi
+exit "$status"

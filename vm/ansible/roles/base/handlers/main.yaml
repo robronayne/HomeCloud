@@ -1,0 +1,26 @@
+---
+# WSL reads /etc/wsl.conf only when the distro starts, and a distro cannot restart
+# itself. bootstrap.ps1 looks for this file and restarts it from Windows.
+- name: Flag that WSL needs a restart
+  file:
+    path: "{{ state_dir }}/wsl-restart-needed"
+    state: touch
+    mode: "0644"
+
+- name: Restart systemd-resolved
+  systemd:
+    name: systemd-resolved
+    state: restarted
+
+- name: Restart SSH
+  systemd:
+    name: ssh
+    state: restarted
+
+- name: Reload sysctl
+  command: sysctl --system
+
+- name: Restart journald
+  systemd:
+    name: systemd-journald
+    state: restarted

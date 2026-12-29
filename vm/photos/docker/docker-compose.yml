@@ -1,8 +1,12 @@
 # =============================================================================
 # Immich Docker Compose - Local Server with Cold Storage Backup
 # =============================================================================
-# Primary storage: D: drive (Cloud SSD) at D:\immich\upload
+# Primary storage: immich/upload on the media disk
 # Backup: Daily sync to Glacier Deep Archive (2 regions)
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
+#   CONFIG_DIR  database, cache and dumps
+#   MEDIA_DIR   the media disk
 # =============================================================================
 
 name: immich
@@ -15,7 +19,7 @@ services:
     container_name: immich_server
     image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
     volumes:
-      - D:/immich/upload:/usr/src/app/upload
+      - ${MEDIA_DIR:?}/immich/upload:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
@@ -25,6 +29,8 @@ services:
       - redis
       - database
     restart: always
+    # Video transcodes and big imports are the peaks
+    mem_limit: 2g
 
   # ---------------------------------------------------------------------------
   # PostgreSQL Database
@@ -37,7 +43,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_DB: ${DB_DATABASE_NAME:-immich}
     volumes:
-      - ./postgres:/var/lib/postgresql/data
+      - ${CONFIG_DIR:?}/postgres:/var/lib/postgresql/data
     restart: always
 
   # ---------------------------------------------------------------------------
@@ -47,7 +53,7 @@ services:
     container_name: immich_redis
     image: redis:6.2-alpine
     volumes:
-      - ./redis:/data
+      - ${CONFIG_DIR:?}/redis:/data
     restart: always
 
   # ---------------------------------------------------------------------------
@@ -58,8 +64,8 @@ services:
     container_name: immich_s3_sync
     image: alpine:latest
     volumes:
-      - D:/immich/upload:/upload:ro
-      - ./db-backup:/db-backup
+      - ${MEDIA_DIR:?}/immich/upload:/upload:ro
+      - ${CONFIG_DIR:?}/db-backup:/db-backup
     environment:
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -116,7 +122,7 @@ services:
     container_name: immich_db_backup
     image: postgres:14-alpine
     volumes:
-      - ./db-backup:/db-backup
+      - ${CONFIG_DIR:?}/db-backup:/db-backup
     environment:
       - PGPASSWORD=${DB_PASSWORD}
       - TZ=America/Los_Angeles

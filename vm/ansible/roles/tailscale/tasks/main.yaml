@@ -1,0 +1,139 @@
+---
+- name: Download Tailscale GPG key
+  get_url:
+    url: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+
+- name: Add Tailscale APT repository
+  apt_repository:
+    repo: >-
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+      https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} main
+    state: present
+    filename: tailscale
+
+- name: Install Tailscale
+  apt:
+    name: tailscale
+    state: present
+
+- name: Enable and start Tailscale
+  systemd:
+    name: tailscaled
+    enabled: yes
+    state: started
+
+- name: Read the Tailscale state
+  command: tailscale status --json
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+
+- name: Work out what is needed
+  set_fact:
+    tailscale_running: "{{ (tailscale_status.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running' }}"
+    tailscale_settings:
+      - "--hostname={{ vm_hostname }}"
+      - "--accept-routes={{ tailscale_accept_routes | lower }}"
+      - "--accept-dns={{ tailscale_accept_dns | lower }}"
+      - "--ssh={{ tailscale_ssh | lower }}"
+
+# ------------------------------------------------------------------------------
+# FIRST LOGIN
+# ------------------------------------------------------------------------------
+- name: Join the tailnet with the auth key
+  command: >-
+    tailscale up --authkey={{ tailscale_authkey }}
+    --advertise-tags={{ tailscale_tags | join(',') }}
+    {{ tailscale_settings | join(' ') }}
+  no_log: true
+  when:
+    - not tailscale_running | bool
+    - tailscale_authkey is defined
+
+- name: Join the tailnet with a login link
+  when:
+    - not tailscale_running | bool
+    - tailscale_authkey is not defined
+  block:
+    # "tailscale up" waits for the login, so it runs in the background
+    - name: Ask Tailscale for a login link
+      command: >-
+        tailscale up --timeout={{ tailscale_login_wait_minutes }}m
+        --advertise-tags={{ tailscale_tags | join(',') }}
+        {{ tailscale_settings | join(' ') }}
+      async: "{{ (tailscale_login_wait_minutes | int) * 60 + 30 }}"
+      poll: 0
+      changed_when: true
+
+    - name: Wait for the login link
+      command: tailscale status --json
+      register: tailscale_waiting
+      changed_when: false
+      failed_when: false
+      until: (tailscale_waiting.stdout | default('{}', true) | from_json).AuthURL | default('') | length > 0
+      retries: 15
+      delay: 2
+
+    - name: Show the login link
+      debug:
+        msg: >-
+          Open this link and sign in to add the VM to your tailnet:
+          {{ (tailscale_waiting.stdout | from_json).AuthURL }}
+
+    # Not signing in must never stop the services from starting, so this may give up
+    - name: Wait for you to sign in
+      command: tailscale status --json
+      register: tailscale_joined
+      changed_when: false
+      until: (tailscale_joined.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running'
+      retries: "{{ (tailscale_login_wait_minutes | int) * 6 }}"
+      delay: 10
+      ignore_errors: true
+
+# ------------------------------------------------------------------------------
+# ON THE TAILNET
+# ------------------------------------------------------------------------------
+- name: Read the Tailscale state again
+  command: tailscale status --json
+  register: tailscale_final
+  changed_when: false
+  failed_when: false
+
+- name: Note whether the VM is on the tailnet
+  set_fact:
+    tailscale_running: "{{ (tailscale_final.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running' }}"
+
+- name: Say so if it is not
+  debug:
+    msg: >-
+      The VM is not on the tailnet yet. Everything else carries on. Run this again
+      with --tags tailscale and open the login link, or set tailscale_authkey.
+  when: not tailscale_running | bool
+
+- name: Finish the Tailscale setup
+  when: tailscale_running | bool
+  block:
+    - name: Keep the Tailscale settings in step
+      command: "tailscale set {{ tailscale_settings | join(' ') }}"
+      changed_when: false
+
+    - name: Read the VM's Tailscale address
+      command: tailscale ip -4
+      register: tailscale_ip
+      changed_when: false
+
+    - name: Save the address for the other roles
+      copy:
+        dest: "{{ state_dir }}/tailscale-ip"
+        content: "{{ tailscale_ip.stdout | trim }}\n"
+        mode: "0644"
+
+    - name: Show the address
+      debug:
+        msg: >-
+          The VM is {{ tailscale_ip.stdout | trim }} on the tailnet. For the
+          {{ domain }} names to work, set vm.address to it in
+          cluster/helm/networking/values.yaml.

@@ -1,0 +1,132 @@
+---
+- name: Install base packages
+  apt:
+    name:
+      - ca-certificates
+      - curl
+      - git
+      - gnupg
+      - htop
+      - jq
+      - openssh-server
+      - rsync
+      - sqlite3
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Create folders for secrets and state
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ secrets_dir }}", mode: "0700" }
+    - { path: "{{ state_dir }}", mode: "0755" }
+
+# ------------------------------------------------------------------------------
+# WSL
+# ------------------------------------------------------------------------------
+- name: Configure WSL for this distro
+  template:
+    src: wsl.conf.j2
+    dest: /etc/wsl.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Flag that WSL needs a restart
+
+# ------------------------------------------------------------------------------
+# DNS
+# ------------------------------------------------------------------------------
+# WSL normally writes /etc/resolv.conf itself. Handing it to systemd-resolved lets
+# Tailscale add the homecloud.internal names beside the normal ones.
+- name: Create the systemd-resolved settings folder
+  file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Tell systemd-resolved where to look names up
+  copy:
+    dest: /etc/systemd/resolved.conf.d/homecloud.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Resolve]
+      DNS={{ dns_upstream | join(' ') }}
+  notify: Restart systemd-resolved
+
+- name: Enable systemd-resolved
+  systemd:
+    name: systemd-resolved
+    enabled: yes
+    state: started
+
+- name: Apply DNS settings before anything needs a name
+  meta: flush_handlers
+
+- name: Point /etc/resolv.conf at systemd-resolved
+  file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: yes
+
+# ------------------------------------------------------------------------------
+# SSH
+# ------------------------------------------------------------------------------
+- name: Allow SSH with keys only
+  copy:
+    dest: /etc/ssh/sshd_config.d/10-homecloud.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  notify: Restart SSH
+
+- name: Enable SSH
+  systemd:
+    name: ssh
+    enabled: yes
+    state: started
+
+- name: Add SSH keys for {{ homecloud_user }}
+  authorized_key:
+    user: "{{ homecloud_user }}"
+    key: "{{ item }}"
+  loop: "{{ ssh_authorized_keys }}"
+
+# ------------------------------------------------------------------------------
+# TUNING
+# ------------------------------------------------------------------------------
+# Emby, Sonarr and Radarr each watch every library folder for changes
+- name: Raise the file watch limits
+  copy:
+    dest: /etc/sysctl.d/60-homecloud.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      fs.inotify.max_user_watches = 524288
+      fs.inotify.max_user_instances = 1024
+  notify: Reload sysctl
+
+- name: Create the journald settings folder
+  file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Cap the size of the system log
+  copy:
+    dest: /etc/systemd/journald.conf.d/homecloud.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Journal]
+      SystemMaxUse=200M
+  notify: Restart journald

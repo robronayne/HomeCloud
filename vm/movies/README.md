@@ -1,6 +1,6 @@
 # Media Stack - Emby + Arr Suite
 
-Self-hosted media server with automated library management and privacy-focused download client.
+Self-hosted media server with automated library management. Runs in the [WSL VM](../README.md).
 
 > **⚠️ Legal Notice**  
 > This stack is designed for managing legally obtained media content. Users must ensure compliance with all applicable copyright laws and terms of service. Legitimate use cases include:
@@ -8,8 +8,6 @@ Self-hosted media server with automated library management and privacy-focused d
 > - Downloading content from legal sources (public domain, Creative Commons)
 > - Organizing media you own physical copies of
 > - Accessing content through legitimate subscription services
->
-> The VPN component is provided for privacy protection, not to facilitate illegal activity.
 
 ## Architecture
 
@@ -23,24 +21,20 @@ Self-hosted media server with automated library management and privacy-focused d
      library"         Manager)        Management)        Sources)
                                            │
                                            ▼
-                                    ┌─────────────┐
-                                    │  Gluetun    │◄── ProtonVPN
-                                    │  (VPN)      │
-                                    └──────┬──────┘
-                                           │
-                                    ┌──────▼──────┐
-                                    │ qBittorrent │
-                                    │ (Downloads) │
-                                    └──────┬──────┘
+                                    qBittorrent
                                            │
                                            ▼
-                                    D:/movies or D:/tv
+                                    media drive: movies or tv
                                            │
                                            ▼
                                     ┌─────────────┐
                                     │    Emby     │
                                     │   :8096     │
                                     └─────────────┘
+
+    Prowlarr ─────┐
+                  ├──► Gluetun ──► ProtonVPN ──► internet
+    qBittorrent ──┘
 ```
 
 ## Services
@@ -51,14 +45,34 @@ Self-hosted media server with automated library management and privacy-focused d
 | Ombi | 5000 | Request manager |
 | Sonarr | 8989 | TV show library manager |
 | Radarr | 7878 | Movie library manager |
-| Prowlarr | 9696 | Indexer/source manager |
-| qBittorrent | 8080 | Download client (BitTorrent) |
+| Prowlarr | 9696 | Indexer/source manager, through the VPN |
+| qBittorrent | 8080 | Download client, through the VPN |
+| Gluetun | | Holds the ProtonVPN connection |
+
+### What Goes Through the VPN
+
+- **Prowlarr and qBittorrent** have no network of their own, only Gluetun's. Its firewall lets nothing out except through ProtonVPN, so if the VPN drops, they are offline.
+- **Sonarr and Radarr search through Prowlarr**, so their searches use the VPN too. Add indexers in Prowlarr only: one added in Sonarr or Radarr itself would skip the VPN. Their posters and episode lists come over the normal connection.
+- **Emby and Ombi** use the normal connection.
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and add ProtonVPN OpenVPN credentials
-2. Create downloads directory: `New-Item -ItemType Directory -Force -Path "D:\downloads"`
-3. Start: `docker compose up -d`
+1. Create a WireGuard key at https://account.proton.me/u/0/vpn/WireGuard for platform **GNU/Linux**. Use a separate key from the cluster's. Note its expiry date: the VPN stops working then
+2. Copy `.env.example` to `.env` and paste the `PrivateKey` value into it. Git ignores the file
+3. Deploy: see [Building the VM](../README.md#building-the-vm). Ansible copies the key to the VM the first time
+
+To check that the VPN works, run these in the VM. The two addresses must differ:
+
+```bash
+docker exec qbittorrent curl -s https://ipinfo.io/ip    # ProtonVPN's
+curl -s https://ipinfo.io/ip                            # yours
+```
+
+To replace an expired key, edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there.
+
+The steps below set up each service the first time.
+
+The links work on the PC. From another device on the tailnet, use the names, such as `http://emby.homecloud.internal`.
 
 ## Configuration Guide
 
@@ -74,14 +88,10 @@ Self-hosted media server with automated library management and privacy-focused d
 
 ### Step 2: qBittorrent - Download Client
 
-1. Open http://localhost:8080
-2. Check container logs for temporary password:
-   ```powershell
-   docker logs qbittorrent --tail 20
-   ```
-3. Look for: `The WebUI administrator password... temporary password is: XXXXXX`
-4. Login with **admin** / **[temp password]**
-5. **Change password immediately**: Options → Web UI → Authentication → Save
+1. In the VM, find the temporary password: `docker logs qbittorrent | grep password`
+2. Open http://localhost:8080 and log in as `admin` with it
+3. Set your own under **Options** → **Web UI** → **Authentication**. Until you do, it changes at every restart
+4. Under **Options** → **Advanced** → **Network interface**, choose `tun0`. qBittorrent then uses only the VPN, even in the first moment after a restart
 
 ### Step 3: Prowlarr - Configure Indexers
 
@@ -98,12 +108,11 @@ Self-hosted media server with automated library management and privacy-focused d
 
 1. Open http://localhost:8989
 2. **Settings** → **General** → Copy **API Key** (save for later)
-3. If it says "restart required", run: `docker restart sonarr`
+3. If it says "restart required", run in the VM: `docker restart sonarr`
 4. **Settings** → **Download Clients** → **+ Add** → **qBittorrent**:
-   - Host: `gluetun`
+   - Host: `qbittorrent`
    - Port: `8080`
-   - Username: `admin`
-   - Password: (your qBittorrent password)
+   - Username and password: from Step 2
    - Category: `tv-sonarr`
    - Click **Test** → **Save**
 5. **Settings** → **Media Management** → **Root Folders**
@@ -113,18 +122,15 @@ Self-hosted media server with automated library management and privacy-focused d
 
 1. Open http://localhost:7878
 2. **Settings** → **General** → Copy **API Key** (save for later)
-3. If it says "restart required", run: `docker restart radarr`
+3. If it says "restart required", run in the VM: `docker restart radarr`
 4. **Settings** → **Download Clients** → **+ Add** → **qBittorrent**:
-   - Host: `gluetun`
+   - Host: `qbittorrent`
    - Port: `8080`
-   - Username: `admin`
-   - Password: (your qBittorrent password)
+   - Username and password: from Step 2
    - Category: `movies-radarr`
    - Click **Test** → **Save**
 5. **Settings** → **Media Management** → **Root Folders**
 6. **Add Root Folder** → Enter: `/movies` → **Save**
-
-> **Note:** Use `gluetun` as host since qBittorrent uses Gluetun's network
 
 ### Step 6: Prowlarr - Connect to Sonarr/Radarr
 
@@ -192,7 +198,18 @@ Self-hosted media server with automated library management and privacy-focused d
 
 ## Storage
 
-- **Movies**: `D:/movies`
-- **TV Shows**: `D:/tv`
-- **Downloads**: `D:/downloads`
-- **Config**: `./` (local to this directory)
+- **Movies**: `/mnt/media/movies`
+- **TV Shows**: `/mnt/media/tv`
+- **Downloads**: `/mnt/media/downloads`
+- **Settings**: `/srv/homecloud/movies`, on the VM's own disk
+
+From Windows, the media is at `\\wsl.localhost\homecloud-vm\mnt\media`. See [The Media Drive](../README.md#the-media-drive).
+
+## Troubleshooting
+
+```bash
+docker logs gluetun          # in the VM
+```
+
+- **Prowlarr and qBittorrent do not open**: Gluetun is not running. Run `docker compose up -d` in `/opt/homecloud/stacks/movies`
+- **They open but reach nothing**: the VPN is down, or its key expired

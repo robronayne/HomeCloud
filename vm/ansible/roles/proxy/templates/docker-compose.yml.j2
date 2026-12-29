@@ -1,0 +1,21 @@
+# Managed by Ansible, in vm/ansible/roles/proxy
+name: proxy
+
+services:
+  caddy:
+    image: {{ proxy_image }}
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      # The folder, not the file, so a rewritten Caddyfile is seen
+      - ./conf:/etc/caddy:ro
+      - caddy_data:/data
+    # Services are reached on the ports they publish on the VM
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 128m
+
+volumes:
+  caddy_data:

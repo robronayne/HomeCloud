@@ -1,0 +1,30 @@
+---
+# Everything the VM needs, in order. Run one part with --tags, such as --tags stacks.
+- name: Configure the HomeCloud VM
+  hosts: wsl
+  become: true
+
+  pre_tasks:
+    - name: Load optional secrets
+      include_vars: "{{ playbook_dir }}/../vars/secrets.yaml"
+      when: (playbook_dir + '/../vars/secrets.yaml') is file
+      tags: always
+
+  roles:
+    - role: base
+      tags: base
+    - role: storage
+      tags: storage
+    - role: docker
+      tags: docker
+    - role: tailscale
+      tags: tailscale
+      when: tailscale_enabled | bool
+    - role: stacks
+      tags: stacks
+    - role: gitea
+      tags: gitea
+      when: gitea_enabled | bool
+    - role: proxy
+      tags: proxy
+      when: proxy_enabled | bool
