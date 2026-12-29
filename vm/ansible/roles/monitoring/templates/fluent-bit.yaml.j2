@@ -18,15 +18,6 @@ pipeline:
       # Stops reading while Loki is down, and continues from the same place
       mem_buf_limit: 8MB
 
-    # Immich's PostgreSQL writes to files of its own
-    - name: tail
-      tag: immich-postgres
-      path: {{ config_root }}/photos/postgres/log/*.log
-      db: /var/lib/fluent-bit/immich-postgres.db
-      read_from_head: false
-      skip_long_lines: true
-      mem_buf_limit: 8MB
-
     - name: systemd
       tag: host
       path: /var/log/journal
@@ -46,12 +37,8 @@ pipeline:
       script: /etc/fluent-bit/tidy.lua
       call: tidy_docker
 
-    - name: modify
-      match: immich-postgres
-      add: service immich
-
     - name: lua
-      match_regex: ^(immich-postgres|host)$
+      match: host
       script: /etc/fluent-bit/tidy.lua
       call: tidy_host
 

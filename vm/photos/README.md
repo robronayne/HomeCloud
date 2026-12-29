@@ -219,12 +219,22 @@ aws s3 sync s3://YOUR_BUCKET/upload /mnt/media/immich/upload
 docker compose up -d
 ```
 
+### Restoring the Database
+
+A dump needs a database image with the same search extension it was made with. The one in `docker-compose.yml` has both: VectorChord, and pgvecto.rs, which Immich used before. So it restores older and newer dumps.
+
 ### Restore Costs
 
 | Tier | Time | Cost (100GB) |
 |------|------|--------------|
 | **Bulk** | 12-48 hrs | ~$0.25 |
 | **Standard** | 3-5 hrs | ~$2.00 |
+
+---
+
+## Upgrading Immich
+
+Read the [release notes](https://github.com/immich-app/immich/releases) first, then see [Upgrading the Services](../README.md#upgrading-the-services). **Never go below 1.133.0**: older versions cannot use a database that has moved to VectorChord.
 
 ---
 
