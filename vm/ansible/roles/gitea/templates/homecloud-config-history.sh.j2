@@ -10,7 +10,11 @@
 #   databases/  each SQLite database as SQL text. Sonarr, Radarr, Prowlarr, Ombi and
 #               Emby keep most of their settings there
 #
-# Immich's PostgreSQL is not here. Its own sidecars dump it and send it to Glacier.
+# Immich's PostgreSQL is not here. Its own sidecars dump it and send it to Glacier. Nor
+# are Paperless's documents or Actual's budgets.
+#
+# The services note the time of everything they do, all day long. A night where nothing
+# but those times changed gets no commit.
 #
 # The repository is private, and holds API keys and passwords in plain text, the
 # same as the files it is copied from.
@@ -43,6 +47,8 @@ copy_text() {
     --exclude='transcoding-temp/' --exclude='plugins/' --exclude='Sentry/' \
     --exclude='asp/' --exclude='.aspnet/' --exclude='Definitions/' --exclude='Backups/' \
     --exclude='db-backup/' --exclude='MediaCover/' \
+    --exclude='/movies/bazarr/config/releases.txt' \
+    --exclude='/movies/bazarr/config/announcements.json' \
     --include='*/' \
     --include='*.xml' --include='*.json' --include='*.yml' --include='*.yaml' \
     --include='*.conf' --include='*.ini' --include='*.toml' --include='*.txt' \
@@ -50,8 +56,9 @@ copy_text() {
     --exclude='*' \
     "$1/" "$2/"
 }
-# Gitea's own data would be a repository inside itself
-copy_text "$CONFIG_ROOT" config --exclude='/gitea/'
+# Gitea's own data would be a repository inside itself. Paperless keeps documents there,
+# and some of those are text files.
+copy_text "$CONFIG_ROOT" config --exclude='/gitea/' --exclude='/paperless/'
 copy_text "$STACKS_ROOT" stacks
 
 # ------------------------------------------------------------------------------
@@ -59,6 +66,10 @@ copy_text "$STACKS_ROOT" stacks
 # ------------------------------------------------------------------------------
 # SQL text instead of the file itself: it is consistent while the service runs, and
 # git stores only the lines that changed.
+#
+# Without these tables, which each service fills again by itself: what Sonarr and the
+# others ran lately and will run next, and Sonarr's list of alternative names.
+REFILLED='^INSERT INTO "?(sqlite_sequence"? VALUES\(.)?(Commands|ScheduledTasks|SceneMappings)\b'
 status=0
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
@@ -69,7 +80,7 @@ while IFS= read -r -d '' db; do
   # As the owner of the database, so SQLite never leaves files behind that the
   # service cannot open
   if setpriv --reuid "$(stat -c %u "$db")" --regid "$(stat -c %g "$db")" --clear-groups \
-       sqlite3 -cmd ".timeout 15000" "$db" .dump > "$staging/$name" &&
+       sqlite3 -cmd ".timeout 15000" "$db" .dump | grep --text -vE "$REFILLED" > "$staging/$name" &&
      [[ "$(tail -n 1 "$staging/$name")" == "COMMIT;" ]]; then
     continue
   fi
@@ -78,7 +89,8 @@ while IFS= read -r -d '' db; do
   [[ -f "databases/$name" ]] && cp "databases/$name" "$staging/$name"
   status=1
 done < <(find "$CONFIG_ROOT" -type f -name '*.db' -size +0 \
-           -not -name 'logs.db' -not -name 'activitylog.db' \
+           -not -name 'logs.db' -not -name 'activitylog.db' -not -name 'cache.db' \
+           -not -path "$CONFIG_ROOT/paperless/*" \
            -not -path "$CONFIG_ROOT/gitea/*" -not -path '*/postgres/*' \
            -not -path '*/logs/*' -not -path '*/cache/*' -not -path '*/Backups/*' -print0)
 rsync --recursive --checksum --delete "$staging/" databases/
@@ -86,9 +98,22 @@ rsync --recursive --checksum --delete "$staging/" databases/
 # ------------------------------------------------------------------------------
 # Commit
 # ------------------------------------------------------------------------------
+# True when the lines that went and the lines that came are the same but for dates
+only_times_changed() {
+  local time='[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2})?(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?'
+  [[ -z "$(git diff --cached --no-renames --diff-filter=AD --name-only)" ]] || return 1
+  git diff --cached --no-renames --unified=0 --text | grep --text -vE '^(\+\+\+|---) ' > "$staging/changes"
+  cmp --silent \
+    <(sed -nE "s/^-//; t keep; d; :keep; s/$time/TIME/g; p" "$staging/changes" | sort) \
+    <(sed -nE "s/^\+//; t keep; d; :keep; s/$time/TIME/g; p" "$staging/changes" | sort)
+}
+
 git add --all
 if git diff --cached --quiet; then
   echo "nothing changed"
+elif only_times_changed; then
+  git reset --quiet
+  echo "nothing changed but times"
 else
   git commit --quiet --message "$MESSAGE"
   echo "committed $(git rev-parse --short HEAD)"
