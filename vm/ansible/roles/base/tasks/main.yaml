@@ -105,7 +105,8 @@
 # TUNING
 # ------------------------------------------------------------------------------
 # Emby, Sonarr and Radarr each watch every library folder for changes
-- name: Raise the file watch limits
+# Redis saves from a copy of itself, which needs overcommit when memory is low
+- name: Set the kernel limits
   copy:
     dest: /etc/sysctl.d/60-homecloud.conf
     mode: "0644"
@@ -113,6 +114,7 @@
       # Managed by Ansible
       fs.inotify.max_user_watches = 524288
       fs.inotify.max_user_instances = 1024
+      vm.overcommit_memory = 1
   notify: Reload sysctl
 
 - name: Create the journald settings folder
