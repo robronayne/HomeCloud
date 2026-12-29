@@ -23,6 +23,7 @@ local SERVICE_NAMES = {
 local NOISE = {
   "No files matching import glob pattern: /etc/coredns/custom/",
   "netstack: UDP session between",  -- Tailscale, for every DNS lookup
+  "has no episode number. Skipping.",  -- Ombi, for every extra and special in Emby
 }
 
 local function clean(text)
@@ -154,8 +155,16 @@ end
 
 function tidy_docker(tag, timestamp, record)
   local text = clean(record.log or "")
-  if is_noise(text) then return -1, 0, 0 end
   local container = find_container(record.file or "")
+  -- Ombi writes the level and the message on two lines. This makes them one
+  if text:find("^%l%l%l%l: [%w%._]+%[%d+%]$") then
+    container.header = text
+    return -1, 0, 0
+  elseif container.header then
+    if text:find("^%s") then text = container.header .. " " .. text:gsub("^%s+", "") end
+    container.header = nil
+  end
+  if is_noise(text) then return -1, 0, 0 end
   local level = find_docker_level(text)
   if level then
     container.level = level
