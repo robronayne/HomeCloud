@@ -2,7 +2,9 @@
 
 [Paperless](https://docs.paperless-ngx.com/) reads the text of scanned documents, so you can search and tag them. Runs in the [WSL VM](../README.md).
 
-Open **http://paperless.homecloud.internal**. The login is `paperless-login` in Vaultwarden.
+Open **https://paperless.homecloud.internal**, with `https`. The login is `paperless-login` in Vaultwarden.
+
+The name goes through the cluster, which has the certificate, [as Actual's does](../actual/README.md#why-this-one-uses-https). While the cluster is down, use `http://vm:8000`.
 
 ## Adding Documents
 

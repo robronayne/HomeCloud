@@ -3,7 +3,7 @@
     {"key": "Vaultwarden", "icon": "vaultwarden", "about": "Passwords", "link": "vaultwarden"},
     {"key": "Immich", "icon": "immich", "about": "Photos", "link": "immich", "scheme": "http"},
     {"key": "Actual Budget", "icon": "actual-budget", "about": "Budget", "link": "actual"},
-    {"key": "Paperless", "icon": "paperless-ngx", "about": "Scanned documents", "link": "paperless", "scheme": "http"},
+    {"key": "Paperless", "icon": "paperless-ngx", "about": "Scanned documents", "link": "paperless"},
     {"key": "Emby", "icon": "emby", "about": "Movies and TV", "link": "emby", "scheme": "http"},
     {"key": "Ombi", "icon": "ombi", "about": "Request movies and TV", "link": "ombi", "scheme": "http"},
     {"key": "Sonarr", "icon": "sonarr", "about": "TV library", "link": "sonarr", "scheme": "http"},

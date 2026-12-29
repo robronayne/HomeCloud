@@ -56,8 +56,8 @@ vm/
 | movies | FlareSolverr | | | Opens indexers that check for a browser, through the VPN |
 | movies | qBittorrent | `qbittorrent.homecloud.internal` | 8080 | Download client, through the VPN |
 | movies | Gluetun | | | ProtonVPN connection for those three |
-| actual | Actual Budget | `actual.homecloud.internal` | 5006 | Budget. The only one with [`https`](actual/README.md#why-this-one-uses-https) |
-| paperless | Paperless-ngx | `paperless.homecloud.internal` | 8000 | Searchable scanned documents |
+| actual | Actual Budget | `actual.homecloud.internal` | 5006 | Budget, over [`https`](actual/README.md#why-this-one-uses-https) |
+| paperless | Paperless-ngx | `paperless.homecloud.internal` | 8000 | Searchable scanned documents, over `https` |
 | gitea | Gitea | `gitea.homecloud.internal` | 3000 | Every version of every setting on the VM |
 | proxy | Caddy | `vm.homecloud.internal` | 80 | Gives each service its name |
 | monitoring | cAdvisor, Portainer agent | | 8081, 9001 | Let the cluster [watch this VM](#monitoring) |
@@ -230,7 +230,7 @@ The VM joins the same tailnet as the Pi cluster, as its own device named `vm`. T
 2. **Tell the cluster's DNS.** Set `vm.address` in [cluster/helm/networking/values.yaml](../cluster/helm/networking/values.yaml) to the address the playbook prints. Flux deploys it once it is on `main`.
 3. **Open** `http://emby.homecloud.internal` from any device on the tailnet.
 
-- **Type `http://`, not `https://`.** These services have no certificate and do not need one: Tailscale encrypts the traffic. Only Actual needs [`https`](actual/README.md#why-this-one-uses-https).
+- **Type `http://`, not `https://`.** These services have no certificate and do not need one: Tailscale encrypts the traffic. Only Actual and Paperless use [`https`](actual/README.md#why-this-one-uses-https), with the cluster's certificate.
 - **The tag.** The VM asks for `tag:homecloud`, the same as the cluster's Tailscale pod, so its login never expires.
 - **Routes and DNS.** The VM accepts the cluster's routes and DNS, so it can reach the Pis and resolve their names too.
 - **Without the cluster**, the names stop resolving. `http://vm:8096` still works through Tailscale's own naming, and so does `localhost` on the PC.
@@ -344,7 +344,7 @@ Do the same after a rebuild of the VM, or when one of those logins or the cluste
 1. Add the service to a compose file, or add a new stack folder with its own
 2. Keep settings under `${CONFIG_DIR:?}/<service>` and media under `${MEDIA_DIR:?}`
 3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
-4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart. If browsers only run it over `https`, use `vm.httpsServices` instead
+4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart. To give it `https`, use `vm.httpsServices` instead
 5. Add it to [Uptime Kuma](../cluster/helm/uptime-kuma/README.md#adding-a-service) and [Glance](../cluster/helm/glance/README.md#changing-the-page)
 6. Deploy it
 

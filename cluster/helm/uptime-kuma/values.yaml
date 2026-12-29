@@ -108,12 +108,11 @@ monitorGroups:
       - name: qBittorrent
         url: http://vm.networking.svc.cluster.local/
         headers: '{"Host": "qbittorrent.homecloud.internal"}'
-      # Needs https, so its name goes through Traefik
+      # These two use https, so their names go through Traefik
       - name: Actual Budget
         url: https://actual.homecloud.internal/health
       - name: Paperless
-        url: http://vm.networking.svc.cluster.local/accounts/login/
-        headers: '{"Host": "paperless.homecloud.internal"}'
+        url: https://paperless.homecloud.internal/accounts/login/
       - name: Gitea
         url: http://vm.networking.svc.cluster.local/api/healthz
         headers: '{"Host": "gitea.homecloud.internal"}'

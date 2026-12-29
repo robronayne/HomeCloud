@@ -33,12 +33,12 @@ vm:
     - prowlarr
     - qbittorrent
     - immich
-    - paperless
     - gitea
-  # Browsers run these only over https. The VM has no certificate, so their names go to
-  # Traefik like the cluster's own services, and Traefik passes them on to the VM.
+  # These use the cluster's certificate. Their names go to Traefik like the cluster's own
+  # services, and Traefik passes them on to the VM. Browsers run Actual only over https.
   httpsServices:
     - actual
+    - paperless
   # What pods can reach on the VM, at vm.networking.svc.cluster.local. They are not on the
   # tailnet, so the Tailscale pod passes these on. Keep in step with "Monitoring" in
   # vm/ansible/group_vars/all.yaml.
