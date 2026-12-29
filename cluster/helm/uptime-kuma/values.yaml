@@ -108,8 +108,8 @@ monitorGroups:
       # These two use https, so their names go through Traefik
       - name: Actual Budget
         url: https://actual.homecloud.internal/health
-      - name: Paperless
-        url: https://paperless.homecloud.internal/accounts/login/
+      - name: Papra
+        url: https://papra.homecloud.internal/api/health
       - name: Gitea
         url: http://vm.networking.svc.cluster.local/api/healthz
         headers: '{"Host": "gitea.homecloud.internal"}'

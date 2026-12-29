@@ -21,7 +21,7 @@ HomeCloud/
 │   ├── photos/               # Immich, plus Terraform for AWS cold storage
 │   ├── movies/               # Emby, Ombi, the Arr suite, Calibre-Web, qBittorrent + VPN
 │   ├── actual/               # Actual Budget
-│   ├── paperless/            # Paperless-ngx
+│   ├── papra/                # Papra, for important documents
 │   ├── scripts/              # Start and stop the VM
 │   └── README.md
 │
@@ -85,7 +85,7 @@ Runs with Docker Compose inside a WSL 2 VM that Ansible builds, and starts with 
 | Prowlarr, FlareSolverr | 9696 | Indexer manager for Sonarr, Radarr and Readarr, through ProtonVPN | |
 | qBittorrent via Gluetun | 8080 | Download client, all traffic through ProtonVPN | `downloads` on the media drive |
 | Actual Budget | 5006 | Budget, at `https://actual.homecloud.internal` | |
-| Paperless-ngx | 8000 | Searchable scanned documents | |
+| Papra | 1221 | Important documents, encrypted, at `https://papra.homecloud.internal` | |
 | Gitea | 3000 | Every version of every setting on the VM | |
 
 The cluster below also watches these: metrics and logs in Grafana, uptime in Uptime Kuma and Glance, and containers in Portainer. See [Monitoring](vm/README.md#monitoring).

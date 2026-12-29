@@ -14,7 +14,7 @@ checks=(
   "qBittorrent|http://127.0.0.1:8080/"
   "Immich|http://127.0.0.1:2283/api/server/ping"
   "Actual|http://127.0.0.1:5006/health"
-  "Paperless|http://127.0.0.1:8000/accounts/login/"
+  "Papra|http://127.0.0.1:1221/api/health"
   "Gitea|http://127.0.0.1:3000/api/healthz"
   "Proxy|http://127.0.0.1:80/"
   "Metrics|http://127.0.0.1:9100/"

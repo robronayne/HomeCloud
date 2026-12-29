@@ -111,17 +111,14 @@ stacks:
     dirs:
       - data
 
-  - name: paperless
-    compose: "{{ repo_vm_dir }}/paperless/docker-compose.yml"
-    env_file: "{{ repo_vm_dir }}/paperless/.env"
-    env_secrets: [PAPERLESS_ADMIN_USER, PAPERLESS_ADMIN_PASSWORD, PAPERLESS_SECRET_KEY]
+  - name: papra
+    compose: "{{ repo_vm_dir }}/papra/docker-compose.yml"
+    env_file: "{{ repo_vm_dir }}/papra/.env"
+    env_secrets: [AUTH_SECRET, ENCRYPTION_KEY]
     env:
-      CONFIG_DIR: "{{ config_root }}/paperless"
+      CONFIG_DIR: "{{ config_root }}/papra"
     dirs:
       - data
-      - media
-      - export
-      - consume
 
 # ==============================================================================
 # NAMES
@@ -143,7 +140,7 @@ proxy_services:
   - { name: qbittorrent, port: 8080 }
   - { name: immich, port: 2283 }
   - { name: actual, port: 5006 }
-  - { name: paperless, port: 8000 }
+  - { name: papra, port: 1221 }
   - { name: gitea, port: 3000 }
 
 # ==============================================================================

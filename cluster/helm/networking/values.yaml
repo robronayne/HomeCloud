@@ -37,7 +37,7 @@ vm:
   # services, and Traefik passes them on to the VM. Browsers run Actual only over https.
   httpsServices:
     - actual
-    - paperless
+    - papra
   # What pods can reach on the VM, at vm.networking.svc.cluster.local. They are not on the
   # tailnet, so the Tailscale pod passes these on. Keep in step with "Monitoring" in
   # vm/ansible/group_vars/all.yaml.

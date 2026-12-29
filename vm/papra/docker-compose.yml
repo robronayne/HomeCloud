@@ -1,0 +1,32 @@
+# =============================================================================
+# Papra - Important documents, such as taxes
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes CONFIG_DIR to .env.
+# The keys are in .env too, see .env.example.
+# =============================================================================
+
+name: papra
+
+services:
+  papra:
+    image: ghcr.io/papra-hq/papra:latest
+    container_name: papra
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "1221:1221"
+    environment:
+      - TZ=America/Los_Angeles
+      # Through the cluster, which has the certificate
+      - APP_BASE_URL=https://papra.homecloud.internal
+      - AUTH_SECRET=${AUTH_SECRET:?}
+      # Nobody can make an account, except while .env says so. See README.md
+      - AUTH_IS_REGISTRATION_ENABLED=${PAPRA_REGISTRATION:-false}
+      # Each file is encrypted on the disk
+      - DOCUMENT_STORAGE_ENCRYPTION_IS_ENABLED=true
+      - DOCUMENT_STORAGE_DOCUMENT_KEY_ENCRYPTION_KEYS=${ENCRYPTION_KEY:?}
+      # Do not read the documents. Their text would be in the database, not encrypted
+      - DOCUMENTS_CONTENT_EXTRACTION_ENABLED=false
+    volumes:
+      - ${CONFIG_DIR:?}/data:/app/app-data
+    mem_limit: 512m

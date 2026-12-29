@@ -11,7 +11,7 @@
 #               Emby keep most of their settings there
 #
 # Immich's PostgreSQL is not here. Its own sidecars dump it and send it to Glacier. Nor
-# are Paperless's documents or Actual's budgets.
+# are Papra's documents or Actual's budgets.
 #
 # The services note the time of everything they do, all day long. A night where nothing
 # but those times changed gets no commit.
@@ -54,9 +54,8 @@ copy_text() {
     --exclude='*' \
     "$1/" "$2/"
 }
-# Gitea's own data would be a repository inside itself. Paperless keeps documents there,
-# and some of those are text files.
-copy_text "$CONFIG_ROOT" config --exclude='/gitea/' --exclude='/paperless/'
+# Gitea's own data would be a repository inside itself. Papra's are private documents.
+copy_text "$CONFIG_ROOT" config --exclude='/gitea/' --exclude='/papra/'
 copy_text "$STACKS_ROOT" stacks
 
 # ------------------------------------------------------------------------------
@@ -88,7 +87,7 @@ while IFS= read -r -d '' db; do
   status=1
 done < <(find "$CONFIG_ROOT" -type f -name '*.db' -size +0 \
            -not -name 'logs.db' -not -name 'activitylog.db' -not -name 'cache.db' \
-           -not -path "$CONFIG_ROOT/paperless/*" \
+           -not -path "$CONFIG_ROOT/papra/*" \
            -not -path "$CONFIG_ROOT/gitea/*" -not -path '*/postgres/*' \
            -not -path '*/logs/*' -not -path '*/cache/*' -not -path '*/Backups/*' -print0)
 rsync --recursive --checksum --delete "$staging/" databases/
