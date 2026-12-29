@@ -118,6 +118,9 @@ services:
       - VPN_TYPE=wireguard
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY:?}
       - SERVER_COUNTRIES=United States
+      # WSL's network carries at most 1360 bytes, and the VPN adds 60 to each packet.
+      # Larger ones vanish: connections open, then hang.
+      - WIREGUARD_MTU=1280
       - TZ=America/Los_Angeles
     ports:
       - "9696:9696"   # Prowlarr
