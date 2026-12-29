@@ -27,15 +27,23 @@ vm:
     - ombi
     - sonarr
     - radarr
+    - readarr
+    - calibre
+    - bazarr
     - prowlarr
     - qbittorrent
     - immich
+    - paperless
     - gitea
+  # Browsers run these only over https. The VM has no certificate, so their names go to
+  # Traefik like the cluster's own services, and Traefik passes them on to the VM.
+  httpsServices:
+    - actual
   # What pods can reach on the VM, at vm.networking.svc.cluster.local. They are not on the
   # tailnet, so the Tailscale pod passes these on. Keep in step with "Monitoring" in
   # vm/ansible/group_vars/all.yaml.
   ports:
-    web: 80               # The services themselves, for Uptime Kuma
+    web: 80               # The services themselves, for Uptime Kuma and httpsServices
     node-exporter: 9100   # Metrics of the VM
     cadvisor: 8081        # Metrics of each container
     portainer: 9001       # Portainer agent
