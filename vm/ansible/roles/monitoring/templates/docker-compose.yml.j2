@@ -1,0 +1,40 @@
+# Managed by Ansible, in vm/ansible/roles/monitoring
+name: monitoring
+
+services:
+  # Processor, memory and network use of each container, for Prometheus
+  cadvisor:
+    image: {{ cadvisor_image }}
+    container_name: cadvisor
+    restart: unless-stopped
+    command:
+      - --docker_only=true
+      - --store_container_labels=false
+      - --housekeeping_interval=15s
+      - --disable_metrics=advtcp,cpu_topology,cpuset,disk,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+    ports:
+      - "{{ cadvisor_port }}:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /var/lib/containerd:/var/lib/containerd:ro
+    mem_limit: 256m
+{% if portainer_env.stat.exists %}
+
+  # Lets the cluster's Portainer manage the containers here. It can do anything Docker can,
+  # so it only answers to a Portainer with the same password.
+  portainer-agent:
+    image: {{ portainer_agent_image }}
+    container_name: portainer_agent
+    restart: unless-stopped
+    environment:
+      - AGENT_SECRET=${AGENT_SECRET:?}
+    ports:
+      - "{{ portainer_agent_port }}:9001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    mem_limit: 128m
+{% endif %}

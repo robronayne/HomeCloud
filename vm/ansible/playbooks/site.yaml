@@ -28,3 +28,6 @@
     - role: proxy
       tags: proxy
       when: proxy_enabled | bool
+    - role: monitoring
+      tags: monitoring
+      when: monitoring_enabled | bool
