@@ -29,6 +29,10 @@ config:
     - ssh.service
     - fail2ban.service
     - node_exporter.service
+    - homecloud-patch-run.service
+    - homecloud-disk-check@write.service
+    - homecloud-disk-check@files.service
+    - homecloud-disk-check@read.service
   # Raspberry Pi OS keeps these logs in memory to spare the microSD card, so a reboot
   # clears them. Loki has the only lasting copy.
   journalPath: /run/log/journal

@@ -55,6 +55,15 @@ def write_metrics(folder, name, lines):
     os.replace(path + ".new", path)
 
 
+def last_date(folder, name):
+    """When this check last worked, or 0. Without any date, the alert about a late check has nothing to go by."""
+    try:
+        with open(os.path.join(folder, f"disk-{name}.prom")) as file:
+            return int(re.search(r"_last_run_timestamp_seconds (\d+)", file.read()).group(1))
+    except (OSError, AttributeError):
+        return 0
+
+
 def real_mounts():
     """Each file system on a disk once, as {device: mount point}. The shortest path wins."""
     mounts = {}
@@ -354,9 +363,9 @@ def command_files():
             log(f"ERROR Damaged ({kind}): {item}")
         log(f"INFO Checked {kind}: {len(damaged)} damaged")
         lines.append(f'homecloud_disk_damaged_files{{kind="{kind}"}} {len(damaged)}')
-    # Without a new date, an alert comes after 9 days
-    if not failed:
-        lines.append(f"homecloud_disk_files_last_run_timestamp_seconds {int(time.time())}")
+    # With the old date, an alert comes after 9 days
+    date = last_date(METRICS_DIR, "files") if failed else int(time.time())
+    lines.append(f"homecloud_disk_files_last_run_timestamp_seconds {date}")
     write_metrics(METRICS_DIR, "files", lines)
     if failed:
         sys.exit(1)

@@ -7,7 +7,26 @@
 #   Caddy    pages on the VM that do not log wrong passwords themselves, see loginPaths in
 #            ../../vm-services/values.yaml
 #   itself   pages that do. Also counts those who skip the proxy, as in http://vm:8989
+#
+# DiskErrorLogged is about what Linux itself writes when a disk does not do what it is told. The
+# checks in cluster/ansible/roles/disk_health find the rest.
 groups:
+  - name: disks
+    interval: 1m
+    rules:
+      - alert: DiskErrorLogged
+        expr: |
+          sum by (node) (count_over_time(
+            {service="kernel"}
+              |~ `I/O error,? (on )?dev(ice)? (mmcblk|sd)|EXT4-fs (error|\(.*\): (Remounting|failed))|JBD2: .*[Ee]rror|mmc[0-9]+: .*(error|[Tt]imeout)|USB disconnect`
+            [15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          title: "A disk of {{ $labels.node }} gives errors"
+          message: "Linux logged {{ $value }} of them in 15 minutes. Open the Logs dashboard in Grafana and choose the service kernel. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "No new disk errors on {{ $labels.node }}"
+
   - name: logins
     interval: 1m
     rules:

@@ -21,6 +21,8 @@ pipeline:
         - _SYSTEMD_UNIT=fail2ban.service
         - _SYSTEMD_UNIT=node_exporter.service
         - _SYSTEMD_UNIT=postgres_exporter.service
+        - _SYSTEMD_UNIT=homecloud-patch-run.service
+        - _TRANSPORT=kernel
       systemd_filter_type: or
       db: /var/lib/fluent-bit/journal.db
       read_from_tail: true
