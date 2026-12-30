@@ -79,12 +79,11 @@ curl -s https://ipinfo.io/ip                            # yours
 
 ### Replacing the VPN Key
 
-A key lasts one year, and then the VPN stops. You get an [alert](../../cluster/helm/cluster-secrets/README.md#key-ages) 30 days before.
+A key lasts one year, and then the VPN stops. You get an alert 30 days before. See the [runbook](../../runbooks/vpn-keys.md#vm).
 
-1. Create a new key as above, and update the `protonvpn-wireguard-vm` item in Vaultwarden. Nothing copies it to the VM
-2. Edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there
+### Setting Up Each Service
 
-The steps below set up each service the first time.
+These steps are for the first time.
 
 The links work on the PC. From another device on the tailnet, use the names, such as `http://emby.homecloud.internal`.
 

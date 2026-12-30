@@ -35,6 +35,7 @@ HomeCloud/
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
 │
+├── runbooks/                 # What to do when an alert asks for it
 ├── .github/workflows/        # Lint checks and scraper image build
 ├── HomeCloud.png
 └── README.md
