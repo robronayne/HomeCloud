@@ -20,6 +20,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -118,11 +119,11 @@ func (r *ExpiringCredentialReconciler) ensureDate(ctx context.Context, c *v1alph
 			"target.name":                  dateName(c),
 			"target.template.data.changed": dateTemplate,
 		} {
-			if err := setNested(external.Object, value, append([]string{"spec"}, strings.Split(path, ".")...)...); err != nil {
+			if err := unstructured.SetNestedField(external.Object, value, append([]string{"spec"}, strings.Split(path, ".")...)...); err != nil {
 				return err
 			}
 		}
-		data, _, _ := nestedSlice(external.Object, "spec", "data")
+		data, _, _ := unstructured.NestedSlice(external.Object, "spec", "data")
 		if len(data) == 1 {
 			if entry, ok := data[0].(map[string]any); ok {
 				if ref, ok := entry["remoteRef"].(map[string]any); ok && ref["key"] == c.Spec.VaultItem {
@@ -130,7 +131,7 @@ func (r *ExpiringCredentialReconciler) ensureDate(ctx context.Context, c *v1alph
 				}
 			}
 		}
-		return setNested(external.Object, []any{map[string]any{
+		return unstructured.SetNestedField(external.Object, []any{map[string]any{
 			"secretKey": "item", "remoteRef": map[string]any{"key": c.Spec.VaultItem},
 		}}, "spec", "data")
 	})
