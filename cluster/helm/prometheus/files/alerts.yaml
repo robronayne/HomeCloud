@@ -4,6 +4,26 @@
 # "severity: critical" has the highest priority, and repeats every hour.
 # "severity: warning" repeats every 3 days.
 groups:
+  - name: heartbeat
+    rules:
+      # Always there. Alertmanager sends it to the VM and not to your phone, and the VM sends a
+      # message when it stops. See "Heartbeat" in vm/README.md
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+
+      # Otherwise nobody would notice that this safety net has a hole
+      - alert: HeartbeatNotReceived
+        expr: time() - homecloud_heartbeat_last_received_timestamp_seconds > 1800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          title: "The VM does not hear the cluster"
+          message: "So it cannot tell you when the cluster is down. Run on the VM: journalctl -u homecloud-heartbeat. And: kubectl logs -n monitoring deploy/alertmanager"
+          resolved: "The VM hears the cluster again"
+
   - name: machines
     rules:
       # A Pi that is off, unplugged, or frozen stops answering
@@ -14,7 +34,7 @@ groups:
           severity: critical
         annotations:
           title: "{{ $labels.node }} is down"
-          message: "It has not answered for 3 minutes. Check its power and network cable."
+          message: "It has not answered for 3 minutes. Check its power, its network cable, and its microSD card: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
           resolved: "{{ $labels.node }} is back"
 
       # The Pi answers, but Kubernetes on it does not
@@ -40,6 +60,138 @@ groups:
           title: "{{ $labels.node }} is too hot"
           message: "It is at {{ $value | printf \"%.0f\" }}°C. Check its fan and airflow."
           resolved: "{{ $labels.node }} has cooled down"
+
+  # The checks run on each Pi, see cluster/ansible/roles/disk_health. What to do about each alert
+  # is in runbooks/disk-health.md
+  - name: disks
+    rules:
+      # Linux does this after an error, to protect what is on it. Node Exporter keeps running
+      - alert: DiskReadOnly
+        expr: |
+          label_replace(
+            max by (instance, mountpoint) (
+              node_filesystem_readonly{job="raspberry-pi-nodes", mountpoint=~"/|/mnt/ssd|/mnt/postgres_data"} == 1
+              or node_filesystem_device_error{job="raspberry-pi-nodes", mountpoint=~"/|/mnt/ssd|/mnt/postgres_data"} == 1),
+            "node", "$1", "instance", "(.*):.*")
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.node }} can no longer write to {{ $labels.mountpoint }}"
+          message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "{{ $labels.node }} can write to {{ $labels.mountpoint }} again"
+
+      - alert: DiskMissing
+        expr: label_replace(homecloud_disk_mounted == 0, "node", "$1", "instance", "(.*):.*")
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.mount }} is missing on {{ $labels.node }}"
+          message: "The drive is not mounted. Check its cable. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "{{ $labels.mount }} is back on {{ $labels.node }}"
+
+      # Every 15 minutes, a file is written and read back
+      - alert: DiskTestFailed
+        expr: |
+          label_replace(homecloud_disk_write_test_success == 0, "node", "$1", "instance", "(.*):.*")
+          unless on (instance, mount) label_replace(
+            node_filesystem_readonly == 1 or node_filesystem_device_error == 1, "mount", "$1", "mountpoint", "(.*)")
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.mount }} on {{ $labels.node }} is failing"
+          message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "{{ $labels.mount }} on {{ $labels.node }} passes its test again"
+
+      - alert: DiskErrors
+        expr: |
+          label_replace(label_replace(homecloud_disk_filesystem_errors > 0, "what", "errors in the file system on $1", "mount", "(.*)"), "node", "$1", "instance", "(.*):.*")
+          or label_replace(label_replace(homecloud_disk_read_errors > 0, "what", "spots on $1 that cannot be read", "disk", "(.*)"), "node", "$1", "instance", "(.*):.*")
+          or label_replace(label_replace(homecloud_disk_smart_bad_sectors > 0, "what", "bad sectors on $1", "disk", "(.*)"), "node", "$1", "instance", "(.*):.*")
+        labels:
+          severity: warning
+        annotations:
+          title: "A disk of {{ $labels.node }} is wearing out"
+          message: "It has {{ $value }} {{ $labels.what }}. Plan to replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "The disk of {{ $labels.node }} has no errors any more"
+
+      - alert: DiskUnhealthy
+        expr: label_replace(homecloud_disk_smart_healthy == 0, "node", "$1", "instance", "(.*):.*")
+        labels:
+          severity: critical
+        annotations:
+          title: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it will fail"
+          message: "Replace it now. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          resolved: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it is healthy"
+
+      - alert: FilesDamaged
+        expr: label_replace(homecloud_disk_damaged_files > 0, "node", "$1", "instance", "(.*):.*")
+        labels:
+          severity: warning
+        annotations:
+          title: "Damaged files on {{ $labels.node }}"
+          message: "{{ $value }} of the kind \"{{ $labels.kind }}\". Which ones, and how to repair them: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md#damaged-files"
+          resolved: "No damaged files on {{ $labels.node }} any more"
+
+      # A check that quietly stopped would look the same as a healthy disk
+      - alert: DiskNotChecked
+        expr: |
+          label_replace(label_replace(time() - homecloud_disk_write_test_last_run_timestamp_seconds > 45 * 60, "check", "write", "", ""), "node", "$1", "instance", "(.*):.*")
+          or label_replace(label_replace(time() - homecloud_disk_files_last_run_timestamp_seconds > 9 * 86400, "check", "files", "", ""), "node", "$1", "instance", "(.*):.*")
+          or label_replace(label_replace(time() - homecloud_disk_read_last_run_timestamp_seconds > 40 * 86400, "check", "read", "", ""), "node", "$1", "instance", "(.*):.*")
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          title: "The disks of {{ $labels.node }} are not being checked"
+          message: "Run on {{ $labels.node }}: journalctl -u homecloud-disk-check@{{ $labels.check }}"
+          resolved: "The disks of {{ $labels.node }} are being checked again"
+
+  # The monthly updates of the Pis and the VM, see runbooks/monthly-patching.md
+  - name: patching
+    rules:
+      - alert: PatchFailed
+        expr: label_replace(homecloud_patch_success == 0, "node", "$1", "instance", "(.*):.*")
+        labels:
+          severity: warning
+        annotations:
+          title: "Updating {{ $labels.node }} failed"
+          message: "The machines after it were left alone. To see why, and go on: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#when-it-fails"
+          resolved: "Updating {{ $labels.node }} works again"
+
+      # Nothing was updated then, or a check afterwards failed
+      - alert: PatchingStopped
+        expr: delta(argo_cronworkflow_failed{name="patching"}[1d]) > 0
+        labels:
+          severity: warning
+        annotations:
+          title: "The monthly patching stopped"
+          message: "Run: kubectl logs -n argo -l app.kubernetes.io/name=patching --tail=20. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#when-it-fails"
+          resolved: "The monthly patching has not failed for a day"
+
+      - alert: PatchLate
+        expr: |
+          label_replace(time() - homecloud_patch_last_success_timestamp_seconds > 40 * 86400, "node", "$1", "instance", "(.*):.*")
+          unless on (instance) homecloud_patch_success == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $labels.node }} was not updated this month"
+          message: "The last time was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#by-hand"
+          resolved: "{{ $labels.node }} is up to date again"
+
+      # The patching takes a Pi out of service first, and leaves it so when something goes wrong
+      - alert: PiOutOfService
+        expr: kube_node_spec_unschedulable == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $labels.node }} gets no new services"
+          message: "It was taken out of service, by the patching or by hand. Once it is fine, run: kubectl uncordon {{ $labels.node }}"
+          resolved: "{{ $labels.node }} is in service again"
 
   - name: expiry
     interval: 5m
@@ -132,8 +284,7 @@ groups:
           message: "Its {{ $labels.part }} could not be created. Run: kubectl describe homeservice -n {{ $labels.namespace }} {{ $labels.name }}"
           resolved: "{{ $labels.name }} is set up"
 
-  # Reported by the backup jobs on the WSL VM, in docker-compose.yml of vm/photos/docker and
-  # vm/papra. Vaultwarden's is a CronJob, so the first three rules make the same metrics from
+  # Reported by the backup jobs on the WSL VM and the Pis, see backups/README.md. Vaultwarden's is a CronJob, so the first three rules make the same metrics from
   # what Kubernetes knows about it
   - name: backups
     rules:
@@ -165,21 +316,45 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.backup }} failed"
-          message: "It tries again tonight. To see why, open VM - Health in Grafana and read the Backup Log.{{ if eq $labels.backup \"Vaultwarden backup\" }} To try now: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/vaultwarden/README.md#backups{{ end }}"
+          message: "It tries again tonight. To see why, {{ if eq $labels.job \"raspberry-pi-nodes\" }}run on the Pi {{ $labels.instance }}: journalctl -u 'homecloud-backup@*'{{ else }}open VM - Health in Grafana and read the Backup Log.{{ end }}{{ if eq $labels.backup \"Vaultwarden backup\" }} To try now: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/vaultwarden/README.md#backups{{ end }}"
           resolved: "{{ $labels.backup }} works again"
 
       # Also when the PC is off, since then nothing reports a failure
       - alert: BackupLate
         expr: |
-          time() - min by (service) (label_replace(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d]), "service", "$1", "backup", "(\\w+) .*")) > 36 * 3600
+          time() - min by (service, job) (label_replace(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d]), "service", "$1", "backup", "(\\w+) .*")) > 36 * 3600
           unless on (service) label_replace(homecloud_backup_success == 0, "service", "$1", "backup", "(\\w+) .*")
         for: 5m
         labels:
           severity: warning
         annotations:
           title: "{{ $labels.service }} is not being backed up"
-          message: "The last full backup was {{ $value | humanizeDuration }} ago. {{ if eq $labels.service \"Vaultwarden\" }}Run: kubectl get cronjobs,jobs,pods -n vault{{ else }}Check that the PC and the VM are on.{{ end }}"
+          message: "The last full backup was {{ $value | humanizeDuration }} ago. {{ if eq $labels.service \"Vaultwarden\" }}Run: kubectl get cronjobs,jobs,pods -n vault{{ else if eq $labels.job \"raspberry-pi-nodes\" }}Run on the Pi: systemctl list-timers 'homecloud-backup@*'{{ else }}Check that the PC and the VM are on.{{ end }}"
           resolved: "{{ $labels.service }} is backed up again"
+
+  # Each month, the newest dumps are put back into an empty database, see backups/README.md
+  - name: restore-tests
+    rules:
+      - alert: RestoreTestFailed
+        expr: homecloud_restore_test_success == 0
+        labels:
+          severity: warning
+        annotations:
+          title: "The backup of {{ $labels.test }} could not be restored"
+          message: "So you may not be able to use it. Steps: https://github.com/robronayne/HomeCloud/blob/main/backups/README.md#restore-tests"
+          resolved: "The backup of {{ $labels.test }} can be restored"
+
+      - alert: RestoreTestLate
+        expr: |
+          time() - homecloud_restore_test_last_success_timestamp_seconds > 40 * 86400
+          unless on (test) homecloud_restore_test_success == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "The backup of {{ $labels.test }} was not tested this month"
+          message: "The last test was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/backups/README.md#restore-tests"
+          resolved: "The backup of {{ $labels.test }} is being tested again"
 
   # Reported by homecloud-update on the WSL VM, in vm/ansible/roles/updates
   - name: updates
