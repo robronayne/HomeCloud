@@ -1,0 +1,23 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-image-version
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Every image has a version
+    policies.kyverno.io/description: >-
+      Without a version, or with "latest", the image can change at any restart.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "require-image-version" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+    - name: badImages
+      expression: >-
+        variables.containers.map(c, c.image).filter(i,
+          !i.contains('@sha256:')
+          && (!i.split('/')[i.split('/').size() - 1].contains(':') || i.endsWith(':latest')))
+  validations:
+    - expression: variables.badImages.size() == 0
+      messageExpression: >-
+        'Give the image a version other than latest: ' + variables.badImages.join(', ')

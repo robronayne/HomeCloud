@@ -1,0 +1,19 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-memory-limit
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Every container has a memory limit
+    policies.kyverno.io/description: >-
+      Without one, a leak can take all the memory of a Pi and freeze it.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "require-memory-limit" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+  validations:
+    - expression: >-
+        !variables.containers.exists(c, !has(c.resources) || !has(c.resources.limits) || !('memory' in c.resources.limits))
+      messageExpression: >-
+        'Set a memory limit. Containers: ' + variables.containers.filter(c, !has(c.resources) || !has(c.resources.limits) || !('memory' in c.resources.limits)).map(c, c.name).join(', ')

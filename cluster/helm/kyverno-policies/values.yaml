@@ -1,0 +1,108 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  labels:
+    app.kubernetes.io/component: policies
+    app.kubernetes.io/part-of: security
+
+# ==============================================================================
+# SCOPE
+# ==============================================================================
+# Part of Kubernetes, or needed to repair the cluster. No rule applies to these.
+systemNamespaces:
+  - kube-system
+  - kube-public
+  - kube-node-lease
+  - flux-system
+  - kyverno
+
+# ==============================================================================
+# RULES
+# ==============================================================================
+# action            Deny refuses to deploy it. Audit only reports it.
+# exceptNamespaces  Where the rule does not apply, and why
+policies:
+  # ---------------------------------------------------------------------- Deny
+  disallow-privileged:
+    action: Deny
+    exceptNamespaces:
+      - falco # Watches the kernel
+
+  disallow-host-namespaces:
+    action: Deny
+    exceptNamespaces: []
+
+  restrict-host-paths:
+    action: Deny
+    exceptNamespaces:
+      - falco # Reads /proc and loads its kernel module
+    # A folder ending in / allows everything in it
+    allowed:
+      - /mnt/ssd/ # Data on the master's SSD
+      - /var/log # Fluent Bit
+      - /run/log/journal # Fluent Bit
+      - /var/lib/fluent-bit # Fluent Bit
+      - /dev/net/tun # Gluetun
+
+  restrict-capabilities:
+    action: Deny
+    exceptNamespaces:
+      - falco
+      - vpn # Gluetun needs NET_ADMIN to create the VPN connection
+    allowed:
+      - AUDIT_WRITE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - FSETID
+      - KILL
+      - MKNOD
+      - NET_BIND_SERVICE
+      - SETFCAP
+      - SETGID
+      - SETPCAP
+      - SETUID
+      - SYS_CHROOT
+
+  restrict-registries:
+    action: Deny
+    exceptNamespaces: []
+    allowed:
+      - docker.io
+      - ghcr.io
+      - quay.io
+      - registry.k8s.io
+
+  require-image-version:
+    action: Deny
+    exceptNamespaces: []
+
+  disallow-default-namespace:
+    action: Deny
+
+  restrict-open-ports:
+    action: Deny
+    exceptNamespaces:
+      - apps # Syncthing
+      - dns # Pi-hole
+
+  # --------------------------------------------------------------------- Audit
+  require-memory-limit:
+    action: Audit
+    exceptNamespaces: []
+
+  require-non-root:
+    action: Audit
+    exceptNamespaces:
+      - falco
+
+  disallow-privilege-escalation:
+    action: Audit
+    exceptNamespaces:
+      - falco
+
+  require-dropped-capabilities:
+    action: Audit
+    exceptNamespaces:
+      - falco

@@ -72,14 +72,14 @@ helm upgrade gluetun ./helm/gluetun -n vpn --set egressLockdown.enabled=true
 Through the proxy, this should print a ProtonVPN address and not your home one:
 
 ```bash
-kubectl run vpn-test -n argo --rm -i --restart=Never --image=curlimages/curl -- \
+kubectl run vpn-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.18.0 -- \
   -s -m 20 -x http://gluetun.vpn.svc.cluster.local:8888 https://ipinfo.io/ip
 ```
 
 Without the proxy, this should time out:
 
 ```bash
-kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl -- \
+kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.18.0 -- \
   -sS -m 10 https://ipinfo.io/ip
 ```
 

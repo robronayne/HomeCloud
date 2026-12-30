@@ -1,0 +1,19 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-dropped-capabilities
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Containers give up all capabilities
+    policies.kyverno.io/description: >-
+      A service rarely needs any. It can add back the ones it does.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "require-dropped-capabilities" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+  validations:
+    - expression: >-
+        !variables.containers.exists(c, !('ALL' in c.?securityContext.?capabilities.?drop.orValue([])))
+      messageExpression: >-
+        'Drop ALL capabilities. Containers: ' + variables.containers.filter(c, !('ALL' in c.?securityContext.?capabilities.?drop.orValue([]))).map(c, c.name).join(', ')

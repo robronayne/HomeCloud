@@ -1,0 +1,19 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privilege-escalation
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: No gaining of rights
+    policies.kyverno.io/description: >-
+      Stops a process from getting more rights than it started with, for example with sudo.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "disallow-privilege-escalation" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+  validations:
+    - expression: >-
+        !variables.containers.exists(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true))
+      messageExpression: >-
+        'Set allowPrivilegeEscalation to false. Containers: ' + variables.containers.filter(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true)).map(c, c.name).join(', ')

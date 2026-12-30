@@ -1,0 +1,12 @@
+apiVersion: v2
+name: kyverno-policies
+description: The rules that Kyverno checks
+type: application
+version: 0.1.0
+keywords:
+  - kyverno
+  - policy
+  - security
+maintainers:
+  - name: HomeCloud
+home: https://kyverno.io/

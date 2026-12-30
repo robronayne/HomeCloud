@@ -1,0 +1,77 @@
+# Settings for the official chart. All of them are listed at
+# https://github.com/kyverno/kyverno/tree/main/charts/kyverno
+# The rules themselves are in ../kyverno-policies
+#
+# Flux only deploys a change here after you raise the version in Chart.yaml.
+kyverno:
+  # ==============================================================================
+  # SAFETY
+  # ==============================================================================
+  config:
+    webhooks:
+      # Never checked, so that a broken rule or a broken Kyverno cannot stop
+      # Kubernetes, Flux, or Kyverno itself from being repaired
+      namespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: NotIn
+            values: [kube-system, flux-system, kyverno]
+
+  features:
+    # If Kyverno is down, deploy anyway instead of blocking everything
+    forceFailurePolicyIgnore:
+      enabled: true
+
+    # ==============================================================================
+    # REPORTS
+    # ==============================================================================
+    # Reports are saved in the Kubernetes database, which is on the master's microSD
+    # card. One check every 6 hours writes little. Checking on every change as well
+    # would write a report each time a pod starts.
+    admissionReports:
+      enabled: false
+    backgroundScan:
+      backgroundScanInterval: 6h
+      backgroundScanWorkers: 1
+    validatingAdmissionPolicyReports:
+      enabled: false
+    generateValidatingAdmissionPolicy:
+      enabled: false
+    logging:
+      format: json
+      verbosity: 1
+
+  # ==============================================================================
+  # RESOURCE MANAGEMENT
+  # ==============================================================================
+  admissionController:
+    replicas: 1
+    revisionHistoryLimit: 3
+    container:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 384Mi
+  backgroundController:
+    # Only creates and changes resources, which no rule here does
+    enabled: false
+  cleanupController:
+    replicas: 1
+    revisionHistoryLimit: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  reportsController:
+    replicas: 1
+    revisionHistoryLimit: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

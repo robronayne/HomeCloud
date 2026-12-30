@@ -1,0 +1,18 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-namespaces
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: No access to the network or processes of the Pi
+    policies.kyverno.io/description: >-
+      Sharing these with the Pi goes around network rules, and shows the processes of everything else.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "disallow-host-namespaces" "resources" "pods") | nindent 2 }}
+  validations:
+    - expression: >-
+        !object.spec.?hostNetwork.orValue(false)
+        && !object.spec.?hostPID.orValue(false)
+        && !object.spec.?hostIPC.orValue(false)
+      message: Do not use hostNetwork, hostPID or hostIPC. They go around network rules and show other processes.

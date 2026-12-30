@@ -1,0 +1,22 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-non-root
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Containers do not run as root
+    policies.kyverno.io/description: >-
+      Root in a container is one bug away from root on the Pi.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "require-non-root" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+    - name: badContainers
+      expression: >-
+        variables.containers.filter(c,
+          !c.?securityContext.?runAsNonRoot.orValue(object.spec.?securityContext.?runAsNonRoot.orValue(false))).map(c, c.name)
+  validations:
+    - expression: variables.badContainers.size() == 0
+      messageExpression: >-
+        'Set runAsNonRoot to true. Containers: ' + variables.badContainers.join(', ')
