@@ -1,0 +1,116 @@
+{{- if .Values.backup.enabled }}
+{{- $name := printf "%s-backup" (include "vaultwarden.fullname" .) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "vaultwarden.labels" . | nindent 4 }}
+data:
+  backup.sh: |
+    {{- .Files.Get "files/backup.sh" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "vaultwarden.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: {{ .Values.backup.timeZone }}
+  concurrencyPolicy: Forbid
+  # After a power cut, catch up instead of waiting for the next night
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            # Not the name of Vaultwarden, or its Service would send requests here. The
+            # instance is the same, so the logs of both are together
+            app.kubernetes.io/name: {{ $name }}
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          securityContext:
+            {{- toYaml .Values.securityContext.pod | nindent 12 }}
+          containers:
+            - name: backup
+              image: "{{ .Values.backup.image.repository }}:{{ .Values.backup.image.tag }}"
+              imagePullPolicy: {{ .Values.backup.image.pullPolicy }}
+              command: ["/bin/sh", "/scripts/backup.sh"]
+              securityContext:
+                {{- toYaml .Values.securityContext.container | nindent 16 }}
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: AGE_RECIPIENT
+                  value: {{ required "Set backup.publicKey" .Values.backup.publicKey | quote }}
+                - name: GARAGE_URL
+                  value: {{ .Values.backup.garage.url | quote }}
+                - name: GARAGE_REGION
+                  value: {{ .Values.backup.garage.region | quote }}
+                - name: GARAGE_BUCKET
+                  value: {{ .Values.backup.garage.bucket | quote }}
+                - name: GARAGE_KEEP
+                  value: {{ .Values.backup.garage.keep | quote }}
+                - name: GARAGE_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.garage.secretName }}
+                      key: accesskey
+                - name: GARAGE_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.garage.secretName }}
+                      key: secretkey
+                - name: AWS_TARGETS
+                  value: "{{ range $i, $target := .Values.backup.aws.targets }}{{ if $i }} {{ end }}{{ $target.region }}={{ $target.bucket }}{{ end }}"
+                # Without this secret the copy to Garage is still made, and the job then fails
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.aws.secretName }}
+                      key: accesskey
+                      optional: true
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.aws.secretName }}
+                      key: secretkey
+                      optional: true
+              # AWS is reached through the VPN, and Garage directly
+              envFrom:
+                - configMapRef:
+                    name: vpn-proxy
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+              volumeMounts:
+                # Also what puts this on the same Pi as Vaultwarden
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "vaultwarden.fullname" . }}
+            - name: script
+              configMap:
+                name: {{ $name }}
+            - name: tmp
+              emptyDir: {}
+{{- end }}

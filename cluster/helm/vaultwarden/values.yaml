@@ -57,6 +57,53 @@ persistence:
     softLimit: 512Mi
 
 # ==============================================================================
+# BACKUP
+# ==============================================================================
+# Every night, an encrypted copy to Garage and to two regions of AWS. See README.md
+backup:
+  enabled: true
+  # Not between 2 and 3, which is skipped on the night the clocks change
+  schedule: "30 1 * * *"
+  timeZone: America/Los_Angeles
+
+  # Built from cluster/tools
+  image:
+    repository: robronayne/homecloud-tools
+    tag: 1.0.0
+    pullPolicy: IfNotPresent
+
+  # Not a secret: it can only encrypt. The private key that opens the backups is on paper and
+  # on your Mac, see runbooks/break-glass.md
+  publicKey: age1wgm2ed4t8y9kdkckue6t5mg94ex2sr86p5x9ddz89wgevhzunfsspy7z5u
+
+  garage:
+    url: http://garage.storage.svc.cluster.local:3900
+    region: us-east-1
+    bucket: vault-backup
+    # How many copies to keep. Garage has no versions, so each night is a file of its own
+    keep: 90
+    # Created by the garage chart
+    secretName: garage-creds
+
+  # Created by vm/photos/terraform/vault-backup.tf. Versioning keeps the older copies there
+  aws:
+    targets:
+      - region: us-west-1
+        bucket: homecloud-prod-vault-1-700ceef7
+      - region: us-west-2
+        bucket: homecloud-prod-vault-2-700ceef7
+    # Created by the cluster-secrets chart
+    secretName: vaultwarden-backup-aws
+
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "256Mi"
+    requests:
+      cpu: "50m"
+      memory: "96Mi"
+
+# ==============================================================================
 # RESOURCE MANAGEMENT
 # ==============================================================================
 resources:

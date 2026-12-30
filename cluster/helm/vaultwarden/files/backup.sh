@@ -1,0 +1,93 @@
+#!/bin/sh
+# Copies the vault, checks the copy, encrypts it, and sends it to Garage and to AWS.
+# Runs in templates/backup.yaml, which sets the variables. See the Backups section of README.md
+set -eu
+
+work=/tmp/backup
+data=$work/data
+archive=$work/vaultwarden.tar.age
+stamp=$(date +%F-%H%M)
+
+fail() {
+  echo "ERROR $1"
+  exit 1
+}
+
+rm -rf "$work"
+mkdir -p "$data"
+
+# The database first: a file added meanwhile is then only extra
+sqlite3 -readonly -cmd ".timeout 15000" /data/db.sqlite3 ".backup $data/db.sqlite3" ||
+  fail "Could not copy the database"
+
+# Never upload a copy that does not open
+check=$(sqlite3 "$data/db.sqlite3" "PRAGMA integrity_check") || check="it does not open"
+[ "$check" = ok ] || fail "The copy of the database is damaged: $check"
+users=$(sqlite3 "$data/db.sqlite3" "SELECT count(*) FROM users") || users=0
+[ "$users" -ge 1 ] || fail "The copy of the database has no accounts in it"
+rm -f "$data/db.sqlite3-wal" "$data/db.sqlite3-shm"
+
+# Not every vault has all of these. The website icons are left out
+for item in /data/attachments /data/sends /data/rsa_key* /data/config.json; do
+  if [ -e "$item" ]; then
+    cp -R "$item" "$data/" || fail "Could not copy $item"
+  fi
+done
+
+# Only the private key, which is not in the cluster, opens it again
+tar -C "$data" -cf "$work/vaultwarden.tar" . || fail "Could not pack the files"
+age --encrypt --recipient "$AGE_RECIPIENT" --output "$archive" "$work/vaultwarden.tar" ||
+  fail "Could not encrypt the backup"
+rm -rf "$data" "$work/vaultwarden.tar"
+echo "INFO Packed $users accounts, $(stat -c %s "$archive") bytes"
+
+export AWS_EC2_METADATA_DISABLED=true AWS_MAX_ATTEMPTS=3
+
+garage() {
+  AWS_ACCESS_KEY_ID=$GARAGE_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$GARAGE_SECRET_KEY \
+    aws --endpoint-url "$GARAGE_URL" --region "$GARAGE_REGION" --cli-connect-timeout 20 "$@"
+}
+
+# Garage does not keep old versions of a file, so each copy has its own name
+to_garage() {
+  garage s3api head-bucket --bucket "$GARAGE_BUCKET" > /dev/null 2>&1 ||
+    garage s3api create-bucket --bucket "$GARAGE_BUCKET" > /dev/null || return 1
+  garage s3 cp --no-progress "$archive" "s3://$GARAGE_BUCKET/vaultwarden-$stamp.tar.age" || return 1
+  old=$(garage s3api list-objects-v2 --bucket "$GARAGE_BUCKET" --prefix vaultwarden- \
+    --query "sort_by(Contents, &Key)[:-$GARAGE_KEEP].Key" --output text) || return 1
+  for key in $old; do
+    [ "$key" = None ] || garage s3 rm "s3://$GARAGE_BUCKET/$key" || return 1
+  done
+}
+
+# AWS does keep old versions, so there the name is always the same. This key can only add
+to_aws() {  # bucket, region
+  aws --region "$2" --cli-connect-timeout 20 \
+    s3 cp --no-progress "$archive" "s3://$1/vaultwarden/vaultwarden.tar.age"
+}
+
+# One that fails does not stop the others
+failed=0
+if to_garage; then
+  echo "INFO Backup to Garage succeeded"
+else
+  echo "ERROR Backup to Garage failed"
+  failed=1
+fi
+
+if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+  echo "ERROR There is no AWS key, so nothing was sent to AWS. See the README of the vaultwarden chart"
+  failed=1
+else
+  for target in $AWS_TARGETS; do
+    if to_aws "${target#*=}" "${target%%=*}"; then
+      echo "INFO Backup to ${target%%=*} succeeded"
+    else
+      echo "ERROR Backup to ${target%%=*} failed"
+      failed=1
+    fi
+  done
+fi
+
+rm -rf "$work"
+exit "$failed"
