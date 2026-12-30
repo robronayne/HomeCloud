@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Packets per second, as Cilium sees them",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "unit": "short",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 22
+  },
+  "id": 10,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean",
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "topk(12, sum by (source, destination) (rate(hubble_flows_processed_total{verdict=\"FORWARDED\", source!=\"\", destination!=\"\"}[$__rate_interval])))",
+      "refId": "A",
+      "legendFormat": "{{`{{source}} to {{destination}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Traffic Between Namespaces",
+  "type": "timeseries"
+}

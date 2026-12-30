@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Packets per second that Cilium dropped, by reason. IPv6 is left out, because the pods do not use it.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "line",
+        "fillOpacity": 10,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "group": "A",
+          "mode": "normal"
+        }
+      },
+      "mappings": [],
+      "unit": "short",
+      "min": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 22
+  },
+  "id": 11,
+  "options": {
+    "legend": {
+      "calcs": [
+        "mean",
+        "max"
+      ],
+      "displayMode": "table",
+      "placement": "bottom",
+      "showLegend": true
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "sum by (reason) (rate(hubble_drop_total{reason!=\"UNSUPPORTED_L3_PROTOCOL\"}[$__rate_interval]))",
+      "refId": "A",
+      "legendFormat": "{{`{{reason}}`}}",
+      "interval": "1m"
+    }
+  ],
+  "title": "Dropped Packets",
+  "type": "timeseries"
+}

@@ -1,0 +1,109 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Times"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 4
+  },
+  "id": 7,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "Times",
+        "desc": true
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "sum by (rule, node, priority, proc, container) (count_over_time({service=\"falco\"} | json rule=\"rule\", priority=\"priority\", proc=\"output_fields[\\\"proc.cmdline\\\"]\", container=\"output_fields[\\\"container.name\\\"]\" | rule != \"\" [$__range]))",
+      "refId": "A",
+      "queryType": "instant"
+    }
+  ],
+  "title": "What Falco Saw",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "priority": "Priority",
+          "rule": "What",
+          "node": "Pi",
+          "container": "Container",
+          "proc": "Program",
+          "Value #A": "Times"
+        },
+        "indexByName": {
+          "priority": 0,
+          "rule": 1,
+          "node": 2,
+          "container": 3,
+          "proc": 4,
+          "Value #A": 5
+        }
+      }
+    }
+  ]
+}

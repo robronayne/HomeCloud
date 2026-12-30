@@ -6,7 +6,7 @@ Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster.
 
 This chart deploys Grafana with:
 - Pre-configured Prometheus and Loki datasources
-- Seven custom dashboards
+- Eight custom dashboards
 - Access at https://grafana.homecloud.internal
 - Persistent storage for dashboard configurations
 
@@ -77,7 +77,7 @@ config:
 
 ### Dashboards
 
-Seven dashboards are included:
+Eight dashboards are included:
 
 1. **Raspberry Pi - Machine Metrics**
    - CPU temperature
@@ -124,6 +124,11 @@ Seven dashboards are included:
    - The Immich and Papra backups: when each last worked, and their logs
    - Its errors and warnings
 
+8. **Security**
+   - Suspicious activity, from [Falco](../falco/README.md)
+   - Rules that something breaks, from [Kyverno](../kyverno/README.md)
+   - Which services talk to each other, and connections that no rule allows, from [Cilium](../cilium/README.md)
+
 Traefik sees every Tailscale device as the same address, because the connection comes through the Tailscale pod. **Tailscale Devices** has their real addresses. In **Who Sends Web Requests**, tell them apart by browser or app.
 
 ## Accessing Grafana
@@ -156,7 +161,7 @@ kubectl get svc -n monitoring
 
 1. Access Grafana UI
 2. Navigate to Dashboards
-3. You should see seven dashboards:
+3. You should see eight dashboards:
    - Raspberry Pi - Machine Metrics
    - Kubernetes - Cluster Metrics
    - PostgreSQL - Database Metrics
@@ -164,6 +169,7 @@ kubectl get svc -n monitoring
    - Services - Health
    - Network - Traffic
    - VM - Health
+   - Security
 
 ## Customization
 

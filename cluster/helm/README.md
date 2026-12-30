@@ -24,6 +24,9 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[FileBrowser Chart](./filebrowser/README.md)** - Uploads and downloads files from a web page
 - **[Syncthing Chart](./syncthing/README.md)** - Keeps folders in sync between devices
 - **[Portainer Chart](./portainer/README.md)** - Web page for managing Kubernetes
+- **[Kyverno Chart](./kyverno/README.md)** - Refuses deployments that break a rule
+- **[Cilium Chart](./cilium/README.md)** - Shows which services talk to each other
+- **[Falco Chart](./falco/README.md)** - Warns about signs of a break-in
 
 ## Quick Links
 
@@ -109,6 +112,21 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 **Description:** Web page for managing everything in Kubernetes  
 **Documentation:** [portainer/README.md](./portainer/README.md)
 
+### Kyverno
+**Namespace:** `kyverno`  
+**Description:** Checks everything that is deployed, and refuses what breaks a rule  
+**Documentation:** [kyverno/README.md](./kyverno/README.md)
+
+### Cilium
+**Namespace:** `kube-system`  
+**Description:** Shows which services talk to each other, and can limit who reaches the sensitive ones  
+**Documentation:** [cilium/README.md](./cilium/README.md)
+
+### Falco
+**Namespace:** `falco`  
+**Description:** Watches every program on the Pis for signs of a break-in  
+**Documentation:** [falco/README.md](./falco/README.md)
+
 ## Prerequisites
 
 1. **Kubernetes cluster running** (k3s on Raspberry Pi cluster)
@@ -180,7 +198,8 @@ Before adding new deployments with persistent storage:
    - Use `local-path` for general workloads (dynamic provisioning)
    - Use a folder on the SSD for large files, or data you cannot lose. Add it to the [s3_storage role](../ansible/roles/s3_storage/tasks/main.yaml), and tie the pod to the master as [Syncthing](./syncthing/values.yaml) does
 4. Avoid images over about 1 GB on the master. Unpacking one can overload its microSD card, which also holds the cluster's own database, and restart Kubernetes
-5. Request only what the service needs, and do not tie it to the master unless it uses the SSD
+5. Give each image a version and each container a memory limit. [Kyverno](./kyverno/README.md#the-rules) refuses some of what is missing, and reports the rest
+6. Request only what the service needs, and do not tie it to the master unless it uses the SSD
 
 ### Backing Up the Apps
 
@@ -302,7 +321,7 @@ ansible-playbook playbooks/deploy_fluent_bit.yaml
 
 #### 13. Deploy Portainer and Flux
 
-Follow the [Portainer README](./portainer/README.md), then the [Flux README](../flux/README.md). From then on, Flux deploys every chart.
+Follow the [Portainer README](./portainer/README.md), then the [Flux README](../flux/README.md). From then on, Flux deploys every chart, including [Kyverno](./kyverno/README.md), [Cilium](./cilium/README.md) and [Falco](./falco/README.md).
 
 ### Upgrading Existing Deployments
 

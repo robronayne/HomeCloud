@@ -1,0 +1,38 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 12,
+    "w": 24,
+    "x": 0,
+    "y": 31
+  },
+  "id": 12,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=~\"falco|kyverno|cilium\", level=~\"WARNING|ERROR\"} | json | drop __error__, __error_details__ | line_format \"{{`{{.service}} on {{.node}}: {{if .output}}{{.output}}{{else if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
+      "maxLines": 500,
+      "queryType": "range",
+      "refId": "A"
+    }
+  ],
+  "title": "Latest Warnings From Falco, Kyverno and Cilium",
+  "type": "logs"
+}

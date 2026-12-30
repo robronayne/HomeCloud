@@ -171,6 +171,11 @@ dashboards:
     enabled: true
     title: "VM - Health"
 
+  # What Falco, Kyverno and Cilium found, needs those charts
+  security:
+    enabled: true
+    title: "Security"
+
 # ==============================================================================
 # HEALTH CHECKS
 # ==============================================================================
