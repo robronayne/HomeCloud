@@ -9,7 +9,7 @@ vm/
 ├── wsl/                        # Building the VM, from Windows
 │   ├── bootstrap.ps1           # Run this one. Builds or updates everything
 │   ├── setup_windows.ps1       # The steps that need administrator rights, run by bootstrap.ps1
-│   ├── wslconfig               # Memory, CPU and idle settings for WSL
+│   ├── wslconfig               # CPU, swap and idle settings for WSL. bootstrap.ps1 adds the memory
 │   ├── seed.sh                 # Creates the Linux user and installs Ansible
 │   ├── run_playbook.sh         # Runs the playbook inside the VM
 │   └── check_services.sh       # Is every service up?
@@ -25,8 +25,11 @@ vm/
 │   └── README.md               # Setup guide
 │
 ├── movies/                     # Movies and TV
-│   ├── docker-compose.yml      # Emby, Ombi, Sonarr, Radarr, Prowlarr, qBittorrent + VPN
+│   ├── docker-compose.yml      # Emby, Ombi, the Arr suite, Calibre-Web, qBittorrent + VPN
 │   └── README.md               # Setup and configuration guide
+│
+├── actual/                     # Actual Budget
+├── papra/                      # Papra, for important documents
 │
 └── scripts/
     ├── start_servers.ps1       # Start the VM, and with it every service
@@ -45,9 +48,15 @@ vm/
 | movies | Ombi | `ombi.homecloud.internal` | 5000 | Request manager for Emby |
 | movies | Sonarr | `sonarr.homecloud.internal` | 8989 | TV library manager |
 | movies | Radarr | `radarr.homecloud.internal` | 7878 | Movie library manager |
-| movies | Prowlarr | `prowlarr.homecloud.internal` | 9696 | Indexer manager for Sonarr and Radarr, through the VPN |
+| movies | Readarr | `readarr.homecloud.internal` | 8787 | Book library manager |
+| movies | Calibre-Web | `calibre.homecloud.internal` | 8083 | Read and download the books |
+| movies | Calibre | | | Adds Readarr's books to the library |
+| movies | Prowlarr | `prowlarr.homecloud.internal` | 9696 | Indexer manager for Sonarr, Radarr and Readarr, through the VPN |
+| movies | FlareSolverr | | | Opens indexers that check for a browser, through the VPN |
 | movies | qBittorrent | `qbittorrent.homecloud.internal` | 8080 | Download client, through the VPN |
-| movies | Gluetun | | | ProtonVPN connection for those two |
+| movies | Gluetun | | | ProtonVPN connection for those three |
+| actual | Actual Budget | `actual.homecloud.internal` | 5006 | Budget, over [`https`](actual/README.md#why-this-one-uses-https) |
+| papra | Papra | `papra.homecloud.internal` | 1221 | Important documents, encrypted, over `https` |
 | gitea | Gitea | `gitea.homecloud.internal` | 3000 | Every version of every setting on the VM |
 | proxy | Caddy | `vm.homecloud.internal` | 80 | Gives each service its name |
 | monitoring | cAdvisor, Portainer agent | | 8081, 9001 | Let the cluster [watch this VM](#monitoring) |
@@ -64,8 +73,9 @@ Windows PC
 │  │  Tailscale ── vm.homecloud.internal, its own device on the      │  │
 │  │      │        tailnet, beside the Pi cluster                    │  │
 │  │      ▼                                                          │  │
-│  │  Caddy :80 ──► emby · ombi · sonarr · radarr · prowlarr         │  │
-│  │                qbittorrent · immich · gitea                     │  │
+│  │  Caddy :80 ──► emby · ombi · sonarr · radarr · readarr          │  │
+│  │                calibre · prowlarr · qbittorrent                 │  │
+│  │                immich · actual · papra · gitea                  │  │
 │  │                                                                 │  │
 │  │  /srv/homecloud      settings and databases, on the VM's disk   │  │
 │  │  /mnt/media ─────────────────────────────────────────┐          │  │
@@ -93,8 +103,10 @@ Windows PC
 | In the VM | What | Backed up by |
 |---|---|---|
 | `/srv/homecloud/<stack>/<service>` | Settings and databases | Gitea. Immich's database by Glacier |
+| `/srv/homecloud/papra` | Documents | Glacier Deep Archive, two regions |
+| `/srv/homecloud/actual` | Budgets | **Not backed up yet** |
 | `/opt/homecloud/stacks/<stack>` | `docker-compose.yml` and `.env` | Gitea |
-| `/etc/homecloud` | Gitea's password, root only. Made again on a rebuild | Not backed up |
+| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
 | `/mnt/media/immich` | Photos | Glacier Deep Archive, two regions |
 | `/mnt/media/movies`, `tv`, `downloads`, `books` | Media | Not backed up, replaceable |
 
@@ -102,9 +114,10 @@ Windows PC
 
 You need Windows 11 with WSL (`wsl --install --no-distribution`), and a big drive as `D:`.
 
-1. **Fill in the secrets**, in two files that git ignores. Copy each from the `.env.example` beside it:
+1. **Fill in the secrets**, in three files that git ignores. Copy each from the `.env.example` beside it:
    - `photos/docker/.env`: AWS keys and a database password, see [photos/README.md](photos/README.md)
    - `movies/.env`: a ProtonVPN key, see [movies/README.md](movies/README.md#setup)
+   - `papra/.env`: two random keys, and the AWS keys again, see [papra/README.md](papra/README.md#setup)
 2. **Build everything**, from PowerShell in the repository. Windows asks for administrator rights once:
 
    ```powershell
@@ -112,11 +125,11 @@ You need Windows 11 with WSL (`wsl --install --no-distribution`), and a big driv
    ```
 
 3. **Join the tailnet.** It prints a Tailscale login link. Open it and sign in.
-4. **Set up the services**: [Emby and the rest](movies/README.md), and [Immich](photos/README.md#step-3-start-immich).
+4. **Set up the services**: [Emby and the rest](movies/README.md), [Immich](photos/README.md#step-3-start-immich), and [Actual](actual/README.md#first-start).
 
 | Step in `bootstrap.ps1` | What it does |
 |---|---|
-| Size | Copies `wslconfig` to `%UserProfile%\.wslconfig` |
+| Size | Writes `%UserProfile%\.wslconfig` from `wslconfig`, with memory to match the PC |
 | VM | Installs Ubuntu as `homecloud-vm`, with the user `homecloud` and Ansible |
 | `setup_windows.ps1` | Creates the [media disk](#the-media-drive), opens the [home network](#home-network) ports, and adds the task that starts the VM with the PC |
 | Ansible | Everything inside the VM |
@@ -165,24 +178,46 @@ Run `sudo homecloud-config-history "Before the upgrade"` in the VM first. Most o
 
 ## Size of the VM
 
-The PC has 6 cores, 12 threads and 11.9 GB of memory. `wslconfig` gives the VM 6 GB, 4 GB of swap and 8 threads.
+The PC has 6 cores and 12 threads. `bootstrap.ps1` gives the VM memory to match the PC, and `wslconfig` gives it 8 threads and 4 GB of swap.
+
+| Memory Windows reports | The VM gets | Enough for |
+|---|---|---|
+| 11.9 GB, now | 6 GB | Everything idle and two bursts, with nothing to spare |
+| 15.4 GB, with less [reserved for graphics](#more-memory) | 9 GB | Three people at once |
+| 31 GB, with two 16 GB sticks | 22 GB | Everything, with room to grow |
 
 | | Memory | From |
 |---|---|---|
 | Emby, Immich, Sonarr, Radarr, Ombi, Prowlarr, PostgreSQL, Redis, sidecars | 1.7 GB | Measured on 2026-12-28, all idle |
 | qBittorrent, Gluetun | 0.3 GB | Estimated |
-| Readarr, Bazarr, Actual Budget, Paperless-ngx | 1.1 GB | Estimated, not yet installed |
+| Readarr, Calibre, Calibre-Web, FlareSolverr, Actual, Papra | 0.7 GB | Measured on 2026-12-29, all idle |
 | Gitea, Caddy, Tailscale, Docker, systemd | 0.6 GB | Estimated |
-| **At rest** | **3.7 GB** | |
-| Two bursts at once, of a transcode, a photo import, or a Paperless OCR | 1.5 GB | Estimated |
+| **At rest** | **3.3 GB** | |
+| Two bursts at once, of a transcode or a photo import | 1.5 GB | Estimated |
 | File cache, for streaming and the databases | 0.7 GB | |
-| **Total** | **5.9 GB** | |
+| **Total** | **5.5 GB** | |
 
-- **Memory** is the tight one. 6 GB leaves Windows the other half. Emby and Immich are capped at 2 GB each in their compose files, so one runaway job cannot take the VM down.
+- **Memory** is the tight one. 6 GB leaves Windows the other half, and two bursts at once only just fit. A third pushes idle services into swap. Emby and Immich are capped at 2 GB each in their compose files, so one runaway job cannot take the VM down.
 - **CPU** is idle most of the time. A software transcode uses every thread it gets, so the VM has 8 and Windows keeps 4.
-- **More memory in the PC** is the upgrade that matters if the list of services keeps growing.
+- **Three people streaming** is mostly about formats. A device that plays the file as it is costs almost nothing. One that needs it converted takes several threads and up to 0.5 GB, because the VM cannot use the graphics chip. Prefer apps that play HEVC, such as those on an Apple TV or a recent smart TV, and choose **Original** quality.
 
 `.wslconfig` applies to all of WSL, and only after `wsl --shutdown`.
+
+### More Memory
+
+The PC has 16 GB, but Windows only sees 11.9 GB. The BIOS most likely keeps the other 4 GB for the graphics chip, which a server does not need.
+
+1. **In the BIOS**, find **UMA Frame Buffer Size**, often under **Advanced → AMD CBS → NBIO → GFX Configuration**, and set it to `512M`. The names differ between boards. On some, first set the option above it to **UMA_SPECIFIED**
+2. **In PowerShell**, once Windows has started again:
+
+   ```powershell
+   .\vm\wsl\bootstrap.ps1        # sees the new amount
+   .\vm\scripts\stop_servers.ps1
+   wsl --shutdown
+   .\vm\scripts\start_servers.ps1
+   ```
+
+For more, the PC takes two 16 GB sticks of DDR4-3200 SO-DIMM, the most it reports it can use. Run the same commands after fitting them.
 
 ## The Media Drive
 
@@ -217,7 +252,7 @@ The VM joins the same tailnet as the Pi cluster, as its own device named `vm`. T
 2. **Tell the cluster's DNS.** Set `vm.address` in [cluster/helm/networking/values.yaml](../cluster/helm/networking/values.yaml) to the address the playbook prints. Flux deploys it once it is on `main`.
 3. **Open** `http://emby.homecloud.internal` from any device on the tailnet.
 
-- **Type `http://`, not `https://`.** These services have no certificate and do not need one: Tailscale encrypts the traffic.
+- **Type `http://`, not `https://`.** These services have no certificate and do not need one: Tailscale encrypts the traffic. Only Actual and Papra use [`https`](actual/README.md#why-this-one-uses-https), with the cluster's certificate.
 - **The tag.** The VM asks for `tag:homecloud`, the same as the cluster's Tailscale pod, so its login never expires.
 - **Routes and DNS.** The VM accepts the cluster's routes and DNS, so it can reach the Pis and resolve their names too.
 - **Without the cluster**, the names stop resolving. `http://vm:8096` still works through Tailscale's own naming, and so does `localhost` on the PC.
@@ -272,10 +307,12 @@ Every settings file and settings database is committed to a private repository o
 |---|---|
 | `config/` | Text settings of each service: `.xml`, `.json`, `.yml`, `.conf` |
 | `stacks/` | `docker-compose.yml`, `.env` and the `Caddyfile` |
-| `databases/` | The SQLite databases of Emby, Sonarr, Radarr, Prowlarr and Ombi, as SQL text. Most of their settings are in there |
+| `databases/` | The SQLite databases of Emby, Ombi, the Arr services and Calibre-Web, as SQL text. Most of their settings are in there |
 
+- **A night without changes gets no commit.** The services note the time of every task they run, so a night where only those times changed counts as one.
 - **The repository is on the same disk as what it tracks**, the PC's C: drive. It undoes a bad change or a bad upgrade. It does not survive the loss of that disk. For that, add a push mirror in Gitea, under the repository's **Settings → Mirror Settings**, to a private repository somewhere else.
 - **It holds secrets**, such as API keys and the Immich `.env`, exactly as the files do. It is private. Give any mirror the same care.
+- **Papra and Actual are not in it.** Papra has [its own backup](papra/README.md#backups). Nothing backs up the budgets yet.
 - **Immich is not in it.** Its sidecars dump the database every day at 02:00, and send the dump and the photos to Glacier in two regions.
 - **Commit by hand** before you change something: `sudo homecloud-config-history "Before upgrading Sonarr"`
 
@@ -326,12 +363,10 @@ Do the same after a rebuild of the VM, or when one of those logins or the cluste
 
 ## Adding a Service
 
-Readarr, Bazarr, Actual Budget and Paperless-ngx are already counted in the VM's size.
-
 1. Add the service to a compose file, or add a new stack folder with its own
 2. Keep settings under `${CONFIG_DIR:?}/<service>` and media under `${MEDIA_DIR:?}`
 3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
-4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart
+4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart. To give it `https`, use `vm.httpsServices` instead
 5. Add it to [Uptime Kuma](../cluster/helm/uptime-kuma/README.md#adding-a-service) and [Glance](../cluster/helm/glance/README.md#changing-the-page)
 6. Deploy it
 

@@ -87,6 +87,9 @@ stacks:
       - sonarr
       - radarr
       - prowlarr
+      - readarr
+      - calibre
+      - calibre-web
       - qbittorrent
       - gluetun
 
@@ -101,12 +104,31 @@ stacks:
     dirs:
       - db-backup
 
+  - name: actual
+    compose: "{{ repo_vm_dir }}/actual/docker-compose.yml"
+    env:
+      CONFIG_DIR: "{{ config_root }}/actual"
+    dirs:
+      - data
+
+  - name: papra
+    compose: "{{ repo_vm_dir }}/papra/docker-compose.yml"
+    env_file: "{{ repo_vm_dir }}/papra/.env"
+    env_secrets: [AUTH_SECRET, ENCRYPTION_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+    env:
+      CONFIG_DIR: "{{ config_root }}/papra"
+      METRICS_DIR: "{{ metrics_dir }}"
+    dirs:
+      - data
+      - backup
+
 # ==============================================================================
 # NAMES
 # ==============================================================================
 # Each of these becomes http://<name>.homecloud.internal, sent to the port the
 # service already publishes. Adding a service means adding a line here and to
-# vm.services in the cluster's networking chart.
+# vm.services in the cluster's networking chart. One that browsers only run over https,
+# such as Actual, goes in vm.httpsServices there instead.
 proxy_enabled: true
 proxy_image: caddy:2-alpine
 proxy_services:
@@ -114,9 +136,13 @@ proxy_services:
   - { name: ombi, port: 5000 }
   - { name: sonarr, port: 8989 }
   - { name: radarr, port: 7878 }
+  - { name: readarr, port: 8787 }
+  - { name: calibre, port: 8083 }
   - { name: prowlarr, port: 9696 }
   - { name: qbittorrent, port: 8080 }
   - { name: immich, port: 2283 }
+  - { name: actual, port: 5006 }
+  - { name: papra, port: 1221 }
   - { name: gitea, port: 3000 }
 
 # ==============================================================================

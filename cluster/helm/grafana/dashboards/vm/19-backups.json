@@ -175,7 +175,7 @@
       "format": "table"
     }
   ],
-  "title": "Immich Backups",
+  "title": "Backups",
   "type": "table",
   "transformations": [
     {

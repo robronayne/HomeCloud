@@ -121,7 +121,7 @@ Seven dashboards are included:
    - Processor, memory, disks and network of the [WSL VM](../../../vm/README.md#monitoring)
    - Which of its services are up
    - Processor, memory and network of each container
-   - The Immich backups: when each last worked, and their logs
+   - The Immich and Papra backups: when each last worked, and their logs
    - Its errors and warnings
 
 Traefik sees every Tailscale device as the same address, because the connection comes through the Tailscale pod. **Tailscale Devices** has their real addresses. In **Who Sends Web Requests**, tell them apart by browser or app.

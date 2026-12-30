@@ -194,7 +194,7 @@ pages:
                 or label_replace(label_replace(max by (instance) (node_thermal_zone_temp) > 80, "what", "$1", "instance", "(.*):.*"), "problem", "is over 80°C and slowing down", "", "")
                 or label_replace(label_replace(max by (job, instance) (up) == 0, "what", "$1", "job", "(.*)"), "problem", "is not sending metrics", "", "")
                 or label_replace(label_replace(max by (backup) (homecloud_backup_success) == 0, "what", "$1", "backup", "(.*)"), "problem", "failed", "", "")
-                or label_replace(label_replace(time() - min(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d])) > 129600, "what", "Immich", "", ""), "problem", "has not been fully backed up for 36 hours", "", "")
+                or label_replace(time() - min by (what) (label_replace(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d]), "what", "$1", "backup", "(\\w+) .*")) > 129600, "problem", "has not been fully backed up for 36 hours", "", "")
                 or label_replace(label_replace(absent(monitor_status), "what", "Uptime Kuma", "", ""), "problem", "is not reporting", "", "")
                 or label_replace(label_replace(absent(kube_node_info), "what", "kube-state-metrics", "", ""), "problem", "is not reporting", "", "")
             template: |
@@ -322,12 +322,17 @@ pages:
             cache: 1m
             url: ${PROMETHEUS_URL}/api/v1/query
             parameters:
-              query: max by (name) (argo_cronworkflow_last_scheduled_time)
+              # The backups on the VM too. With the VM off, they stay for 2 days
+              query: >-
+                max by (name) (argo_cronworkflow_last_scheduled_time)
+                or max by (name) (label_replace(last_over_time(homecloud_backup_last_run_timestamp_seconds[2d]), "name", "$1", "backup", "(.*)"))
             subrequests:
               failed:
                 url: ${PROMETHEUS_URL}/api/v1/query
                 parameters:
-                  query: max by (name) (increase(argo_cronworkflow_failed[24h]))
+                  query: >-
+                    max by (name) (increase(argo_cronworkflow_failed[24h]))
+                    or max by (name) (label_replace(1 - last_over_time(homecloud_backup_success[2d]), "name", "$1", "backup", "(.*)"))
             template: |
               {{ $failed := (.Subrequest "failed").JSON }}
               <ul class="list list-gap-10">

@@ -1,0 +1,147 @@
+# =============================================================================
+# Papra - Important documents, such as taxes
+# =============================================================================
+# Runs in the WSL VM. Ansible copies this file there and writes both paths to .env:
+#   CONFIG_DIR  the documents and their database
+#   METRICS_DIR where the backup reports how it went, for Prometheus
+# The keys are in .env too, see .env.example.
+# =============================================================================
+
+name: papra
+
+services:
+  papra:
+    image: ghcr.io/papra-hq/papra:latest
+    container_name: papra
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "1221:1221"
+    environment:
+      - TZ=America/Los_Angeles
+      # Through the cluster, which has the certificate
+      - APP_BASE_URL=https://papra.homecloud.internal
+      - AUTH_SECRET=${AUTH_SECRET:?}
+      # Nobody can make an account, except while .env says so. See README.md
+      - AUTH_IS_REGISTRATION_ENABLED=${PAPRA_REGISTRATION:-false}
+      # Each file is encrypted on the disk
+      - DOCUMENT_STORAGE_ENCRYPTION_IS_ENABLED=true
+      - DOCUMENT_STORAGE_DOCUMENT_KEY_ENCRYPTION_KEYS=${ENCRYPTION_KEY:?}
+      # Do not read the documents. Their text would be in the database, not encrypted
+      - DOCUMENTS_CONTENT_EXTRACTION_ENABLED=false
+    volumes:
+      - ${CONFIG_DIR:?}/data:/app/app-data
+    mem_limit: 512m
+
+  # Every night, to Glacier Deep Archive in two regions, when something changed. The
+  # archive is encrypted here, so AWS never sees a file name. Prometheus sends an alert
+  # when it fails, or has not worked for 36 hours
+  backup:
+    image: alpine:latest
+    container_name: papra_backup
+    restart: unless-stopped
+    depends_on:
+      - papra
+    volumes:
+      - ${CONFIG_DIR:?}/data:/data:ro
+      - ${CONFIG_DIR:?}/backup:/backup
+      - ${METRICS_DIR:?}:/metrics
+    environment:
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?}
+      - AWS_REGION_1=${AWS_REGION_1:?}
+      - S3_BUCKET_1=${S3_BUCKET_1:?}
+      - AWS_REGION_2=${AWS_REGION_2:?}
+      - S3_BUCKET_2=${S3_BUCKET_2:?}
+      - TZ=America/Los_Angeles
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # The network can be slow to start with the VM
+        until apk add --no-cache aws-cli dcron gnupg sqlite tar tzdata; do
+          echo "ERROR Could not install the backup tools. Trying again in 30 seconds."
+          sleep 30
+        done
+
+        cat > /backup.sh << 'EOF'
+        #!/bin/sh
+        # Saves how a backup went, for Prometheus: file, name, 1 or 0, and size
+        report() {
+          file="/metrics/papra-$$1.prom"
+          now=$$(date +%s)
+          last=$$now
+          if [ "$$3" != 1 ]; then
+            last=$$(sed -n 's/^homecloud_backup_last_success_timestamp_seconds{.*} //p' "$$file" 2>/dev/null)
+          fi
+          {
+            echo "homecloud_backup_success{backup=\"$$2\"} $$3"
+            echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+            echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $${last:-0}"
+            if [ -n "$$4" ]; then echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$4"; fi
+          } > "$$file.tmp"
+          chmod 644 "$$file.tmp"
+          mv "$$file.tmp" "$$file"
+        }
+
+        crypt() {  # gpg options. The key goes through a pipe, not the command line
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 "$$@" 3<<KEY
+        $$ENCRYPTION_KEY
+        KEY
+        }
+
+        archive=/backup/papra.tar.gpg
+
+        # The database first: a file added meanwhile is then only extra
+        pack() {
+          rm -rf /tmp/pack && mkdir -p /tmp/pack/db /tmp/pack/documents || return 1
+          sqlite3 -readonly -cmd ".timeout 15000" /data/db/db.sqlite ".backup /tmp/pack/db/db.sqlite" || return 1
+          if [ -d /data/documents ]; then cp -R /data/documents /tmp/pack/ || return 1; fi
+
+          # Logging in changes the list of sessions, which is not worth an upload
+          sqlite3 /tmp/pack/db/db.sqlite .dump > /tmp/dump.sql || return 1
+          state=$$({ grep -v '^INSERT INTO "*auth_sessions' /tmp/dump.sql
+            cd /tmp/pack && find documents -type f -print0 | sort -z | xargs -0 -r sha256sum; } | sha256sum | cut -d' ' -f1)
+          if [ -s "$$archive" ] && [ "$$state" = "$$(cat /backup/state 2>/dev/null)" ]; then return 0; fi
+
+          # The last good archive is only replaced by one that opens
+          tar -C /tmp/pack -cf /tmp/papra.tar db documents || return 1
+          crypt --yes --symmetric --cipher-algo AES256 --output "$$archive.tmp" /tmp/papra.tar || return 1
+          crypt --decrypt "$$archive.tmp" | cmp -s - /tmp/papra.tar || return 1
+          mv "$$archive.tmp" "$$archive" && echo "$$state" > /backup/state
+        }
+
+        upload() {  # number, bucket, region
+          size=$$(stat -c %s "$$archive")
+          there=$$(aws s3api head-object --bucket "$$2" --key papra/papra.tar.gpg --region "$$3" --query ContentLength --output text 2>/dev/null)
+          if [ "$$state" = "$$(cat "/backup/uploaded-$$1" 2>/dev/null)" ] && [ "$$there" = "$$size" ]; then
+            echo "INFO Nothing changed since the last upload to $$3"
+          elif aws s3 cp --no-progress "$$archive" "s3://$$2/papra/papra.tar.gpg" --storage-class DEEP_ARCHIVE --region "$$3"; then
+            echo "$$state" > "/backup/uploaded-$$1"
+            echo "INFO Backup to $$3 succeeded, $$size bytes"
+          else
+            echo "ERROR Backup to $$3 failed"
+            report "upload-$$1" "Papra upload to $$3" 0
+            return
+          fi
+          report "upload-$$1" "Papra upload to $$3" 1 "$$size"
+        }
+
+        if pack; then
+          upload 1 "$$S3_BUCKET_1" "$$AWS_REGION_1"
+          upload 2 "$$S3_BUCKET_2" "$$AWS_REGION_2"
+        else
+          echo "ERROR Could not pack the documents. The last good archive is kept."
+          report upload-1 "Papra upload to $$AWS_REGION_1" 0
+          report upload-2 "Papra upload to $$AWS_REGION_2" 0
+        fi
+        rm -rf /tmp/pack /tmp/papra.tar /tmp/dump.sql "$$archive.tmp"
+        EOF
+        chmod +x /backup.sh
+
+        # Now, and at 02:30 every night. It writes to this container's log
+        echo "30 2 * * * /backup.sh > /proc/1/fd/1 2>&1" > /etc/crontabs/root
+        /backup.sh
+        # Not exec: crond cannot be the container's first process
+        crond -f -l 2
+    mem_limit: 384m

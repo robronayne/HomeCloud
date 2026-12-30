@@ -1,4 +1,4 @@
-# Media Stack - Emby + Arr Suite
+# Media Stack - Emby, Arr Suite and Books
 
 Self-hosted media server with automated library management. Runs in the [WSL VM](../README.md).
 
@@ -33,27 +33,36 @@ Self-hosted media server with automated library management. Runs in the [WSL VM]
                                     └─────────────┘
 
     Prowlarr ─────┐
-                  ├──► Gluetun ──► ProtonVPN ──► internet
+    FlareSolverr ─┼──► Gluetun ──► ProtonVPN ──► internet
     qBittorrent ──┘
+
+    Books:      Readarr ──► qBittorrent ──► Readarr ──► Calibre ──► media drive: books
+                                                                          │
+                                                        Calibre-Web ◄─────┘
+    Subtitles:  OpenSubtitles.com ──► Emby
 ```
 
 ## Services
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| Emby | 8096 | Media server |
+| Emby | 8096 | Media server, and subtitles |
 | Ombi | 5000 | Request manager |
 | Sonarr | 8989 | TV show library manager |
 | Radarr | 7878 | Movie library manager |
+| Readarr | 8787 | Book library manager |
+| Calibre-Web | 8083 | Read and download the books. Its name is `calibre.homecloud.internal` |
+| Calibre | | Adds Readarr's books to the library. Only Readarr can reach it |
 | Prowlarr | 9696 | Indexer/source manager, through the VPN |
+| FlareSolverr | | Opens indexers that check for a browser, through the VPN. Only Prowlarr can reach it |
 | qBittorrent | 8080 | Download client, through the VPN |
 | Gluetun | | Holds the ProtonVPN connection |
 
 ### What Goes Through the VPN
 
-- **Prowlarr and qBittorrent** have no network of their own, only Gluetun's. Its firewall lets nothing out except through ProtonVPN, so if the VPN drops, they are offline.
-- **Sonarr and Radarr search through Prowlarr**, so their searches use the VPN too. Add indexers in Prowlarr only: one added in Sonarr or Radarr itself would skip the VPN. Their posters and episode lists come over the normal connection.
-- **Emby and Ombi** use the normal connection.
+- **Prowlarr, FlareSolverr and qBittorrent** have no network of their own, only Gluetun's. Its firewall lets nothing out except through ProtonVPN, so if the VPN drops, they are offline.
+- **Sonarr, Radarr and Readarr search through Prowlarr**, so their searches use the VPN too. Add indexers in Prowlarr only: one added in the others would skip the VPN. Their posters and episode lists come over the normal connection.
+- **Emby, Ombi and Calibre-Web** use the normal connection.
 
 ## Setup
 
@@ -188,7 +197,52 @@ The links work on the PC. From another device on the tailnet, use the names, suc
    - Folders: `/mnt/tv`
    - Save
 
-### Step 9: Test the System
+### Step 9: FlareSolverr - Indexers behind Cloudflare
+
+Some indexers show a "checking your browser" page, and Prowlarr fails on them. FlareSolverr opens those in a real browser.
+
+1. In Prowlarr, **Settings** → **Indexers** → **+** → **FlareSolverr**:
+   - Tags: `flaresolverr`
+   - Host: `http://localhost:8191`, since both share Gluetun's network
+   - Click **Test** → **Save**
+2. Give the tag `flaresolverr` to each indexer that needs it. Leave the others without, as it is slow
+
+### Step 10: Emby - Subtitles
+
+Emby fetches them by itself, with the Open Subtitles plugin it comes with. It needs a free account at [opensubtitles.com](https://www.opensubtitles.com), which limits how many it downloads a day. This one's login is `opensubtitles-login` in Vaultwarden.
+
+1. **Settings** → **Plugins** → **Open Subtitles**: enter the username, not the email, and the password
+2. **Settings** → **Library** → the **⋯** of **Movies** → **Edit**. Under **Subtitle Downloads**, choose the languages and turn on **Open Subtitles**. The same for **TV Shows**
+3. **Settings** → **Scheduled Tasks** → **Download subtitles**: run it once, or wait for the night
+
+### Step 11: Calibre-Web - The Book Library
+
+The library in `/mnt/media/books` is an ordinary Calibre one, with a `metadata.db`.
+
+1. Open http://localhost:8083 and log in as `admin` with `admin123`
+2. Enter `/books` as the location of the database
+3. Change the password, under **admin** at the top
+
+### Step 12: Readarr - Book Library Manager
+
+Readarr was retired in 2025. This is [Bookshelf](https://github.com/pennydreadful/bookshelf), the same program kept working by others.
+
+1. Open http://localhost:8787 and set a login
+2. **Settings** → **Media Management** → **Add Root Folder**:
+   - Path: `/books`
+   - Use Calibre: ✓, host `calibre`, port `8080`, library `books`, and no login
+3. **Settings** → **Download Clients** → **+** → **qBittorrent**: as for Sonarr, with the category `readarr`
+4. In Prowlarr, **Settings** → **Apps** → **+** → **Readarr**: Prowlarr Server `http://prowlarr:9696`, Readarr Server `http://readarr:8787`, and Readarr's API key
+
+**Always add books through Readarr or Calibre-Web, never by copying files into `/mnt/media/books`.** Only what is in `metadata.db` shows up.
+
+### Step 13: Add What Is Already on the Drive
+
+In Sonarr and Radarr, **Library Import** adds the folders that are there. Set **Monitor** to `None` to only list them, so nothing is downloaded or replaced. This library was added that way on 2026-12-29.
+
+To let Sonarr fetch new episodes of a series, open it and turn on the bookmark beside its name, and beside each season you want.
+
+### Step 14: Test the System
 
 1. In Ombi, search for content in your library
 2. Click **Request** to add to your collection
@@ -200,6 +254,7 @@ The links work on the PC. From another device on the tailnet, use the names, suc
 
 - **Movies**: `/mnt/media/movies`
 - **TV Shows**: `/mnt/media/tv`
+- **Books**: `/mnt/media/books`, a Calibre library
 - **Downloads**: `/mnt/media/downloads`
 - **Settings**: `/srv/homecloud/movies`, on the VM's own disk
 
@@ -213,3 +268,8 @@ docker logs gluetun          # in the VM
 
 - **Prowlarr and qBittorrent do not open**: Gluetun is not running. Run `docker compose up -d` in `/opt/homecloud/stacks/movies`
 - **They open but reach nothing**: the VPN is down, or its key expired
+- **Readarr finds no books**: it looks them up at [hardcover.bookinfo.pro](https://github.com/blampe/rreading-glasses), a free service run by volunteers. Its search [has not answered since 2026-11-26](https://github.com/blampe/rreading-glasses/issues/617). Until it does, search for `isbn:` and the number on the back of the book, such as `isbn:9780141439976`. Not every ISBN is known
+- **Readarr has no indexers**: Prowlarr only passes on the ones that return books. Add one that does, in Prowlarr
+- **Emby downloads no subtitles**: check the login in the plugin, and that each library has a language chosen under **Subtitle Downloads**
+- **Sonarr shows no files for a series**: its files are numbered differently from [TheTVDB](https://thetvdb.com), which Sonarr follows. Tom and Jerry is one: TheTVDB uses the year as the season
+- **Do not upgrade Calibre past 9.15** until [this bug](https://github.com/pennydreadful/bookshelf/issues/198) is fixed. The version is pinned in `docker-compose.yml`

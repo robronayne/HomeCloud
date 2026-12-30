@@ -93,12 +93,23 @@ monitorGroups:
       - name: Radarr
         url: http://vm.networking.svc.cluster.local/ping
         headers: '{"Host": "radarr.homecloud.internal"}'
+      - name: Readarr
+        url: http://vm.networking.svc.cluster.local/ping
+        headers: '{"Host": "readarr.homecloud.internal"}'
+      - name: Calibre-Web
+        url: http://vm.networking.svc.cluster.local/login
+        headers: '{"Host": "calibre.homecloud.internal"}'
       - name: Prowlarr
         url: http://vm.networking.svc.cluster.local/ping
         headers: '{"Host": "prowlarr.homecloud.internal"}'
       - name: qBittorrent
         url: http://vm.networking.svc.cluster.local/
         headers: '{"Host": "qbittorrent.homecloud.internal"}'
+      # These two use https, so their names go through Traefik
+      - name: Actual Budget
+        url: https://actual.homecloud.internal/health
+      - name: Papra
+        url: https://papra.homecloud.internal/api/health
       - name: Gitea
         url: http://vm.networking.svc.cluster.local/api/healthz
         headers: '{"Host": "gitea.homecloud.internal"}'
