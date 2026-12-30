@@ -247,7 +247,7 @@ pages:
                   <img src="/assets/{{ .String "icon" }}.svg" alt="" loading="lazy">
                   <div class="min-width-0 grow">
                     <div class="flex justify-between items-center">
-                      <span class="size-h4 color-highlight text-truncate">{{ $key }}</span>
+                      <span class="size-h4 color-highlight text-truncate">{{ if .Exists "name" }}{{ .String "name" }}{{ else }}{{ $key }}{{ end }}</span>
                       <span class="hc-dot {{ if $status.Exists $path }}{{ if eq ($status.Int $path) 1 }}hc-up{{ else if eq ($status.Int $path) 0 }}hc-down{{ else }}hc-failing{{ end }}{{ end }}"></span>
                     </div>
                     <div class="size-h6 text-truncate">{{ .String "about" }}</div>

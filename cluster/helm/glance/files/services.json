@@ -8,7 +8,7 @@
     {"key": "Ombi", "icon": "ombi", "about": "Request movies and TV", "link": "ombi", "scheme": "http"},
     {"key": "Sonarr", "icon": "sonarr", "about": "TV library", "link": "sonarr", "scheme": "http"},
     {"key": "Radarr", "icon": "radarr", "about": "Movie library", "link": "radarr", "scheme": "http"},
-    {"key": "Readarr", "icon": "readarr", "about": "Book library", "link": "readarr", "scheme": "http"},
+    {"key": "Readarr", "name": "Bookshelf", "icon": "readarr", "about": "Book library", "link": "readarr", "scheme": "http"},
     {"key": "Calibre-Web", "icon": "calibre-web", "about": "Read and download books", "link": "calibre", "scheme": "http"},
     {"key": "Prowlarr", "icon": "prowlarr", "about": "Indexers", "link": "prowlarr", "scheme": "http"},
     {"key": "qBittorrent", "icon": "qbittorrent", "about": "Downloads", "link": "qbittorrent", "scheme": "http"},
