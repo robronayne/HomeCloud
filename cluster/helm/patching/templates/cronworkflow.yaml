@@ -14,7 +14,6 @@ spec:
   schedules:
     - {{ .Values.schedule | quote }}
   timezone: {{ .Values.timeZone | quote }}
-  when: {{ .Values.onlyIf | quote }}
   suspend: {{ not .Values.enabled }}
   concurrencyPolicy: Forbid
   # After a power cut at that time, still start within 2 hours

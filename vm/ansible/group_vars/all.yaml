@@ -233,10 +233,10 @@ updates_tags: [stacks, gitea, proxy, monitoring, heartbeat, backups, patching, u
 # ==============================================================================
 # PATCHING
 # ==============================================================================
-# Ubuntu, Docker, and everything else from apt. The first Sunday of each month, after the Pis.
+# Ubuntu, Docker, and everything else from apt. The first of each month, after the Pis.
 # See ../../../runbooks/monthly-patching.md.
 patching_enabled: true
-patching_schedule: "Sun *-*-01..07 05:00:00"
+patching_schedule: "*-*-01 05:00:00"
 
 # ==============================================================================
 # MONITORING

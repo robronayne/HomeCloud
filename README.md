@@ -170,7 +170,7 @@ If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everyt
 | What | When | If it fails |
 |---|---|---|
 | [Updates of the services](cluster/flux/README.md#image-updates) | 3 days after a release | Email from GitHub, or an alert |
-| [Updates of the Pis, the VM and k3s](runbooks/monthly-patching.md) | First Sunday of the month | It stops at the first machine, and sends an alert |
+| [Updates of the Pis, the VM and k3s](runbooks/monthly-patching.md) | The first of each month | It stops at the first machine, and sends an alert |
 | [Pull requests for everything else](runbooks/manual-updates.md) | Saturday morning, from Renovate | |
 | [Backups](#backups) and restore tests | Nightly, and monthly | Alert |
 | [Disk checks](runbooks/disk-health.md) | Every 15 minutes, week and month | Alert |

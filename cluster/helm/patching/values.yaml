@@ -11,11 +11,10 @@ metadata:
 # ==============================================================================
 # SCHEDULE
 # ==============================================================================
-# Every Sunday, but only the first one of a month does anything. At 3:00 because each service is
-# away for a few minutes, and Pi-hole with it
-schedule: "0 3 * * 0"
+# The first of each month, whatever day that is. At 3:00 because each service is away for a few
+# minutes, and Pi-hole with it
+schedule: "0 3 1 * *"
 timeZone: America/Los_Angeles
-onlyIf: "{{= now().Day() <= 7 }}"
 # false stops the monthly patching. By hand, it can still be started
 enabled: true
 

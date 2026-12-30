@@ -1,6 +1,6 @@
 #!/bin/bash
 # Updates Ubuntu, Docker and everything else that apt installed on this VM. Installed by the
-# patching Ansible role, and run on the first Sunday of each month, or by hand:
+# patching Ansible role, and run on the first of each month, or by hand:
 #   sudo systemctl start homecloud-patch    # and read it with journalctl -u homecloud-patch
 #
 # The containers are not updated here, homecloud-update does that. They stop for a minute when

@@ -42,7 +42,7 @@ row Alpine "$(grep -o 'alpine:[0-9.]*' cluster/tools/Dockerfile | cut -d: -f2)" 
 
 - **External Secrets** may show the version of its chart, such as `helm-chart-3.0.0`. The two have the same number
 - **Alpine** is for the backup's [tools image](../cluster/tools/README.md). Its newest is what Flux chose for the VM
-- **k3s** can be a few weeks behind, since it waits for the first Sunday of the month
+- **k3s** can be a few weeks behind, since it waits for the first of the month
 
 ## 2. Update, One at a Time
 

@@ -186,10 +186,10 @@ sudo systemctl start homecloud-update     # do not wait for 04:00
 journalctl -u homecloud-update -n 50      # what it did
 ```
 
-**Ubuntu and Docker** update on the first Sunday of each month at 5:00, two hours after the Pis. The containers stop for a minute if Docker has a new version. See [Monthly Patching](../runbooks/monthly-patching.md). **WSL**, with its kernel, updates when the PC starts, at most once every 4 weeks.
+**Ubuntu and Docker** update on the first of each month at 5:00, two hours after the Pis. The containers stop for a minute if Docker has a new version. See [Monthly Patching](../runbooks/monthly-patching.md). **WSL**, with its kernel, updates when the PC starts, at most once every 4 weeks.
 
 ```bash
-sudo systemctl start homecloud-patch      # do not wait for Sunday
+sudo systemctl start homecloud-patch      # do not wait for the first
 journalctl -u homecloud-patch -n 50       # what it did
 ```
 

@@ -1,6 +1,6 @@
 # Patching Helm Chart
 
-Updates the five Pis on the first Sunday of each month, one at a time. What it does, how it stays safe, and what to do when it stops is in the [runbook](../../../runbooks/monthly-patching.md).
+Updates the five Pis on the first of each month, one at a time. What it does, how it stays safe, and what to do when it stops is in the [runbook](../../../runbooks/monthly-patching.md).
 
 | Part | What it is |
 |---|---|
@@ -24,7 +24,7 @@ ansible-playbook playbooks/deploy_patch.yaml
 
 | Value | Default | Description |
 |---|---|---|
-| `schedule`, `onlyIf` | Sundays at 3:00, if it is the first one | When |
+| `schedule` | The first of each month at 3:00 | When |
 | `enabled` | `true` | `false` stops the monthly patching |
 | `k3sVersion` | | The version to have afterwards. Renovate raises it, here and in [`group_vars/all.yaml`](../../ansible/group_vars/all.yaml) |
 | `workers`, `master`, `database` | | The Pis and their fixed addresses, in this order |

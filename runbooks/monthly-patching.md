@@ -1,6 +1,6 @@
 # Monthly Patching
 
-On the first Sunday of each month, the machines update themselves:
+On the first of each month, the machines update themselves:
 
 | When | What | How |
 |---|---|---|

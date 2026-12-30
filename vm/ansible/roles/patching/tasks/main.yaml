@@ -1,5 +1,5 @@
 ---
-# Updates the VM itself, on the first Sunday of each month. The Pis do the same two hours earlier.
+# Updates the VM itself, on the first of each month. The Pis do the same two hours earlier.
 # See runbooks/monthly-patching.md.
 - name: Install the patch script
   copy:
