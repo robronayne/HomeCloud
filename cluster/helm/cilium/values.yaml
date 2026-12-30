@@ -1,0 +1,97 @@
+# Settings for the official chart. All of them are listed at
+# https://docs.cilium.io/en/v1.20/helm-reference/
+# The rules themselves are in ../cilium-policies
+#
+# Cilium runs on top of the network that comes with k3s (Flannel) instead of replacing it.
+# Pods keep their addresses, and if Cilium stops, everything keeps running without it.
+cilium:
+  # ==============================================================================
+  # POLICIES
+  # ==============================================================================
+  # true only reports what the rules in ../cilium-policies would block. Change it to
+  # false to block it. See "Enforcing the rules" in the README before you do.
+  policyAuditMode: true
+
+  # Do not change these two. The VPN lockdown of the gluetun chart is a Kubernetes
+  # NetworkPolicy, and k3s enforces those by marking packets.
+  #   enableIdentityMark  Cilium would use the same marks, and about half of all pods could
+  #                       then reach the internet without the VPN
+  #   k8sNetworkPolicy    Cilium reads the address ranges in them differently, and would
+  #                       block pods from reaching each other
+  enableIdentityMark: false
+  k8sNetworkPolicy:
+    enabled: false
+
+  # ==============================================================================
+  # NETWORKING
+  # ==============================================================================
+  cni:
+    chainingMode: generic-veth
+    chainingTarget: cbr0 # The name of the k3s network
+    exclusive: false
+    confPath: /var/lib/rancher/k3s/agent/etc/cni/net.d
+    binPath: /var/lib/rancher/k3s/data/cni
+    # When Cilium stops, new pods start without it instead of not at all
+    uninstall: true
+  # k3s has a proxy to the Kubernetes API on every node
+  k8sServiceHost: 127.0.0.1
+  k8sServicePort: 6443
+  # k3s already does all of this
+  routingMode: native
+  enableIPv4Masquerade: false
+  kubeProxyReplacement: false
+  l7Proxy: false
+  envoy:
+    enabled: false
+
+  # ==============================================================================
+  # OPERATOR
+  # ==============================================================================
+  operator:
+    replicas: 1
+    # Do not stop pods from starting on a node where Cilium is not running
+    setNodeTaints: false
+    setNodeNetworkStatus: false
+    # Do not restart pods that started before Cilium
+    unmanagedPodWatcher:
+      restart: false
+    prometheus:
+      enabled: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  # ==============================================================================
+  # MONITORING
+  # ==============================================================================
+  prometheus:
+    enabled: true
+  hubble:
+    enabled: true
+    # Only the metrics below, and the command in the README, are used. Relay and the UI
+    # would add pods and certificates, and need this port open on every Pi without a login.
+    listenAddress: ""
+    relay:
+      enabled: false
+    ui:
+      enabled: false
+    tls:
+      enabled: false
+    metrics:
+      enabled:
+        - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+        - flow:sourceContext=namespace|reserved-identity;destinationContext=namespace|reserved-identity
+        - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+
+  # ==============================================================================
+  # RESOURCE MANAGEMENT
+  # ==============================================================================
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
