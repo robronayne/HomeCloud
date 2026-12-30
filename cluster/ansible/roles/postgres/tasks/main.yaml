@@ -4,7 +4,10 @@
 
 - name: Install PostgreSQL
   apt:
-    name: postgresql
+    name:
+      - postgresql
+      # Ansible needs it to run a task as the user postgres
+      - acl
     state: present
 
 - name: Find PostgreSQL version directory

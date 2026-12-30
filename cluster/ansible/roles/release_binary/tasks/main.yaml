@@ -14,10 +14,11 @@
   failed_when: false
   check_mode: false
 
+# Two backslashes, because one and a "b" is a backspace here
 - name: "Install {{ release_name }} {{ release_version }}"
   when: >-
     (release_installed.stdout | default('') + release_installed.stderr | default(''))
-    is not search('\bv?' + (release_version | regex_replace('^v', '') | regex_escape) + '\b')
+    is not search('\\bv?' + (release_version | regex_replace('^v', '') | regex_escape) + '\\b')
   block:
     - name: Create a folder for the download
       tempfile:
