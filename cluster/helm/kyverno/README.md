@@ -32,7 +32,7 @@ No rule applies to `kube-system`, `flux-system` and `kyverno`. A bad rule can ne
 
 ## When Something Is Refused
 
-You get an alert on your phone. The reason is in the status of the release:
+You do not get an alert. The Security dashboard in Grafana lists it, and the reason is in the status of the release:
 
 ```bash
 flux get helmreleases -A

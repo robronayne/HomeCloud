@@ -239,6 +239,14 @@ config:
       port: 8000
       keepMetrics: kyverno_(validating_policy_results|admission_requests)_total
 
+    # When the VPN keys last changed
+    - jobName: key-ages
+      namespace: vault
+      podLabel: app.kubernetes.io/name=cluster-secrets
+      port: 8088
+      interval: 5m
+      keepMetrics: homecloud_key_changed_timestamp_seconds
+
 # ==============================================================================
 # ALERTS
 # ==============================================================================
@@ -260,12 +268,20 @@ alertmanager:
       cpu: "10m"
       memory: "32Mi"
 
-# Passwords and keys with an expiry date that nothing in the cluster can look up.
-# Each one is announced 30 days ahead. Change the date when you replace it.
+# Passwords and keys that expire, announced 30 days ahead. Either:
+#   item and days: a Vaultwarden item, and how long it lasts after it was last changed. Add
+#                  it to keyAges in the cluster-secrets chart too.
+#   expires:       a date, to change by hand when you replace it
+# Proton's keys last one year. It has no official way to replace them automatically.
 expiryReminders:
-  - name: ProtonVPN key
-    expires: "2027-12-26"
+  - name: ProtonVPN key of the cluster
+    item: protonvpn-wireguard-cluster
+    days: 365
     help: "Without it the scrapers stop, and so do these alerts. Steps: Replacing the Key, in the gluetun README."
+  - name: ProtonVPN key of the VM
+    item: protonvpn-wireguard-vm
+    days: 365
+    help: "Without it downloads and searches stop. Steps: Replacing the VPN Key, in vm/movies/README.md."
 
 # ==============================================================================
 # KUBE STATE METRICS

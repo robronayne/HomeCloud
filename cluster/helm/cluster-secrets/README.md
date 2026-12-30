@@ -13,7 +13,7 @@ Vaultwarden ──► Bitwarden CLI pod ──► External Secrets ──► Kub
 - If Vaultwarden is down, the Kubernetes secrets stay as they are
 - Pods read most secrets only when they start, so restart them after a change
 
-**The CLI pod can read every item in the account it logs in with.** Use a separate Vaultwarden account for the cluster, not your personal one. A NetworkPolicy lets only External Secrets connect to it.
+**The CLI pod can read every item in the account it logs in with.** Use a separate Vaultwarden account for the cluster, not your personal one. A NetworkPolicy lets only External Secrets connect to it. Prometheus can reach a second port, which only has the [dates of keys](#key-ages).
 
 ## Installation
 
@@ -32,6 +32,7 @@ Add these as **Login** items, owned by the organization and in that collection. 
 | Item name | Username | Password |
 |---|---|---|
 | `protonvpn-wireguard-cluster` | anything | WireGuard private key |
+| `protonvpn-wireguard-vm` | anything | WireGuard private key of the VM. Not copied anywhere, only [its age](#key-ages) is used |
 | `dockerhub-login` | `robronayne` | Docker Hub access token |
 | `grafana-login` | `admin` | Grafana admin password |
 | `tailscale-auth-key` | anything | Tailscale auth key |
@@ -94,7 +95,22 @@ Then restart whatever uses it:
 2. Add an entry under `secrets` in [`values.yaml`](./values.yaml)
 3. Run `helm upgrade cluster-secrets ./helm/cluster-secrets -n vault`
 
-If it has an expiry date, add it to `expiryReminders` in the [Prometheus values](../prometheus/values.yaml) to get an alert 30 days ahead.
+If it expires, see [Key Ages](#key-ages) to get an alert 30 days ahead.
+
+## Key Ages
+
+ProtonVPN keys last one year, and Proton has no official way to replace them automatically. So Prometheus reminds you 30 days before a key is a year old. Vaultwarden records when the password of an item last changed, and that is where the date comes from. Saving a new key starts the year again, and changing its name or notes does not.
+
+- **Save a key on the day you create it**, or the reminder comes late
+- **Changing only the item is not enough for the VM.** The reminder goes away, but the VM uses the old key until you [replace it there](../../../vm/movies/README.md#replacing-the-vpn-key) too
+
+To track another item, add it to `keyAges.items` in [`values.yaml`](./values.yaml), and to `expiryReminders` in the [Prometheus values](../prometheus/values.yaml) with the number of days it lasts.
+
+If you get **Cannot tell when a key expires**, look for the item it could not read:
+
+```bash
+kubectl logs -n vault deploy/cluster-secrets -c key-ages
+```
 
 ## Secrets Kept Elsewhere
 

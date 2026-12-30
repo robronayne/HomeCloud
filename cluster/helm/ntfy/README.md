@@ -18,12 +18,12 @@ Uptime Kuma ──────────────────┴─► ntfy
 | A Pi is too hot | Over 75°C for 2 minutes | Every hour |
 | A certificate did not renew | Under 21 days left. They normally renew at 30 | Every 3 days |
 | Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | Every hour, or every 3 days for a warning |
-| Kyverno refuses a deployment | Right away | Every 3 days |
 | Falco, Cilium or Kyverno is not running | 20 minutes | Every 3 days |
 | A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | Every 3 days |
 | Something floods the logs | Over 500 MB in 6 hours | Every 3 days |
 | Old logs are not being deleted | For a day | Every 3 days |
-| A password or key on your list expires | Under 30 days left | Every 3 days |
+| A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | Every 3 days |
+| It cannot tell when a key expires | No date from Vaultwarden for a day | Every 3 days |
 | Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | Once |
 
 You also get a message when each one is over. The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the list is `expiryReminders` in the [Prometheus values](../prometheus/values.yaml).
