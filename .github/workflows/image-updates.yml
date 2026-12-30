@@ -1,0 +1,37 @@
+name: Update the Container Images
+# Flux finds new versions and writes them to a branch. This puts them on main once they are 3 days
+# old, and Flux deploys them. See "Image Updates" in cluster/flux/README.md.
+on:
+  schedule:
+    # 9:00 and 10:00 in California, or an hour later in summer, so you are awake if it breaks
+    # something. The first may only make Flux start a branch again, which takes half an hour
+    - cron: '0 17,18 * * *'
+  workflow_dispatch:
+    inputs:
+      now:
+        description: 'Do not wait for these, such as "grafana,loki" or "all"'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image-updates
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0  # To see if a branch of Flux is up to date
+
+      - name: Update what is old enough
+        env:
+          NOW: ${{ inputs.now }}
+        run: |
+          git config user.name "Image updates"
+          git config user.email "image-updates@homecloud.internal"
+          python3 .github/scripts/image_updates.py --now "$NOW"

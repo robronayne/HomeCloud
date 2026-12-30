@@ -1,6 +1,9 @@
-# Writes new versions to ../releases/releases.yaml, on the lines marked "$imagepolicy",
-# and pushes them to main. Add "suspend: true" to the spec to pause all image updates. There is
-# no "suspend: false", because Flux would undo what a MaintenanceWindow pauses.
+# Writes new versions to ../releases/releases.yaml, on the lines marked "$imagepolicy". It does so on
+# a branch and not on main. There they wait for 3 days, and then a GitHub Action puts them on main,
+# see "Image Updates" in ../README.md. Each of the two needs its own branch.
+#
+# Add "suspend: true" to the spec to pause all image updates. There is no "suspend: false", because
+# Flux would undo what a MaintenanceWindow pauses.
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
@@ -26,7 +29,7 @@ spec:
         - {{ .Setter }}: {{ .OldValue }} -> {{ .NewValue }}
         {{ end -}}
     push:
-      branch: main
+      branch: image-updates
   update:
     path: ./cluster/flux/releases
     strategy: Setters
@@ -58,7 +61,7 @@ spec:
         - {{ .Setter }}: {{ .OldValue }} -> {{ .NewValue }}
         {{ end -}}
     push:
-      branch: main
+      branch: image-updates-vm
   update:
     path: ./vm
     strategy: Setters

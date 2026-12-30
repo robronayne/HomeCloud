@@ -105,6 +105,16 @@ jobs:
             exit 1
           fi
 
+  image-updates:
+    name: Image Update Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test the script that decides when a new version is old enough
+        run: python3 .github/scripts/test_image_updates.py
+
   alerts:
     name: Alert Tests
     runs-on: ubuntu-latest

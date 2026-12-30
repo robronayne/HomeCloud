@@ -1,6 +1,6 @@
 # Flux
 
-[Flux](https://fluxcd.io/) keeps the cluster the same as the `main` branch. Push a change to a chart, and it is deployed within a few minutes. It also updates container images by itself.
+[Flux](https://fluxcd.io/) keeps the cluster the same as the `main` branch. Push a change to a chart, and it is deployed within a few minutes. It also updates container images by itself, 3 days after their release.
 
 | Folder | Contents |
 |---|---|
@@ -25,12 +25,21 @@ flux resume helmrelease -n monitoring grafana   # Back to main
 
 ## Image Updates
 
-Flux looks for new images every 6 hours. It commits new versions to `main` as "Flux" and then deploys them, so run `git pull` before you push.
+A new version waits for 3 days, so that others find out first if it is broken or was tampered with:
+
+1. Flux looks for new images every 6 hours, and writes them to the branch `image-updates`, or `image-updates-vm` for the VM
+2. Every morning, a [GitHub Action](../../.github/workflows/image-updates.yml) puts those that are 3 days old on `main`. GitHub sends you an email if that fails
+3. Flux deploys them, and the VM does at night. Run `git pull` before you push
+
+- **To see what is waiting**, open the last run under [Actions](https://github.com/robronayne/HomeCloud/actions/workflows/image-updates.yml)
+- **Not to wait**, such as for a fix of a security problem, choose **Run workflow** there and enter the name, such as `grafana`, or `all`
+- **A project that releases every day** would wait forever, so after 14 days it gets the newest version that is 3 days old
+- **Do not edit those branches.** They are deleted and made again
 
 - **Minor and patch versions are automatic.** Major ones are not: change the `range` in [`images.yaml`](./images/images.yaml)
 - **Python stays on 3.13**, and **Pi-hole** has dates for versions, so it gets all of them
 - **To undo an update**, revert the commit and skip that version in its `range`, as gluetun does, or Flux installs it again
-- **To pause all updates**, add `suspend: true` in [`automation.yaml`](./images/automation.yaml). For a few hours, a [`MaintenanceWindow`](../helm/homecloud-operator/README.md#maintenancewindow) does it for you
+- **To pause all updates**, add `suspend: true` in [`automation.yaml`](./images/automation.yaml). For a few hours, a [`MaintenanceWindow`](../helm/homecloud-operator/README.md#maintenancewindow) does it for you, except for versions that are 3 days old already: those also arrive during a window, at 9:00 or 10:00
 - **The VM's containers are included.** Their versions are in [`vm-images.yaml`](./images/vm-images.yaml), and Flux writes them into the compose files in [`vm/`](../../vm/README.md#updates). The VM deploys them itself, at 04:00
 
 The scraper image is not included. Every job already downloads the newest one.
