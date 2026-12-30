@@ -148,3 +148,21 @@ tests:
       - expr: count(ALERTS{alertname="HeartbeatNotReceived", alertstate="firing"}) or vector(0)
         eval_time: 80m
         exp_samples: [{labels: '{}', value: 1}]
+
+  # The clock of a test starts at 0, so 41 days ago is a negative time. worker1 also failed, and one
+  # alert is enough for that
+  - name: machines and backups that were last updated or tested 39 and 41 days ago
+    interval: 1m
+    input_series:
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="postgres:9100"}', values: '-3369600x130'}
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="vm:9100"}', values: '-3542400x130'}
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="worker1:9100"}', values: '-3542400x130'}
+      - {series: 'homecloud_patch_success{instance="worker1:9100"}', values: '0x130'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="postgres:9100", test="surf_analytics"}', values: '-3369600x130'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="vm:9100", test="Immich"}', values: '-3542400x130'}
+    promql_expr_test:
+      - expr: count by (alertname, node, test) (ALERTS{alertstate="firing", alertname=~"(Patch|RestoreTest)Late"})
+        eval_time: 2h
+        exp_samples:
+          - {labels: '{alertname="PatchLate", node="vm"}', value: 1}
+          - {labels: '{alertname="RestoreTestLate", test="Immich"}', value: 1}
