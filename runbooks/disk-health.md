@@ -56,9 +56,8 @@ mkdir -p ~/rescue && chmod 700 ~/rescue
   rsync -a --rsync-path="sudo rsync" worker3:/var/lib/rancher/k3s/storage/ ~/rescue/worker3/
   ```
 
-- **postgres**: `ssh postgres 'cd / && sudo -u postgres pg_dump --format=custom surf_analytics' > ~/rescue/surf_analytics.dump`
 - **The SSD**: `rsync -a --exclude=/k3s/agent --exclude=/garage --rsync-path="sudo rsync" master:/mnt/ssd/ ~/rescue/ssd/`
-- **The card of the master** holds nothing that Ansible does not make again
+- **The card of the master** holds nothing that Ansible does not make again. The one of postgres only has the surf data, which may be lost
 
 ## The SSD Is Missing
 
@@ -89,7 +88,7 @@ sudo journalctl -u homecloud-disk-check@files --since -8d | grep Damaged
 |---|---|
 | `system` | Install its package again: `dpkg -S <file>` says which, then `sudo apt install --reinstall <package>` |
 | `images` | `sudo k3s crictl images --no-trunc` lists the images. Remove the one with that checksum with `sudo k3s crictl rmi <image>`, and restart the service, which downloads it again. If none has it, it is a part of one: `sudo k3s crictl rmi --prune` |
-| `databases` | **Stop the service first**, so that a damaged database does not replace the good backups. Then restore it: [Vaultwarden](./vaultwarden-restore.md), [FileBrowser and Syncthing](../backups/README.md#filebrowser-and-syncthing), [PostgreSQL](../backups/README.md#postgresql). Pi-hole, Uptime Kuma, Grafana and Portainer have no backup, but their settings come from the charts: delete the claim, and Flux creates an empty one |
+| `databases` | **Stop the service first**, so that a damaged database does not replace the good backups. Then restore it: [Vaultwarden](./vaultwarden-restore.md), [FileBrowser and Syncthing](../backups/README.md#filebrowser-and-syncthing). Pi-hole, Uptime Kuma, Grafana and Portainer have no backup, but their settings come from the charts: delete the claim, and Flux creates an empty one |
 | `files` | Under `/usr/local` or `/boot/firmware`: delete the file and run `ansible-playbook playbooks/site.yaml`. On the SSD: restore that file from [the backup](../backups/README.md#filebrowser-and-syncthing) |
 
 Then check again, and the alert goes away: `sudo systemctl start homecloud-disk-check@files`

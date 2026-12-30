@@ -13,16 +13,14 @@ CONFIG=${HOMECLOUD_BACKUP_CONFIG:-/etc/homecloud-backup}
 
 # shellcheck source=/dev/null
 . "$CONFIG/settings"
-# From the job: TITLE, DUMP, IMAGE or nothing, QUERY, and MAX_AGE_HOURS
+# From the job: TITLE, DUMP, IMAGE, QUERY, and MAX_AGE_HOURS
 MAX_AGE_HOURS=36
-IMAGE=""
 # shellcheck source=/dev/null
 . "$CONFIG/restore-tests/$NAME"
 
 METRICS="$METRICS_DIR/restore-test-$NAME.prom"
 umask 077
 mkdir -p "$WORK_DIR"
-chmod 711 "$WORK_DIR"  # PostgreSQL has to pass through it
 work=$(mktemp -d "$WORK_DIR/restore-$NAME.XXXXXX")
 container=homecloud-restore-test-$NAME
 rows=""
@@ -30,11 +28,7 @@ rows=""
 # shellcheck disable=SC2329  # called when the script ends
 report() {
   local result=$? now last
-  if [[ -n $IMAGE ]]; then
-    docker rm --force --volumes "$container" > /dev/null 2>&1 || true
-  elif [[ -f $work/db/postmaster.pid ]]; then
-    as_postgres "$bin/pg_ctl" -D "$work/db" -m immediate stop > /dev/null 2>&1 || true
-  fi
+  docker rm --force --volumes "$container" > /dev/null 2>&1 || true
   rm -rf "$work"
   now=$(date +%s)
   last=$now
@@ -57,42 +51,18 @@ fail() {
   exit 1
 }
 
-as_postgres() {
-  # Not in the folder it was started in, which this user may not open
-  (cd / && setpriv --reuid postgres --regid postgres --init-groups "$@")
-}
-
-# DUMP can be a pattern, such as /var/backups/homecloud/surf_analytics-*.dump
-newest=""
-for file in $DUMP; do
-  if [[ -f $file && ( -z $newest || $file -nt $newest ) ]]; then newest=$file; fi
-done
-[[ -n $newest ]] || fail "There is no dump at $DUMP"
-age=$((($(date +%s) - $(stat -c %Y "$newest")) / 3600))
-((age <= MAX_AGE_HOURS)) || fail "The newest dump, $newest, is $age hours old"
+[[ -f $DUMP ]] || fail "There is no dump at $DUMP"
+age=$((($(date +%s) - $(stat -c %Y "$DUMP")) / 3600))
+((age <= MAX_AGE_HOURS)) || fail "The newest dump, $DUMP, is $age hours old"
 
 # ------------------------------------------------------------------------------
 # Start an empty database
 # ------------------------------------------------------------------------------
-# Neither one can be reached over the network, so nothing can mistake it for the real one
-if [[ -n $IMAGE ]]; then
-  docker rm --force --volumes "$container" > /dev/null 2>&1 || true
-  docker run --detach --name "$container" --network none --memory 768m --shm-size 128m \
-    --env POSTGRES_PASSWORD=throwaway --env POSTGRES_DB=restored "$IMAGE" > /dev/null
-  sql() { docker exec --interactive "$container" psql -h 127.0.0.1 -U postgres -d restored -X -q -At "$@"; }
-else
-  # The newest version on this machine
-  bin=$(find /usr/lib/postgresql -maxdepth 2 -name bin | sort -V | tail -n 1)
-  [[ -n $bin ]] || fail "PostgreSQL is not installed"
-  chmod 711 "$work"
-  mkdir "$work/db"
-  chown postgres:postgres "$work/db"
-  as_postgres "$bin/initdb" -D "$work/db" --auth trust > /dev/null
-  as_postgres "$bin/pg_ctl" -D "$work/db" -l "$work/db/log" -w \
-    -o "-c listen_addresses='' -c unix_socket_directories=$work/db" start > /dev/null
-  as_postgres "$bin/createdb" -h "$work/db" restored
-  sql() { as_postgres "$bin/psql" -h "$work/db" -d restored -X -q -At "$@"; }
-fi
+# It cannot be reached over the network, so nothing can mistake it for the real one
+docker rm --force --volumes "$container" > /dev/null 2>&1 || true
+docker run --detach --name "$container" --network none --memory 768m --shm-size 128m \
+  --env POSTGRES_PASSWORD=throwaway --env POSTGRES_DB=restored "$IMAGE" > /dev/null
+sql() { docker exec --interactive "$container" psql -h 127.0.0.1 -U postgres -d restored -X -q -At "$@"; }
 
 ready=no
 for _ in $(seq 60); do
@@ -104,15 +74,10 @@ done
 # ------------------------------------------------------------------------------
 # Restore, and count
 # ------------------------------------------------------------------------------
-echo "INFO Restoring $newest"
-if [[ $(head -c 5 "$newest") == PGDMP ]]; then
-  # Owners and rights belong to users that do not exist here
-  as_postgres "$bin/pg_restore" --no-owner --no-privileges -f - < "$newest" > "$work/dump.sql"
-else
-  # Immich's own instructions make this change, or its search indexes cannot be created
-  sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/" \
-    "$newest" > "$work/dump.sql"
-fi
+echo "INFO Restoring $DUMP"
+# Immich's own instructions make this change, or its search indexes cannot be created
+sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/" \
+  "$DUMP" > "$work/dump.sql"
 sql -v ON_ERROR_STOP=1 < "$work/dump.sql" > /dev/null || fail "The dump could not be restored"
 rows=$(sql -c "$QUERY") || { rows=""; fail "The rows could not be counted"; }
 [[ $rows =~ ^[0-9]+$ ]] || { rows=""; fail "The count is not a number"; }

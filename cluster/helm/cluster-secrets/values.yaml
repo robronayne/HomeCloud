@@ -105,7 +105,7 @@ secrets:
         item: aws-vaultwarden-backup
         field: password
 
-  # The same for the master, the postgres Pi and the VM. Ansible copies it to them, see
+  # The same for the master and the VM. Ansible copies it to them, see
   # backups/README.md
   - name: machine-backup-aws
     namespace: monitoring

@@ -292,17 +292,6 @@ def damaged_databases():
     return damaged
 
 
-def damaged_postgresql():
-    """PostgreSQL's own check of every table and index."""
-    tools = sorted(glob.glob(ROOT + "/usr/lib/postgresql/*/bin/pg_amcheck"))
-    if not tools:
-        return []
-    result = subprocess.run(["runuser", "-u", "postgres", "--", tools[-1], "--all", "--install-missing", "--no-dependent-toast"], capture_output=True, text=True, cwd="/")
-    if result.returncode == 0:
-        return []
-    return [line for line in (result.stdout + result.stderr).splitlines() if line.strip()] or ["pg_amcheck failed"]
-
-
 def damaged_watched():
     """Files whose contents changed while their date and size did not. Nobody edits like that."""
     state = os.path.join(STATE_DIR, "checksums.json")
@@ -348,7 +337,7 @@ def command_files():
     checks = {
         "system": damaged_packages,
         "images": damaged_images,
-        "databases": lambda: damaged_databases() + damaged_postgresql(),
+        "databases": damaged_databases,
         "files": damaged_watched,
     }
     failed = False
