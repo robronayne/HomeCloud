@@ -205,7 +205,15 @@ The PC has 6 cores and 12 threads. `bootstrap.ps1` gives the VM memory to match 
 
 ### More Memory
 
-The PC has 16 GB, but Windows only sees 11.9 GB. The BIOS most likely keeps the other 4 GB for the graphics chip, which a server does not need.
+The PC has 16 GB, but Windows only sees 11.9 GB. The BIOS keeps the other 4 GB for the graphics chip.
+
+**Leave it that way while the PC is also used for games.** Checked on 2026-12-29:
+
+- **The VM does not need more yet.** It uses 3.1 of its 6 GB, and no container has run out of memory.
+- **Windows is the tighter side**, with 2.7 GB free. Never give the VM 9 GB without the BIOS change, which would leave Windows about 3 GB.
+- **Games would lose out.** Windows and the graphics chip share 9.9 GB now. After the change and a 9 GB VM, they would share about 6.4 GB.
+
+It is worth doing if the PC stops being used for games, or if several people streaming at once is too much for the VM:
 
 1. **In the BIOS**, find **UMA Frame Buffer Size**, often under **Advanced → AMD CBS → NBIO → GFX Configuration**, and set it to `512M`. The names differ between boards. On some, first set the option above it to **UMA_SPECIFIED**
 2. **In PowerShell**, once Windows has started again:
