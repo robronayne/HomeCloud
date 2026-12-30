@@ -32,7 +32,7 @@ The key is separate from the OpenVPN login used on the VM.
 1. Sign in at https://account.proton.me/u/0/vpn/WireGuard
 2. Create a configuration for platform **GNU/Linux** and leave the other options as they are. Gluetun picks its own server, so any will do
 3. Copy the `PrivateKey` value from the `[Interface]` section. Proton shows it only once
-4. Note the expiry date, since the VPN stops working when the configuration expires
+4. Save it in Vaultwarden the same day. The VPN stops when the configuration expires after a year, and you are [reminded](../cluster-secrets/README.md#key-ages) 30 days before
 
 ### 2. Create the Secret
 
@@ -90,12 +90,11 @@ kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl:
 
 ## Replacing the Key
 
-The current key expires on **December 26, 2027**. After that the VPN stops, and so do the scrapers.
+A key lasts one year. After that the VPN stops, and so do the scrapers. You get an alert 30 days before.
 
 1. Create a new configuration as in [step 1](#1-get-the-wireguard-key)
 2. Put the new key in the `protonvpn-wireguard-cluster` item in Vaultwarden, and [sync it](../cluster-secrets/README.md#changing-a-secret)
 3. Run `kubectl rollout restart -n vpn deploy/gluetun`
-4. Update the date above, and in `expiryReminders` in the [Prometheus values](../prometheus/values.yaml). Then upgrade Prometheus, which reminds you 30 days ahead
 
 ## Troubleshooting
 

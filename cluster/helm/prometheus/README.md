@@ -110,10 +110,14 @@ config:
 
 Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). They cover the Pis, disks, certificates, security, and the [backups](../../../vm/photos/README.md#watching-the-backups) on the WSL VM. The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
 
-For passwords and keys with an expiry date, add a line to `expiryReminders`. You get an alert 30 days ahead:
+For passwords and keys that expire, add an entry to `expiryReminders`. You get an alert 30 days ahead. If the key is in Vaultwarden, its age is [tracked for you](../cluster-secrets/README.md#key-ages). Otherwise give a date:
 
 ```yaml
 expiryReminders:
+  - name: ProtonVPN key of the VM
+    item: protonvpn-wireguard-vm   # Also in keyAges of the cluster-secrets chart
+    days: 365
+    help: "Steps: Replacing the VPN Key, in vm/movies/README.md."
   - name: Docker Hub token
     expires: "2027-06-30"
     help: "Create a new one and update dockerhub-login in Vaultwarden."

@@ -66,7 +66,7 @@ Self-hosted media server with automated library management. Runs in the [WSL VM]
 
 ## Setup
 
-1. Create a WireGuard key at https://account.proton.me/u/0/vpn/WireGuard for platform **GNU/Linux**. Use a separate key from the cluster's. Note its expiry date: the VPN stops working then
+1. Create a WireGuard key at https://account.proton.me/u/0/vpn/WireGuard for platform **GNU/Linux**. Use a separate key from the cluster's, and save it as `protonvpn-wireguard-vm` in Vaultwarden the same day
 2. Copy `.env.example` to `.env` and paste the `PrivateKey` value into it. Git ignores the file
 3. Deploy: see [Building the VM](../README.md#building-the-vm). Ansible copies the key to the VM the first time
 
@@ -77,7 +77,12 @@ docker exec qbittorrent curl -s https://ipinfo.io/ip    # ProtonVPN's
 curl -s https://ipinfo.io/ip                            # yours
 ```
 
-The key is also saved as `protonvpn-wireguard-vm` in Vaultwarden, but nothing copies it from there. To replace an expired one, update that item and edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there.
+### Replacing the VPN Key
+
+A key lasts one year, and then the VPN stops. You get an [alert](../../cluster/helm/cluster-secrets/README.md#key-ages) 30 days before.
+
+1. Create a new key as above, and update the `protonvpn-wireguard-vm` item in Vaultwarden. Nothing copies it to the VM
+2. Edit `WIREGUARD_PRIVATE_KEY` in `/opt/homecloud/stacks/movies/.env` in the VM, then run `docker compose up -d` there
 
 The steps below set up each service the first time.
 

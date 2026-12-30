@@ -22,7 +22,8 @@ Uptime Kuma ──────────────────┴─► ntfy
 | A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | Every 3 days |
 | Something floods the logs | Over 500 MB in 6 hours | Every 3 days |
 | Old logs are not being deleted | For a day | Every 3 days |
-| A password or key on your list expires | Under 30 days left | Every 3 days |
+| A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | Every 3 days |
+| It cannot tell when a key expires | No date from Vaultwarden for a day | Every 3 days |
 | Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | Once |
 
 You also get a message when each one is over. The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the list is `expiryReminders` in the [Prometheus values](../prometheus/values.yaml).

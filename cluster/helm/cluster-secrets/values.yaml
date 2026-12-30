@@ -78,6 +78,24 @@ secrets:
         {"auths":{"https://index.docker.io/v1/":{"auth":"{{ printf "%s:%s" .username .password | b64enc }}"}}}
 
 # ==============================================================================
+# KEY AGES
+# ==============================================================================
+# Vault items that expire a fixed time after they are made. Prometheus gets the date each
+# one last changed, never its value. How long they last is in expiryReminders, in the
+# prometheus chart. They do not have to be in the list above.
+keyAges:
+  items:
+    - protonvpn-wireguard-cluster
+    - protonvpn-wireguard-vm
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "64Mi"
+    requests:
+      cpu: "5m"
+      memory: "16Mi"
+
+# ==============================================================================
 # METADATA
 # ==============================================================================
 metadata:
