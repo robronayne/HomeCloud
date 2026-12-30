@@ -62,6 +62,12 @@ Times are in UTC. A new scraper that uses the shared `Logger` class needs no cha
 
 Anything that runs in the cluster and writes to its console is already included. See the [Fluent Bit labels](../fluent-bit/README.md#labels).
 
+## Alerts
+
+Loki checks [`files/rules.yaml`](./files/rules.yaml) every minute, and sends alerts to your phone through Alertmanager. There is one, for [wrong passwords](../../../runbooks/failed-logins.md). It covers every page with a login.
+
+For a new page, enter a wrong password once and look at how it is logged. Behind Traefik, add its login path to the first search. On the VM, see `proxy_services` in [`all.yaml`](../../../vm/ansible/group_vars/all.yaml).
+
 ## Storage
 
 Logs are kept in the `loki` bucket in Garage, on the SSD, and deleted after 14 days. New lines wait on the node's microSD card for up to about 2 hours first. If you uninstall the chart, install it again and the logs in Garage are still there.
@@ -128,6 +134,7 @@ kubectl logs -n monitoring deploy/loki -c loki
 |-------|---------|---------|
 | `image.tag` | `3.7.11` | Loki version |
 | `retention` | `14d` | How long logs are kept |
+| `alertmanagerUrl` | Alertmanager in `monitoring` | Where alerts go |
 | `garage.bucket` | `loki` | Bucket the logs are kept in |
 | `ingress.host` | `loki.homecloud.internal` | Name that accepts logs from outside the cluster |
 | `importer.bucket` | `argo-logs` | Bucket to read |

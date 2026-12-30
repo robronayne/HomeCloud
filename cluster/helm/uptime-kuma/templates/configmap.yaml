@@ -10,6 +10,7 @@ data:
   {{- $settings := dict
         "keepDataPeriodDays" (int .Values.config.historyDays)
         "primaryBaseURL" (printf "https://%s" .Values.ingress.host)
-        "checkUpdate" false }}
+        "checkUpdate" false
+        "trustProxy" true }}
   monitors.json: |
     {{- dict "defaults" .Values.monitorDefaults "groups" .Values.monitorGroups "settings" $settings "notify" .Values.config.notify | toPrettyJson | nindent 4 }}

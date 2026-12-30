@@ -11,6 +11,21 @@
 
 {% for service in proxy_services %}
 http://{{ service.name }}.{{ domain }} {
+{% if service.login is defined %}
+	# Only logins, and nothing that was sent or answered but the result
+	@other not {
+		method POST
+		path {{ service.login | join(' ') }}
+	}
+	log_skip @other
+	log {
+		format filter {
+			request>headers delete
+			request>uri regexp \?.* ""
+			resp_headers delete
+		}
+	}
+{% endif %}
 	reverse_proxy host.docker.internal:{{ service.port }}
 }
 

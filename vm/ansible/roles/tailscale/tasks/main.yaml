@@ -39,6 +39,7 @@
       - "--accept-routes={{ tailscale_accept_routes | lower }}"
       - "--accept-dns={{ tailscale_accept_dns | lower }}"
       - "--ssh={{ tailscale_ssh | lower }}"
+      - "--snat-subnet-routes={{ tailscale_snat_subnet_routes | lower }}"
 
 # ------------------------------------------------------------------------------
 # FIRST LOGIN

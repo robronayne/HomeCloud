@@ -57,6 +57,8 @@ spec:
             {{- include "loki.garageEnv" . | nindent 12 }}
             - name: RETENTION
               value: {{ .Values.retention | quote }}
+            - name: ALERTMANAGER_URL
+              value: {{ .Values.alertmanagerUrl | quote }}
           ports:
             - name: http
               containerPort: 3100
@@ -79,6 +81,10 @@ spec:
               readOnly: true
             - name: data
               mountPath: /loki
+            # Loki looks for them in a folder for each tenant. Without logins, that is "fake"
+            - name: rules
+              mountPath: /etc/loki-rules/fake
+              readOnly: true
         - name: importer
           image: "{{ .Values.importer.image.repository }}:{{ .Values.importer.image.tag }}"
           imagePullPolicy: {{ .Values.importer.image.pullPolicy }}
@@ -99,6 +105,12 @@ spec:
         - name: config
           configMap:
             name: {{ include "loki.fullname" . }}-config
+        - name: rules
+          configMap:
+            name: {{ include "loki.fullname" . }}-config
+            items:
+              - key: rules.yaml
+                path: rules.yaml
         - name: data
           persistentVolumeClaim:
             claimName: {{ include "loki.fullname" . }}

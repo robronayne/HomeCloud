@@ -128,20 +128,24 @@ stacks:
 # service already publishes. Adding a service means adding a line here and to
 # vm.services in the cluster's networking chart. One that browsers only run over https,
 # such as Actual, goes in vm.httpsServices there instead.
+#
+# login is where the page sends a password. The proxy logs those requests, for the alert
+# about wrong passwords. Services without it write wrong passwords in their own log, see
+# cluster/helm/loki/files/rules.yaml.
 proxy_enabled: true
 proxy_services:
-  - { name: emby, port: 8096 }
+  - { name: emby, port: 8096, login: [/emby/Users/AuthenticateByName, /Users/AuthenticateByName] }
   - { name: ombi, port: 5000 }
   - { name: sonarr, port: 8989 }
   - { name: radarr, port: 7878 }
   - { name: readarr, port: 8787 }
-  - { name: calibre, port: 8083 }
+  - { name: calibre, port: 8083, login: [/login] }
   - { name: prowlarr, port: 9696 }
-  - { name: qbittorrent, port: 8080 }
+  - { name: qbittorrent, port: 8080, login: [/api/v2/auth/login] }
   - { name: immich, port: 2283 }
   - { name: actual, port: 5006 }
   - { name: papra, port: 1221 }
-  - { name: gitea, port: 3000 }
+  - { name: gitea, port: 3000, login: [/user/login] }
 
 # ==============================================================================
 # TAILSCALE
@@ -157,6 +161,10 @@ tailscale_accept_dns: true
 # SSH in with your Tailscale login instead of keys. Needs an ssh rule in the tailnet
 # policy, see "Managing the VM from Another Computer" in ../../README.md.
 tailscale_ssh: true
+# Keep the address of the device that sent a request. Otherwise Docker sees all of them as
+# one address, and the alert about wrong passwords cannot name the device. This VM is not a
+# way into any other network, which is what the default is for.
+tailscale_snat_subnet_routes: false
 # How long to wait for you to open the login link, when there is no auth key
 tailscale_login_wait_minutes: 10
 
