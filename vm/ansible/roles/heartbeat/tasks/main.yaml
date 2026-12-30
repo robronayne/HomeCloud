@@ -1,0 +1,76 @@
+---
+# Notices when the whole cluster is silent, since then nothing there can send an alert. The other
+# way around, the cluster watches this VM. See "Heartbeat" in ../../../README.md.
+- name: Create the folder for the metrics
+  file:
+    path: "{{ metrics_dir }}"
+    state: directory
+    mode: "0755"
+
+# Whoever knows this name can read the messages, so it is as long as a password
+- name: Choose the name of the topic
+  shell: umask 077 && echo "homecloud-$(openssl rand -hex 16)" > {{ secrets_dir }}/heartbeat-topic
+  args:
+    creates: "{{ secrets_dir }}/heartbeat-topic"
+  register: heartbeat_topic
+
+- name: Say what to do with it
+  debug:
+    msg: >-
+      Subscribe your phone to the new topic, or it stays quiet when the cluster is down. See
+      "Heartbeat" in vm/README.md.
+  when: heartbeat_topic is changed
+
+- name: Install the heartbeat
+  copy:
+    src: homecloud-heartbeat.py
+    dest: /usr/local/sbin/homecloud-heartbeat
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart the heartbeat
+
+- name: Install its service
+  copy:
+    dest: /etc/systemd/system/homecloud-heartbeat.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Notice when the cluster is silent
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Environment=PORT={{ heartbeat_port }} SILENT_MINUTES={{ heartbeat_silent_minutes }}
+      Environment=TOPIC_FILE={{ secrets_dir }}/heartbeat-topic STATE_FILE={{ state_dir }}/heartbeat-alerted
+      Environment=METRICS_FILE={{ metrics_dir }}/heartbeat.prom
+      ExecStart=/usr/local/sbin/homecloud-heartbeat
+      Restart=always
+      RestartSec=10
+      # It only listens, sends, and writes those two files
+      CapabilityBoundingSet=
+      NoNewPrivileges=true
+      PrivateDevices=true
+      PrivateTmp=true
+      ProtectHome=true
+      ProtectKernelModules=true
+      ProtectKernelTunables=true
+      ProtectSystem=strict
+      ReadWritePaths={{ state_dir }}
+      RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+      MemoryMax=64M
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart the heartbeat
+
+- name: Apply the changes
+  meta: flush_handlers
+
+- name: Start the heartbeat on boot
+  systemd:
+    name: homecloud-heartbeat
+    enabled: true
+    state: started
+  when: not ansible_check_mode

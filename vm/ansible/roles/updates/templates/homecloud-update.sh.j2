@@ -45,8 +45,8 @@ for attempt in 1 2 3 4 5; do
 done
 git checkout --quiet --force --detach FETCH_HEAD
 
-# vm/, and the two files from the cluster that the VM uses too
-version=$(git rev-parse HEAD:vm HEAD:cluster/helm/fluent-bit/files/tidy.lua \
+# vm/, the backups, and the two files from the cluster that the VM uses too
+version=$(git rev-parse HEAD:vm HEAD:backups HEAD:cluster/helm/fluent-bit/files/tidy.lua \
   HEAD:cluster/helm/vm-services/values.yaml)
 if [[ -f "$DEPLOYED" && "$version" == "$(cat "$DEPLOYED")" ]]; then
   echo "nothing changed"
