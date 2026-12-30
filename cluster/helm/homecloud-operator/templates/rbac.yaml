@@ -1,0 +1,120 @@
+{{- $name := include "homecloud-operator.fullname" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+---
+# What it needs everywhere. No secrets, and nothing that runs programs
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [homecloud.internal]
+    resources: ["*"]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  # HomeService and VpnEgress
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # ExpiringCredential
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # MaintenanceWindow
+  - apiGroups: [argoproj.io]
+    resources: [cronworkflows]
+    verbs: [get, list, patch]
+  - apiGroups: [image.toolkit.fluxcd.io]
+    resources: [imageupdateautomations]
+    verbs: [get, list, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Values.metadata.namespace }}
+{{- /* One Role for each purpose and namespace */}}
+{{- $roles := list }}
+{{- range .Values.access.secrets }}
+{{- $roles = append $roles (dict "namespace" . "name" "secrets" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "secrets") "verbs" (list "get" "list" "watch")))) }}
+{{- end }}
+{{- range .Values.access.workloads }}
+{{- $roles = append $roles (dict "namespace" . "name" "workloads" "rules" (list
+      (dict "apiGroups" (list "apps") "resources" (list "deployments" "statefulsets" "daemonsets") "verbs" (list "patch")))) }}
+{{- end }}
+{{- range .Values.access.exec }}
+{{- $roles = append $roles (dict "namespace" . "name" "exec" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "pods") "verbs" (list "get" "list"))
+      (dict "apiGroups" (list "") "resources" (list "pods/exec") "verbs" (list "get" "create")))) }}
+{{- end }}
+{{- range .Values.vpnEgress.namespaces }}
+{{- $roles = append $roles (dict "namespace" . "name" "vpn-test" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "pods") "verbs" (list "get" "list" "create" "delete"))
+      (dict "apiGroups" (list "") "resources" (list "configmaps") "verbs" (list "create"))
+      (dict "apiGroups" (list "") "resources" (list "configmaps") "resourceNames" (list "vpn-proxy") "verbs" (list "get" "update" "patch" "delete")))) }}
+{{- end }}
+{{- $roles = append $roles (dict "namespace" .Values.config.glance.namespace "name" "home-page" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "configmaps") "verbs" (list "create"))
+      (dict "apiGroups" (list "") "resources" (list "configmaps") "resourceNames" (list .Values.config.glance.name) "verbs" (list "get" "update" "patch")))) }}
+{{- $roles = append $roles (dict "namespace" .Values.config.names.namespace "name" "names" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "configmaps") "resourceNames" (list .Values.config.names.name) "verbs" (list "get" "patch")))) }}
+{{- $roles = append $roles (dict "namespace" .Values.metadata.namespace "name" "own" "rules" (list
+      (dict "apiGroups" (list "") "resources" (list "pods") "verbs" (list "get" "list"))
+      (dict "apiGroups" (list "") "resources" (list "secrets") "verbs" (list "create"))
+      (dict "apiGroups" (list "") "resources" (list "secrets") "resourceNames" (list "homecloud-operator-fingerprint") "verbs" (list "get")))) }}
+{{- range $roles }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-{{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" $ | nindent 4 }}
+rules:
+  {{- toYaml .rules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-{{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-{{ .name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $.Values.metadata.namespace }}
+{{- end }}

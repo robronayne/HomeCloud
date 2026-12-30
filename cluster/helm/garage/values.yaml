@@ -46,10 +46,20 @@ service:
   type: ClusterIP
   port: 3900
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: garage.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Garage
+  port: s3
+  check:
+    path: /
+    statusCodes: ["403"]  # Up, and refusing a request without a key
+  home:
+    order: 210
+    icon: garage
+    about: Object storage
+    link: grafana
+    path: /d/services-health
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

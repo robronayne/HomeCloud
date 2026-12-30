@@ -2,7 +2,7 @@ apiVersion: v2
 name: glance
 description: Home page that shows the health of the cluster, Tailscale, and every service
 type: application
-version: 0.3.0
+version: 0.4.0
 appVersion: "0.8.9"
 keywords:
   - dashboard

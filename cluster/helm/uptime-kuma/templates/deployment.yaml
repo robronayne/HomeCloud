@@ -17,8 +17,6 @@ spec:
     metadata:
       labels:
         {{- include "uptime-kuma.selectorLabels" . | nindent 8 }}
-      annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -30,8 +28,6 @@ spec:
         - name: uptime-kuma
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # The sync script waits for the server, applies the monitors, and exits
-          args: ["sh", "-c", "node /sync/sync.js & exec node server/server.js"]
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
           env:
@@ -41,22 +37,6 @@ spec:
               value: "0.0.0.0"
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/homecloud/ca.crt
-            - name: NTFY_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.config.notify.tokenSecretName }}
-                  key: token
-                  optional: true
-            - name: ADMIN_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.config.adminSecretName }}
-                  key: username
-            - name: ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.config.adminSecretName }}
-                  key: password
           ports:
             - name: http
               containerPort: 3001
@@ -83,9 +63,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
-            - name: sync
-              mountPath: /sync
-              readOnly: true
             - name: ca
               mountPath: /etc/homecloud
               readOnly: true
@@ -95,9 +72,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: {{ include "uptime-kuma.fullname" . }}
-        - name: sync
-          configMap:
-            name: {{ include "uptime-kuma.fullname" . }}-sync
         - name: ca
           configMap:
             name: {{ .Values.config.caConfigMapName }}

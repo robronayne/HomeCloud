@@ -44,6 +44,7 @@ policies:
       - /run/log/journal # Fluent Bit
       - /var/lib/fluent-bit # Fluent Bit
       - /dev/net/tun # Gluetun
+      - /var/lib/rancher/k3s/storage # The agent of homecloud-operator, which measures it
 
   restrict-capabilities:
     action: Deny
@@ -96,6 +97,7 @@ policies:
     action: Audit
     exceptNamespaces:
       - falco
+      - homecloud # The agent reads the files of every service, to measure them
 
   disallow-privilege-escalation:
     action: Audit

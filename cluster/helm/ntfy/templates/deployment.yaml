@@ -39,7 +39,7 @@ spec:
               value: ":8080"
             # Must match the default server in the iPhone app exactly, or nothing arrives
             - name: NTFY_BASE_URL
-              value: "https://{{ .Values.ingress.host }}"
+              value: {{ .Values.publicUrl | quote }}
             - name: NTFY_UPSTREAM_BASE_URL
               value: {{ .Values.config.upstreamUrl }}
             - name: NTFY_BEHIND_PROXY
@@ -69,10 +69,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.config.loginSecretName }}
                   key: auth-tokens
-            - name: HTTPS_PROXY
-              value: {{ .Values.proxy.url }}
-            - name: NO_PROXY
-              value: {{ .Values.proxy.noProxy }}
+          envFrom:
+            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+            - configMapRef:
+                name: vpn-proxy
           ports:
             - name: http
               containerPort: 8080

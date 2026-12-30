@@ -1,0 +1,16 @@
+{{- range .Values.services }}
+---
+apiVersion: homecloud.internal/v1alpha1
+kind: HomeService
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.metadata.namespace }}
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    {{- toYaml $.Values.metadata.labels | nindent 4 }}
+spec:
+  location: vm
+  {{- omit . "name" | toYaml | nindent 2 }}
+{{- end }}

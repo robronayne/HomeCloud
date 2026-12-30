@@ -30,11 +30,6 @@ config:
   # How long a phone that was off can still collect a message
   cacheDuration: 72h
 
-# This namespace reaches the internet only through ProtonVPN
-proxy:
-  url: http://gluetun.vpn.svc.cluster.local:8888
-  noProxy: localhost,127.0.0.1,.svc.cluster.local
-
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
@@ -42,10 +37,19 @@ service:
   type: ClusterIP
   port: 8080
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: ntfy.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: ntfy
+  port: http
+  check:
+    path: /v1/health
+  home:
+    order: 180
+    icon: ntfy
+    about: Alerts on your phone
+# The same address, for the links the service writes itself
+publicUrl: https://ntfy.homecloud.internal
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

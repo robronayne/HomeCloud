@@ -28,34 +28,21 @@ The username is `admin`. The password is generated on the first install. Copy it
 kubectl get secret -n monitoring uptime-kuma-admin -o jsonpath='{.data.password}' | base64 -d | pbcopy
 ```
 
-**Do not change it on the web page.** The chart and Prometheus log in with the same password.
+**Do not change it on the web page.** The operator and Prometheus log in with the same password.
 
 ## Adding a Service
 
-Add it under `monitorGroups` in [`values.yaml`](./values.yaml), then upgrade:
+Give it a [`HomeService`](../homecloud-operator/README.md#homeservice) with a `check`. For something without a page, such as a DNS server or a Pi, add it to `checks` in [`values.yaml`](./values.yaml).
 
-```yaml
-- name: My App
-  url: https://my-app.homecloud.internal/health
-```
-
-One on the WSL VM needs the VM's address, and its own name as the host:
-
-```yaml
-- name: My App
-  url: http://vm.networking.svc.cluster.local/health
-  headers: '{"Host": "my-app.homecloud.internal"}'
-```
-
-The pod restarts and applies the list. Changes made on the web page to a monitor from this list are overwritten. Monitors you add there yourself are left alone.
+The operator applies it within seconds, without a restart. Changes made on the web page to one of these are overwritten. Monitors you add there yourself are left alone.
 
 ## Alerts
 
-[ntfy](../ntfy/README.md) sends alerts to your phone. Prometheus sends most of them, so Uptime Kuma only reports when Prometheus itself is down. To get one for another service too, add its name to `notify.monitors` in [`values.yaml`](./values.yaml).
+[ntfy](../ntfy/README.md) sends alerts to your phone. Prometheus sends most of them, so Uptime Kuma only reports when Prometheus itself is down. To get one for another service too, set `alert: true` in its `check`.
 
 ## Storage
 
-The history is on the microSD card of the node it runs on. `helm uninstall` deletes it, but keeps the password. The monitors come back from `values.yaml`.
+The history is on the microSD card of the node it runs on. `helm uninstall` deletes it, but keeps the password. The monitors come back by themselves.
 
 ## Troubleshooting
 
@@ -63,4 +50,4 @@ The history is on the microSD card of the node it runs on. `helm uninstall` dele
 kubectl logs -n monitoring deploy/uptime-kuma
 ```
 
-It should say `Monitors are in sync with values.yaml`.
+If a check is missing, `kubectl describe homeservice -n <namespace> <name>` says why.

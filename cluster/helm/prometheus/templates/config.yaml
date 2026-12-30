@@ -17,7 +17,6 @@ data:
 
     rule_files:
       - /etc/prometheus/alerts.yaml
-      - /etc/prometheus/reminders.yaml
 
     alerting:
       alertmanagers:
@@ -98,37 +97,3 @@ data:
     {{- end }}
   alerts.yaml: |
     {{- .Files.Get "files/alerts.yaml" | nindent 4 }}
-  reminders.yaml: |
-    groups:
-      - name: reminders
-        interval: 5m
-        rules:
-        {{- range .Values.expiryReminders }}
-          - alert: Expiring
-            {{- if .item }}
-            expr: |
-              (max(last_over_time(homecloud_key_changed_timestamp_seconds{item="{{ .item }}"}[1d])) + {{ .days }} * 86400 - time()) / 86400 < 30
-            {{- else }}
-            expr: (vector({{ toDate "2006-01-02" .expires | unixEpoch }}) - time()) / 86400 < 30
-            {{- end }}
-            labels:
-              severity: warning
-              name: {{ .name | quote }}
-            annotations:
-              title: {{ printf "The %s is about to expire" .name | quote }}
-              message: {{ printf "Days left: %s. %s" `{{ $value | printf "%.0f" }}` .help | quote }}
-              resolved: {{ printf "The %s was replaced" .name | quote }}
-          {{- if .item }}
-          # Without its date there would never be a reminder
-          - alert: ExpiryUnknown
-            expr: absent_over_time(homecloud_key_changed_timestamp_seconds{item="{{ .item }}"}[1d])
-            for: 1h
-            labels:
-              severity: warning
-              name: {{ .name | quote }}
-            annotations:
-              title: {{ printf "Cannot tell when the %s expires" .name | quote }}
-              message: {{ printf "No date for the %s item in Vaultwarden since yesterday. See Key Ages in the cluster-secrets README." .item | quote }}
-              resolved: {{ printf "The age of the %s is known again" .name | quote }}
-          {{- end }}
-        {{- end }}

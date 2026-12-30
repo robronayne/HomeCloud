@@ -88,17 +88,13 @@ spec:
               name: {{ .Values.config.adminSecretName }}
               key: password
         - name: GF_SERVER_ROOT_URL
-          value: "https://{{ .Values.ingress.host }}"
+          value: {{ .Values.publicUrl | quote }}
         - name: GF_PATHS_PROVISIONING
           value: "/etc/grafana/provisioning"
-        {{- if .Values.proxy.enabled }}
-        - name: HTTP_PROXY
-          value: {{ .Values.proxy.url | quote }}
-        - name: HTTPS_PROXY
-          value: {{ .Values.proxy.url | quote }}
-        - name: NO_PROXY
-          value: {{ .Values.proxy.noProxy | quote }}
-        {{- end }}
+        envFrom:
+          # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+          - configMapRef:
+              name: vpn-proxy
         ports:
         - containerPort: {{ .Values.service.targetPort }}
           name: http

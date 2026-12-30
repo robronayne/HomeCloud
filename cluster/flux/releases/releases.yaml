@@ -4,6 +4,9 @@ metadata:
   name: argo-workflows
   namespace: argo
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/argo-workflows
@@ -40,6 +43,9 @@ metadata:
   name: cluster-secrets
   namespace: vault
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/cluster-secrets
@@ -63,6 +69,9 @@ metadata:
   name: filebrowser
   namespace: apps
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/filebrowser
@@ -89,6 +98,9 @@ metadata:
   name: garage
   namespace: storage
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/garage
@@ -102,6 +114,9 @@ metadata:
   name: glance
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/glance
@@ -115,6 +130,9 @@ metadata:
   name: gluetun
   namespace: vpn
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/gluetun
@@ -128,12 +146,34 @@ metadata:
   name: grafana
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/grafana
   values:
     image:
       tag: 10.4.19 # {"$imagepolicy": "flux-system:grafana:tag"}
+---
+# Before the rest, which uses its custom resources. It also locks the namespaces down to the VPN
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: homecloud-operator
+  namespace: homecloud
+spec:
+  chart:
+    spec:
+      chart: ./cluster/helm/homecloud-operator
+  # Helm alone never updates a CRD that exists. A new version may arrive here before GitHub has
+  # built its image, so keep trying
+  install:
+    crds: CreateReplace
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
+  upgrade:
+    crds: CreateReplace
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -165,6 +205,9 @@ metadata:
   name: loki
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/loki
@@ -181,6 +224,9 @@ metadata:
   name: networking
   namespace: networking
 spec:
+  dependsOn:
+    # Has the names of the VM's services, which used to be in this chart
+    - name: vm-services
   chart:
     spec:
       chart: ./cluster/helm/networking
@@ -197,6 +243,9 @@ metadata:
   name: ntfy
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/ntfy
@@ -210,6 +259,9 @@ metadata:
   name: pihole
   namespace: dns
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/pihole
@@ -223,6 +275,9 @@ metadata:
   name: portainer
   namespace: portainer
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/portainer
@@ -236,6 +291,9 @@ metadata:
   name: prometheus
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/prometheus
@@ -255,6 +313,9 @@ metadata:
   name: syncthing
   namespace: apps
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/syncthing
@@ -268,6 +329,9 @@ metadata:
   name: uptime-kuma
   namespace: monitoring
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/uptime-kuma
@@ -281,9 +345,25 @@ metadata:
   name: vaultwarden
   namespace: vault
 spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
   chart:
     spec:
       chart: ./cluster/helm/vaultwarden
   values:
     image:
       tag: 1.38.0 # {"$imagepolicy": "flux-system:vaultwarden:tag"}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vm-services
+  namespace: networking
+spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
+  chart:
+    spec:
+      chart: ./cluster/helm/vm-services

@@ -29,7 +29,8 @@ helm/
     │   ├── secret.yaml             # Secrets
     │   ├── deployment.yaml         # Deployments
     │   ├── service.yaml            # Services
-    │   ├── ingress.yaml            # Ingress rules (if applicable)
+    │   ├── homeservice.yaml        # Its page, check, and tile (see homecloud-operator)
+    │   ├── volumebudget.yaml       # How large its volume may get
     │   ├── pvc.yaml                # PersistentVolumeClaims
     │   ├── rbac.yaml               # RBAC resources
     │   └── hooks/                  # Helm hooks

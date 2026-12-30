@@ -34,6 +34,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Kyverno | `kyverno` | Helm | Refuses deployments that break a rule |
 | Cilium | `kube-system` | Helm | Shows which services talk to each other |
 | Falco | `falco` | Helm | Warns about signs of a break-in |
+| HomeCloud Operator | `homecloud` | Helm | Service entries, key reminders, maintenance windows, volume limits, and the VPN lockdown |
 | Flux | `flux-system` | `flux/` | Deploys the Helm charts from `main`, and updates their images |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 
@@ -65,6 +66,8 @@ cluster/
 │   ├── ntfy/                   # Alerts on your phone
 │   ├── glance/                 # Home page with the health of everything
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
+│   ├── homecloud-operator/     # The cluster's own kinds, such as HomeService
+│   ├── vm-services/            # The one list of services on the VM
 │   ├── networking/             # Tailscale, names, and HTTPS
 │   ├── vaultwarden/            # Password manager
 │   ├── cluster-secrets/        # Which Vaultwarden items become Kubernetes secrets
@@ -79,6 +82,7 @@ cluster/
 │   ├── databases/              # surf_analytics (ingested data)
 │   ├── roles/                  # argo_read, argo_write
 │   └── users/                  # platform_admin, argo_runner
+├── operator/                   # Go code of homecloud-operator
 └── web-scraping/               # Scraper image run by Argo
     ├── jobs/                   # swell_scraper_hourly.py, wind_scraper_hourly.py, tests
     ├── web-scraper.Dockerfile
@@ -141,6 +145,9 @@ See [helm/README.md](helm/README.md) for the full walkthrough. In short:
 
 ```bash
 kubectl apply -k helm/argo-workflows/.crds/
+kubectl apply -f flux/releases/namespaces.yaml
+kubectl create namespace external-secrets
+helm upgrade --install homecloud-operator ./helm/homecloud-operator -n homecloud --wait
 helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-namespace
 helm upgrade --install grafana ./helm/grafana -n monitoring
 helm upgrade --install argo-workflows ./helm/argo-workflows -n argo --create-namespace

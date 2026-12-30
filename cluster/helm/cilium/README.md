@@ -23,7 +23,9 @@ It runs on top of the network that comes with k3s and does not replace it. Pods 
 
 **They only report for now.** The Network - Security dashboard in Grafana lists every connection that no rule allows, but nothing is blocked.
 
-The [VPN lockdown](../gluetun/README.md) is separate. k3s enforces it, with or without Cilium.
+Traefik is allowed by the [`HomeService`](../homecloud-operator/README.md#homeservice) of each page, and the rest is in [`cilium-policies`](../cilium-policies/values.yaml).
+
+The [VPN lockdown](../homecloud-operator/README.md#vpnegress) is separate. k3s enforces it, with or without Cilium.
 
 ## Enforcing the Rules
 
@@ -55,13 +57,11 @@ k3s enforces the VPN lockdown by marking packets, and Cilium uses the same marks
 
 `k8sNetworkPolicy.enabled: false` leaves Kubernetes NetworkPolicies to k3s. Cilium reads the address ranges in them differently, and would stop pods from reaching each other.
 
-After changing or updating Cilium, check that the lockdown holds. This must fail:
+After every update of Cilium, homecloud-operator [tests the lockdown](../homecloud-operator/README.md#vpnegress) with 6 pods in each namespace, and sends an alert if one gets out. To see the results, a few minutes later:
 
 ```bash
-kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.18.0 -- -sS -m 10 https://ipinfo.io/ip
+kubectl get vpnegress -A
 ```
-
-Run it a few times. A mistake here affects only some pods.
 
 ## Installation
 

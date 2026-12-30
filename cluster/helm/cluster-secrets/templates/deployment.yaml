@@ -16,8 +16,6 @@ spec:
     metadata:
       labels:
         {{- include "cluster-secrets.selectorLabels" . | nindent 8 }}
-      annotations:
-        checksum/key-ages: {{ .Files.Get "files/key_ages.py" | sha256sum }}
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -29,9 +27,11 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
+          envFrom:
+            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+            - configMapRef:
+                name: vpn-proxy
           env:
-            - name: HTTPS_PROXY
-              value: {{ .Values.proxy.url | quote }}
             - name: CLI_URL
               value: {{ .Values.cli.url | quote }}
             - name: CLI_SHA256
@@ -107,28 +107,7 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
-        - name: key-ages
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.securityContext.container | nindent 12 }}
-          env:
-            - name: ITEMS
-              value: {{ join "," .Values.keyAges.items | quote }}
-          command: ["python", "/app/key_ages.py"]
-          ports:
-            - name: metrics
-              containerPort: 8088
-          resources:
-            {{- toYaml .Values.keyAges.resources | nindent 12 }}
-          volumeMounts:
-            - name: key-ages
-              mountPath: /app
-              readOnly: true
       volumes:
-        - name: key-ages
-          configMap:
-            name: {{ include "cluster-secrets.fullname" . }}-key-ages
         - name: cli
           emptyDir: {}
         - name: tmp

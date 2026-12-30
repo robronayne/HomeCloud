@@ -66,7 +66,7 @@ Anything that runs in the cluster and writes to its console is already included.
 
 Loki checks [`files/rules.yaml`](./files/rules.yaml) every minute, and sends alerts to your phone through Alertmanager. There is one, for [wrong passwords](../../../runbooks/failed-logins.md). It covers every page with a login.
 
-For a new page, enter a wrong password once and look at how it is logged. Behind Traefik, add its login path to the first search. On the VM, see `proxy_services` in [`all.yaml`](../../../vm/ansible/group_vars/all.yaml).
+For a new page, enter a wrong password once and look at how it is logged. Behind Traefik, add its login path to the first search. On the VM, add `loginPaths` in the [`vm-services` chart](../vm-services/values.yaml).
 
 ## Storage
 

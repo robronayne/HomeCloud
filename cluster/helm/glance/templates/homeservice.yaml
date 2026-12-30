@@ -1,0 +1,9 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: HomeService
+metadata:
+  name: {{ include "glance.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "glance.labels" . | nindent 4 }}
+spec:
+  {{- toYaml .Values.homeService | nindent 2 }}

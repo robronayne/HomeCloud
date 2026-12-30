@@ -15,6 +15,8 @@ metadata:
 #   from    What can connect to it, and to which ports. Without labels, the whole namespace.
 #
 # The Pis themselves can always connect, because Kubernetes checks if each pod is healthy.
+# Traefik can too, if the service has a page: homecloud-operator adds that rule for each
+# HomeService.
 podNetwork: 10.42.0.0/16
 
 policies:
@@ -24,10 +26,6 @@ policies:
     labels:
       app.kubernetes.io/name: vaultwarden
     from:
-      - namespace: kube-system
-        labels:
-          app.kubernetes.io/name: traefik
-        ports: [8080]
       - namespace: vault
         labels:
           app.kubernetes.io/name: cluster-secrets
@@ -39,10 +37,6 @@ policies:
     labels:
       app.kubernetes.io/name: garage
     from:
-      - namespace: kube-system
-        labels:
-          app.kubernetes.io/name: traefik
-        ports: [3900]
       - namespace: monitoring
         labels:
           app.kubernetes.io/name: loki
@@ -60,11 +54,7 @@ policies:
     namespace: portainer
     labels:
       app.kubernetes.io/name: portainer
-    from:
-      - namespace: kube-system
-        labels:
-          app.kubernetes.io/name: traefik
-        ports: [9000]
+    from: []
 
   # These three have no login of their own
   - name: loki
@@ -72,10 +62,6 @@ policies:
     labels:
       app.kubernetes.io/name: loki
     from:
-      - namespace: kube-system
-        labels:
-          app.kubernetes.io/name: traefik
-        ports: [3100]
       - namespace: monitoring
         ports: [3100]
 
@@ -84,10 +70,6 @@ policies:
     labels:
       app.kubernetes.io/name: prometheus
     from:
-      - namespace: kube-system
-        labels:
-          app.kubernetes.io/name: traefik
-        ports: [9090]
       - namespace: monitoring
         ports: [9090]
 
@@ -97,4 +79,9 @@ policies:
       app.kubernetes.io/component: alertmanager
     from:
       - namespace: monitoring
+        ports: [9093]
+      # Silences alerts during maintenance
+      - namespace: homecloud
+        labels:
+          app.kubernetes.io/name: homecloud-operator
         ports: [9093]

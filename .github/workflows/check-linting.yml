@@ -40,6 +40,39 @@ jobs:
         run: |
           find . -type f -name '*.sh' -exec shellcheck -e SC2087 -e SC2034 {} +
 
+  operator:
+    name: Operator Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # To compare with main
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: cluster/operator/go.mod
+          cache-dependency-path: cluster/operator/go.sum
+
+      - name: Run the tests
+        run: make -C cluster/operator test
+
+      - name: Check that "make generate" was run
+        run: make -C cluster/operator check-generated
+
+      - name: Check that a change has a new version
+        run: |
+          if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- cluster/operator ':!*_test.go' ':!*.md'; then
+            exit 0
+          fi
+          chart=cluster/helm/homecloud-operator/Chart.yaml
+          before=$(git show "origin/$GITHUB_BASE_REF:$chart" 2> /dev/null | grep '^appVersion:' || true)
+          if [ "$before" = "$(grep '^appVersion:' "$chart")" ]; then
+            echo "::error::The operator changed. Raise the appVersion in $chart, or the Pis keep the old one."
+            exit 1
+          fi
+
   check-newlines:
     name: Check Newlines
     runs-on: ubuntu-latest

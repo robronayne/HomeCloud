@@ -6,7 +6,7 @@ It is a chart of its own because Cilium has to be running before Kubernetes acce
 
 ## Adding a Service
 
-Add it to `policies` in [`values.yaml`](./values.yaml). A pod that no rule covers accepts connections from everywhere.
+Add it to `policies` in [`values.yaml`](./values.yaml). A pod that no rule covers accepts connections from everywhere. Leave Traefik out: the [`HomeService`](../homecloud-operator/README.md#homeservice) of a page allows it.
 
 | Value | Purpose |
 |---|---|

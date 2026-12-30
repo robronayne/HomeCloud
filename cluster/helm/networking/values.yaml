@@ -18,31 +18,15 @@ machines:
 # The WSL VM is its own Tailscale device, so its names point straight at it and never
 # pass through Traefik. Its own proxy picks the service, see vm/ansible. Set address to
 # what "tailscale ip -4" prints on the VM. While it is empty, none of these names exist.
-# Keep services in step with proxy_services in vm/ansible/group_vars/all.yaml.
+# Its services are listed in the vm-services chart, and homecloud-operator creates their names.
 vm:
   name: vm
   address: "100.86.130.1"
-  services:
-    - emby
-    - ombi
-    - sonarr
-    - radarr
-    - readarr
-    - calibre
-    - prowlarr
-    - qbittorrent
-    - immich
-    - gitea
-  # These use the cluster's certificate. Their names go to Traefik like the cluster's own
-  # services, and Traefik passes them on to the VM. Browsers run Actual only over https.
-  httpsServices:
-    - actual
-    - papra
   # What pods can reach on the VM, at vm.networking.svc.cluster.local. They are not on the
   # tailnet, so the Tailscale pod passes these on. Keep in step with "Monitoring" in
   # vm/ansible/group_vars/all.yaml.
   ports:
-    web: 80               # The services themselves, for Uptime Kuma and httpsServices
+    web: 80               # The services themselves, for Uptime Kuma and Traefik
     node-exporter: 9100   # Metrics of the VM
     cadvisor: 8081        # Metrics of each container
     portainer: 9001       # Portainer agent

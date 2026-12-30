@@ -34,6 +34,9 @@ metadata:
   namespace: {{ .Values.metadata.namespace }}
   labels:
     {{- include "networking.labels" . | nindent 4 }}
+  annotations:
+    # Where homecloud-operator points the names of the VM's services
+    homecloud.internal/address: {{ .Values.vm.address | quote }}
 spec:
   type: ClusterIP
   ports:

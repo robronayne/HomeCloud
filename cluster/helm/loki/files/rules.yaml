@@ -4,8 +4,8 @@
 # FailedLogins counts wrong passwords by page and address, from three places:
 #   Traefik  every page in the cluster, plus Actual and Papra. A new page needs its login
 #            path in the first search
-#   Caddy    pages on the VM that do not log wrong passwords themselves, see
-#            proxy_services in vm/ansible/group_vars/all.yaml
+#   Caddy    pages on the VM that do not log wrong passwords themselves, see loginPaths in
+#            ../../vm-services/values.yaml
 #   itself   pages that do. Also counts those who skip the proxy, as in http://vm:8989
 groups:
   - name: logins

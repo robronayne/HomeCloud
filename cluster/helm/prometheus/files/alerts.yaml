@@ -55,6 +55,83 @@ groups:
           message: "It expires in {{ $value | printf \"%.0f\" }} days. Run: kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}"
           resolved: "The {{ $labels.name }} certificate was renewed"
 
+      # The next three are about an ExpiringCredential, and come from homecloud-operator. "help"
+      # is where to get a new one, and the steps
+      - alert: Expiring
+        expr: |
+          (homecloud_credential_expires_timestamp_seconds - time()) / 86400
+          and homecloud_credential_remind_timestamp_seconds < time()
+        labels:
+          severity: warning
+        annotations:
+          title: "The {{ $labels.title }} is about to expire"
+          message: "Days left: {{ $value | printf \"%.0f\" }}. {{ $labels.help }}"
+          resolved: "The {{ $labels.title }} was replaced"
+
+      # Without its date there would never be a reminder
+      - alert: ExpiryUnknown
+        expr: homecloud_credential_expiry_known == 0
+        for: 1d
+        labels:
+          severity: warning
+        annotations:
+          title: "Cannot tell when the {{ $labels.title }} expires"
+          message: "Run: kubectl describe expiringcredential -n {{ $labels.namespace }} {{ $labels.name }}"
+          resolved: "It is known again when the {{ $labels.title }} expires"
+
+      - alert: CredentialNotWorking
+        expr: homecloud_credential_verified == 0
+        labels:
+          severity: warning
+        annotations:
+          title: "The {{ $labels.title }} does not work"
+          message: "The check after the last change failed. Run: kubectl describe expiringcredential -n {{ $labels.namespace }} {{ $labels.name }}"
+          resolved: "The {{ $labels.title }} works"
+
+  - name: operator
+    rules:
+      # Every alert in this group and the one above needs it
+      - alert: OperatorDown
+        expr: absent(up{job="homecloud-operator"} == 1)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          title: "The HomeCloud operator is down"
+          message: "Nothing watches when keys expire, how full the volumes are, or whether the VPN lockdown holds. The lockdown itself stays. Run: kubectl logs -n homecloud deploy/homecloud-operator"
+          resolved: "The HomeCloud operator is back"
+
+      # A pod found a way to the internet around ProtonVPN
+      - alert: VpnLeak
+        expr: homecloud_vpn_egress_leak == 1 or homecloud_vpn_egress_locked_down == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          title: "Pods in {{ $labels.namespace }} can get around the VPN"
+          message: "They use your home connection. Run: kubectl describe vpnegress -n {{ $labels.namespace }}. If Cilium was just updated, see its README."
+          resolved: "Pods in {{ $labels.namespace }} are behind the VPN again"
+
+      - alert: VpnNotTested
+        expr: time() - homecloud_vpn_egress_answered_timestamp_seconds > 86400
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          title: "The VPN lockdown of {{ $labels.namespace }} is not being tested"
+          message: "No test has given an answer for {{ $value | humanizeDuration }}. Run: kubectl describe vpnegress -n {{ $labels.namespace }}"
+          resolved: "The VPN lockdown of {{ $labels.namespace }} is being tested again"
+
+      - alert: HomeServiceIncomplete
+        expr: homecloud_home_service_created == 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $labels.name }} is not set up completely"
+          message: "Its {{ $labels.part }} could not be created. Run: kubectl describe homeservice -n {{ $labels.namespace }} {{ $labels.name }}"
+          resolved: "{{ $labels.name }} is set up"
+
   # Reported by the backup jobs on the WSL VM, in docker-compose.yml of vm/photos/docker and vm/papra
   - name: backups
     rules:
@@ -143,6 +220,36 @@ groups:
           title: "A disk of {{ $labels.node }} is almost full"
           message: "{{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full."
           resolved: "The disk of {{ $labels.node }} has space again"
+
+      # The limits are in the VolumeBudget of each chart. local-path does not enforce any
+      - alert: VolumeOverLimit
+        expr: homecloud_volume_used_bytes > on (namespace, claim) group_left () homecloud_volume_soft_limit_bytes unless on (namespace, claim) homecloud_volume_stopped == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          title: "The volume of {{ $labels.claim }} is too large"
+          message: "It takes {{ $value | humanize1024 }}B on the card of {{ $labels.node }}. If it keeps growing, the service may be stopped to protect the card. Run: kubectl get volumebudgets -A"
+          resolved: "The volume of {{ $labels.claim }} is small enough again"
+
+      - alert: VolumeStopped
+        expr: homecloud_volume_stopped == 1
+        labels:
+          severity: critical
+        annotations:
+          title: "{{ $labels.claim }} was stopped, because its volume is full"
+          message: "It starts again by itself once there is space, or when you raise its limits. Run: kubectl describe volumebudget -n {{ $labels.namespace }} {{ $labels.claim }}"
+          resolved: "{{ $labels.claim }} is running again"
+
+      - alert: VolumeNotMeasured
+        expr: homecloud_volume_measured == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "Nobody knows how large the volume of {{ $labels.claim }} is"
+          message: "So nothing stops it from filling the card. Run: kubectl describe volumebudget -n {{ $labels.namespace }} {{ $labels.claim }}"
+          resolved: "The volume of {{ $labels.claim }} is measured again"
 
       # All services together normally send about 25 MB a day
       - alert: LogFlood

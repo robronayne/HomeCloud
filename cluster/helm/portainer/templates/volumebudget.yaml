@@ -1,0 +1,10 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: VolumeBudget
+metadata:
+  name: {{ include "portainer.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "portainer.labels" . | nindent 4 }}
+spec:
+  claimName: {{ include "portainer.fullname" . }}
+  {{- toYaml .Values.persistence.budget | nindent 2 }}

@@ -27,9 +27,17 @@ config:
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
-ingress:
-  host: filebrowser.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: FileBrowser
+  port: http
+  check:
+    path: /health
+  home:
+    order: 140
+    icon: filebrowser
+    about: Files on the SSD
 
 # ==============================================================================
 # STORAGE

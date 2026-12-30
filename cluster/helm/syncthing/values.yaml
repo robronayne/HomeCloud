@@ -32,9 +32,17 @@ config:
 service:
   syncPort: 22000
 
-ingress:
-  host: syncthing.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Syncthing
+  port: http
+  check:
+    path: /rest/noauth/health
+  home:
+    order: 150
+    icon: syncthing
+    about: Folder sync
 
 # ==============================================================================
 # STORAGE

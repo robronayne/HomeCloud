@@ -46,14 +46,10 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.logStorage.secretName }}
                   key: secretkey
-            {{- if $.Values.proxy.enabled }}
-            - name: HTTP_PROXY
-              value: {{ $.Values.proxy.url | quote }}
-            - name: HTTPS_PROXY
-              value: {{ $.Values.proxy.url | quote }}
-            - name: NO_PROXY
-              value: {{ $.Values.proxy.noProxy | quote }}
-            {{- end }}
+          envFrom:
+            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+            - configMapRef:
+                name: vpn-proxy
           {{- with $.Values.workflows.hourly.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
