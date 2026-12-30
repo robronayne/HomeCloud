@@ -155,7 +155,7 @@ Rebuild the cluster, following the [Helm README](../cluster/helm/README.md#fresh
 
 **In Garage**, the last 90 have a date in their name. In step 1, put the name you want in place of `$newest`.
 
-**In AWS**, each night is a version of the same file, for at least 90 days:
+**In AWS**, each backup is a version of the same file, for at least 90 days:
 
 ```bash
 aws s3api list-object-versions --region us-west-1 --bucket homecloud-prod-vault-1-700ceef7 \

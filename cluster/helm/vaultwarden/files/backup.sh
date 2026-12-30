@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copies the vault, checks the copy, encrypts it, and sends it to Garage and to AWS.
+# Copies the vault, checks the copy, encrypts it, and sends it to Garage and to AWS. The nightly
+# run sends nothing if the vault is still the same as the last time.
 # Runs in templates/backup.yaml, which sets the variables. See the Backups section of README.md
 set -eu
 
@@ -34,19 +35,55 @@ for item in /data/attachments /data/sends /data/rsa_key* /data/config.json; do
   fi
 done
 
-# Only the private key, which is not in the cluster, opens it again
-tar -C "$data" -cf "$work/vaultwarden.tar" . || fail "Could not pack the files"
-age --encrypt --recipient "$AGE_RECIPIENT" --output "$archive" "$work/vaultwarden.tar" ||
-  fail "Could not encrypt the backup"
-rm -rf "$data" "$work/vaultwarden.tar"
-echo "INFO Packed $users accounts, $(stat -c %s "$archive") bytes"
-
 export AWS_EC2_METADATA_DISABLED=true AWS_MAX_ATTEMPTS=3
 
 garage() {
   AWS_ACCESS_KEY_ID=$GARAGE_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$GARAGE_SECRET_KEY \
     aws --endpoint-url "$GARAGE_URL" --region "$GARAGE_REGION" --cli-connect-timeout 20 "$@"
 }
+
+# What is in the vault, as one checksum. Signing in changes the database too, and the cluster
+# does that all day, so those records do not count. A table that is new or unknown does count:
+# better one backup too many than one too few
+fingerprint() {
+  same=$work/compare.sqlite3
+  cp "$data/db.sqlite3" "$same" || return 1
+  for change in "DELETE FROM devices" "DELETE FROM auth_requests" "DELETE FROM event" \
+    "DELETE FROM twofactor_incomplete" "DELETE FROM sso_auth" "UPDATE twofactor SET last_used = 0"; do
+    sqlite3 "$same" "$change" 2> /dev/null || true  # not every version has all of these
+  done
+  sqlite3 "$same" .dump > "$work/compare.txt" || return 1
+  (cd "$data" && find . -type f ! -name db.sqlite3 -exec sha256sum {} + | sort -k 2) \
+    >> "$work/compare.txt" || return 1
+  # A new key or a new bucket needs a new backup as well
+  echo "$AGE_RECIPIENT $AWS_TARGETS" >> "$work/compare.txt"
+  sha256sum < "$work/compare.txt" | cut -d ' ' -f 1
+  rm -f "$same" "$work/compare.txt"
+}
+now=$(fingerprint) || fail "Could not compare the vault with the last backup"
+
+# The schedule puts a number at the end of the job's name. A job started by hand always sends
+job=${JOB_NAME:-}
+case ${job##*-} in
+  "" | *[!0-9]*) ;;
+  *)
+    # Written after a backup that reached every place: its checksum, and its name in Garage
+    last=$(garage s3 cp --quiet "s3://$GARAGE_BUCKET/last-sent" - 2> /dev/null) || last=""
+    if [ -n "$now" ] && [ "${last%% *}" = "$now" ] &&
+      garage s3api head-object --bucket "$GARAGE_BUCKET" --key "${last#* }" > /dev/null 2>&1; then
+      echo "INFO Nothing changed since ${last#* }, so nothing was sent"
+      rm -rf "$work"
+      exit 0
+    fi
+    ;;
+esac
+
+# Only the private key, which is not in the cluster, opens it again
+tar -C "$data" -cf "$work/vaultwarden.tar" . || fail "Could not pack the files"
+age --encrypt --recipient "$AGE_RECIPIENT" --output "$archive" "$work/vaultwarden.tar" ||
+  fail "Could not encrypt the backup"
+rm -rf "$data" "$work/vaultwarden.tar"
+echo "INFO Packed $users accounts, $(stat -c %s "$archive") bytes"
 
 # Garage does not keep old versions of a file, so each copy has its own name
 to_garage() {
@@ -87,6 +124,12 @@ else
       failed=1
     fi
   done
+fi
+
+# Only now, so that a copy that failed is sent again the next night
+if [ "$failed" = 0 ]; then
+  echo "$now vaultwarden-$stamp.tar.age" | garage s3 cp --quiet - "s3://$GARAGE_BUCKET/last-sent" ||
+    echo "WARN Could not note what was sent, so the next run sends it again"
 fi
 
 rm -rf "$work"

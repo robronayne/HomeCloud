@@ -33,7 +33,7 @@ The data is in the `vaultwarden` claim, on the microSD card of the node the pod 
 
 ## Backups
 
-Every night at 1:30, a job copies the vault, checks that the copy opens, encrypts it, and sends it to three places:
+Every night at 1:30, a job copies the vault and checks that the copy opens. If anything changed since the last backup, it encrypts the copy and sends it to three places:
 
 ```
 Vaultwarden's data ──► copy ──► check ──► encrypt ──┬─► Garage, on the master's SSD
@@ -45,6 +45,7 @@ Vaultwarden's data ──► copy ──► check ──► encrypt ──┬─
 | Garage, bucket `vault-backup` | The last 90 | A dead card or worker. Needs no internet to restore |
 | AWS, `homecloud-prod-vault-1-700ceef7` and `-2-` | The newest forever. Older ones for 90 days, and never fewer than 30 | The loss of the cluster, or the house |
 
+- **A night with no changes sends nothing**, and still counts as a success. Any change to an item, a file or an account counts, but signing in does not. The file `last-sent` in Garage says what was sent last
 - **To restore**, follow [Getting the Passwords Back](../../../runbooks/vaultwarden-restore.md)
 - **You get an alert** when one of the copies fails, or none has worked for 36 hours. The result and the log are in Grafana, under **VM - Health**, with the other backups
 - **The cluster cannot open its own backups.** It has only the public key, in `backup.publicKey`. The private key is in `~/.homecloud/vaultwarden-backup-key.txt` on your Mac, and on the [break-glass sheet](../../../runbooks/break-glass.md). **Without it, the backups are worthless**
@@ -58,7 +59,7 @@ kubectl logs -n vault -f job/vaultwarden-backup-now
 kubectl delete job -n vault vaultwarden-backup-now
 ```
 
-The name has to start with `vaultwarden-backup-`, or the alerts do not see it. If the log cannot be read yet, the pod is still starting.
+A job started by hand always sends, even if nothing changed. The name has to start with `vaultwarden-backup-`, or the alerts do not see it. If the log cannot be read yet, the pod is still starting.
 
 ### Setting Up the Backups
 

@@ -2,7 +2,7 @@ apiVersion: v2
 name: vaultwarden
 description: Self-hosted password manager compatible with Bitwarden apps
 type: application
-version: 0.5.0
+version: 0.5.1
 appVersion: "1.38.0"
 keywords:
   - passwords

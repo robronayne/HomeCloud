@@ -53,6 +53,11 @@ spec:
               env:
                 - name: HOME
                   value: /tmp
+                # Tells the script if the schedule started it, or you
+                - name: JOB_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.labels['batch.kubernetes.io/job-name']
                 - name: AGE_RECIPIENT
                   value: {{ required "Set backup.publicKey" .Values.backup.publicKey | quote }}
                 - name: GARAGE_URL

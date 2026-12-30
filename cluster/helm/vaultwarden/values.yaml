@@ -80,7 +80,7 @@ backup:
     url: http://garage.storage.svc.cluster.local:3900
     region: us-east-1
     bucket: vault-backup
-    # How many copies to keep. Garage has no versions, so each night is a file of its own
+    # How many copies to keep. Garage has no versions, so each backup is a file of its own
     keep: 90
     # Created by the garage chart
     secretName: garage-creds
