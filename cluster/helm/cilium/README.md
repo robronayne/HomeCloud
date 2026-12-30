@@ -6,7 +6,7 @@ This chart is the official one with our settings. The rules are in the [cilium-p
 
 ```
 pod ──► Flannel (k3s) ──► Cilium ──► pod
-                             └──► Hubble ──► Prometheus ──► Grafana, Security dashboard
+                             └──► Hubble ──► Prometheus ──► Grafana, Network - Security
 ```
 
 It runs on top of the network that comes with k3s and does not replace it. Pods keep their addresses. If Cilium stops, pods keep running, talking, and starting without it.
@@ -21,7 +21,7 @@ It runs on top of the network that comes with k3s and does not replace it. Pods 
 | Loki, Prometheus | Traefik, and the `monitoring` namespace |
 | Alertmanager | The `monitoring` namespace |
 
-**They only report for now.** The Security dashboard in Grafana lists every connection that no rule allows, but nothing is blocked.
+**They only report for now.** The Network - Security dashboard in Grafana lists every connection that no rule allows, but nothing is blocked.
 
 The [VPN lockdown](../gluetun/README.md) is separate. k3s enforces it, with or without Cilium.
 
@@ -36,7 +36,7 @@ The [VPN lockdown](../gluetun/README.md) is separate. k3s enforces it, with or w
    ```
 
 2. **Wait a week**, so that the nightly and weekly jobs have run too
-3. **Look at Connections No Rule Allows** in the Security dashboard. Add what is missing to [`cilium-policies/values.yaml`](../cilium-policies/values.yaml)
+3. **Look at Connections No Rule Allows** in the Network - Security dashboard. Add what is missing to [`cilium-policies/values.yaml`](../cilium-policies/values.yaml)
 4. **When it stays empty**, set `policyAuditMode: false` in [`values.yaml`](./values.yaml)
 
 ## Watching Traffic

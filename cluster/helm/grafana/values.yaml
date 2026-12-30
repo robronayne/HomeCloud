@@ -174,7 +174,7 @@ dashboards:
   # What Falco, Kyverno and Cilium found, needs those charts
   security:
     enabled: true
-    title: "Security"
+    title: "Network - Security"
 
 # ==============================================================================
 # HEALTH CHECKS

@@ -5,7 +5,7 @@
 This chart is the official one with our settings, our own rules, and the kernel module that Falco needs.
 
 ```
-every program ──► kernel module ──► Falco on each Pi ─┬─► Fluent Bit ──► Loki ──► Grafana, Security dashboard
+every program ──► kernel module ──► Falco on each Pi ─┬─► Fluent Bit ──► Loki ──► Grafana, Network - Security
                                                       └─► Prometheus ──► ntfy ──► your phone
 ```
 
@@ -25,7 +25,7 @@ The [official stable rules](https://falcosecurity.github.io/rules/overview/), su
 
 ## When You Get an Alert
 
-Open the **Security** dashboard in Grafana. **What Falco Saw** has the program, the container and the Pi.
+Open the **Network - Security** dashboard in Grafana. **What Falco Saw** has the program, the container and the Pi.
 
 **Some alerts are you.** Running an Ansible playbook changes startup files, and so does installing something on a Pi. If the time matches, ignore it.
 
