@@ -337,7 +337,7 @@ spec:
       chart: ./cluster/helm/uptime-kuma
   values:
     image:
-      tag: 2.5.13-slim-rootless # {"$imagepolicy": "flux-system:uptime-kuma:tag"}
+      tag: 2.5.14-slim-rootless # {"$imagepolicy": "flux-system:uptime-kuma:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
