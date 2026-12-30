@@ -31,3 +31,6 @@
     - role: monitoring
       tags: monitoring
       when: monitoring_enabled | bool
+    - role: updates
+      tags: updates
+      when: updates_enabled | bool

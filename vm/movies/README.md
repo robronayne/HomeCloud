@@ -276,4 +276,4 @@ docker logs gluetun          # in the VM
 - **Readarr has no indexers**: Prowlarr only passes on the ones that return books. Add one that does, in Prowlarr
 - **Emby downloads no subtitles**: check the login in the plugin, and that each library has a language chosen under **Subtitle Downloads**
 - **Sonarr shows no files for a series**: its files are numbered differently from [TheTVDB](https://thetvdb.com), which Sonarr follows. Tom and Jerry is one: TheTVDB uses the year as the season
-- **Do not upgrade Calibre past 9.15** until [this bug](https://github.com/pennydreadful/bookshelf/issues/198) is fixed. The version is pinned in `docker-compose.yml`
+- **Calibre and Gluetun do not update**: their versions are locked. See [Locked Versions](../README.md#locked-versions) for the reason, and how to update them

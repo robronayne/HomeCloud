@@ -70,11 +70,6 @@ docker_shared_networks:
 # ==============================================================================
 # STACKS
 # ==============================================================================
-# The compose files use tags such as "latest". Images that are missing are always
-# fetched. true also fetches newer builds of the ones already here, which upgrades
-# the services: bootstrap.ps1 -AnsibleArgs '-e','stacks_pull=true'
-stacks_pull: false
-
 stacks:
   - name: movies
     compose: "{{ repo_vm_dir }}/movies/docker-compose.yml"
@@ -134,7 +129,6 @@ stacks:
 # vm.services in the cluster's networking chart. One that browsers only run over https,
 # such as Actual, goes in vm.httpsServices there instead.
 proxy_enabled: true
-proxy_image: caddy:2-alpine
 proxy_services:
   - { name: emby, port: 8096 }
   - { name: ombi, port: 5000 }
@@ -179,11 +173,23 @@ dns_upstream:
 # A small git server that keeps every version of the settings, so you can see what
 # changed and go back to it. See "Backups" in ../../README.md for what it holds.
 gitea_enabled: true
-gitea_image: gitea/gitea:1
 gitea_port: 3000
 gitea_admin_user: homecloud
 gitea_config_repo: vm-config
 config_history_time: "03:10"
+
+# ==============================================================================
+# UPDATES
+# ==============================================================================
+# Every night the VM deploys what changed in vm/ on main, such as the new versions that
+# Flux writes there. See "Updates" in ../../README.md.
+updates_enabled: true
+updates_time: "04:00"
+updates_repo: https://github.com/robronayne/HomeCloud.git
+updates_branch: main
+# What it may change. The rest can restart Docker or cut off the network, so that is only
+# done by hand.
+updates_tags: [stacks, gitea, proxy, monitoring, updates]
 
 # ==============================================================================
 # MONITORING
@@ -194,10 +200,7 @@ config_history_time: "03:10"
 monitoring_enabled: true
 node_exporter_port: 9100
 cadvisor_port: 8081
-cadvisor_image: ghcr.io/google/cadvisor:v0.62.0
 portainer_agent_port: 9001
-# "lts" is the kind of version the cluster's Portainer runs
-portainer_agent_image: portainer/agent:lts
 # Services outside Docker whose logs and state are worth having. New containers need no
 # setup.
 monitoring_units:
@@ -206,4 +209,5 @@ monitoring_units:
   - ssh.service
   - mnt-media.mount
   - homecloud-config-history.service
+  - homecloud-update.service
   - fluent-bit.service

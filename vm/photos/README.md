@@ -234,7 +234,7 @@ A dump needs a database image with the same search extension it was made with. T
 
 ## Upgrading Immich
 
-Read the [release notes](https://github.com/immich-app/immich/releases) first, then see [Upgrading the Services](../README.md#upgrading-the-services). **Never go below 1.133.0**: older versions cannot use a database that has moved to VectorChord.
+Immich [updates itself](../README.md#updates), except to a new major version. Its database is [locked](../README.md#locked-versions), and only changes by hand. **Never go below 1.133.0**: older versions cannot use a database that has moved to VectorChord.
 
 ---
 

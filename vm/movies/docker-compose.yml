@@ -21,7 +21,7 @@ services:
   # Emby - Media Server
   # ---------------------------------------------------------------------------
   emby:
-    image: emby/embyserver:latest
+    image: emby/embyserver:4.9.3.0 # {"$imagepolicy": "flux-system:emby"}
     container_name: emby
     restart: unless-stopped
     environment:
@@ -38,12 +38,11 @@ services:
       - ${MEDIA_DIR:?}/downloads:/mnt/downloads
     # A transcode is the one thing here that can take all the memory
     mem_limit: 2g
-
   # ---------------------------------------------------------------------------
   # Ombi - Request Manager (Emby-compatible alternative to Jellyseerr)
   # ---------------------------------------------------------------------------
   ombi:
-    image: lscr.io/linuxserver/ombi:latest
+    image: ghcr.io/linuxserver/ombi:4.53.4 # {"$imagepolicy": "flux-system:ombi"}
     container_name: ombi
     restart: unless-stopped
     environment:
@@ -57,12 +56,11 @@ services:
     networks:
       - default
       - downloads_network
-
   # ---------------------------------------------------------------------------
   # Sonarr - TV Show Library Manager
   # ---------------------------------------------------------------------------
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: ghcr.io/linuxserver/sonarr:4.0.16 # {"$imagepolicy": "flux-system:sonarr"}
     container_name: sonarr
     restart: unless-stopped
     environment:
@@ -78,12 +76,11 @@ services:
     networks:
       - default
       - downloads_network
-
   # ---------------------------------------------------------------------------
   # Radarr - Movie Library Manager
   # ---------------------------------------------------------------------------
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: ghcr.io/linuxserver/radarr:6.0.4 # {"$imagepolicy": "flux-system:radarr"}
     container_name: radarr
     restart: unless-stopped
     environment:
@@ -99,7 +96,6 @@ services:
     networks:
       - default
       - downloads_network
-
   # ---------------------------------------------------------------------------
   # Readarr - Book Library Manager
   # ---------------------------------------------------------------------------
@@ -107,7 +103,7 @@ services:
   # Bookshelf, the same program kept working by others. "hardcover" is where it looks
   # books up. The other choice, "softcover", uses Goodreads, which now blocks it.
   readarr:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover
+    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.21.182 # {"$imagepolicy": "flux-system:bookshelf"}
     container_name: readarr
     restart: unless-stopped
     environment:
@@ -124,15 +120,14 @@ services:
     networks:
       - default
       - library
-
   # ---------------------------------------------------------------------------
   # Calibre - Adds Readarr's books to the library
   # ---------------------------------------------------------------------------
   # Only its server, without the desktop program. It has no password, so it has no port
   # on the VM and shares a network with nothing but Readarr.
   calibre:
-    # Pinned: from 9.16 on, a better copy of a book is saved as "_EPUB", which nothing
-    # opens. See github.com/pennydreadful/bookshelf/issues/198
+    # Locked: from 9.16 on, a better copy of a book is saved as "_EPUB", which nothing
+    # opens. See "Locked Versions" in ../README.md
     image: lscr.io/linuxserver/calibre:v9.15.0-ls425
     container_name: calibre
     restart: unless-stopped
@@ -144,7 +139,7 @@ services:
     entrypoint: ["/opt/calibre/calibre-server"]
     command:
       - --port=8080
-      - --trusted-ips=10.78.0.0/16   # docker_address_pool, in Ansible's group_vars
+      - --trusted-ips=10.78.0.0/16 # docker_address_pool, in Ansible's group_vars
       - --disable-use-bonjour
       - /books
     volumes:
@@ -153,12 +148,11 @@ services:
     networks:
       - library
     mem_limit: 1g
-
   # ---------------------------------------------------------------------------
   # Calibre-Web - The library, in the browser
   # ---------------------------------------------------------------------------
   calibre-web:
-    image: lscr.io/linuxserver/calibre-web:latest
+    image: ghcr.io/linuxserver/calibre-web:0.6.28 # {"$imagepolicy": "flux-system:calibre-web"}
     container_name: calibre-web
     restart: unless-stopped
     environment:
@@ -170,15 +164,14 @@ services:
     volumes:
       - ${CONFIG_DIR:?}/calibre-web:/config
       - ${MEDIA_DIR:?}/books:/books
-
   # ---------------------------------------------------------------------------
   # Gluetun - VPN for Prowlarr, FlareSolverr and qBittorrent
   # ---------------------------------------------------------------------------
   # Those three have no network of their own, only this one. Gluetun's firewall lets
   # nothing out except through the VPN, so if it drops, they are offline.
   gluetun:
-    # Pinned: v3.41.4 does not connect to ProtonVPN. Keep in step with the cluster's
-    # gluetun chart
+    # Locked: v3.41.4 does not connect to ProtonVPN. The cluster tries new versions
+    # first. See "Locked Versions" in ../README.md
     image: qmcgaw/gluetun:v3.41.3
     container_name: gluetun
     restart: unless-stopped
@@ -196,8 +189,8 @@ services:
       - WIREGUARD_MTU=1280
       - TZ=America/Los_Angeles
     ports:
-      - "9696:9696"   # Prowlarr
-      - "8080:8080"   # qBittorrent
+      - "9696:9696" # Prowlarr
+      - "8080:8080" # qBittorrent
     volumes:
       - ${CONFIG_DIR:?}/gluetun:/gluetun
     networks:
@@ -206,12 +199,11 @@ services:
         aliases:
           - prowlarr
           - qbittorrent
-
   # ---------------------------------------------------------------------------
   # Prowlarr - Indexer/Source Manager (all traffic through the VPN)
   # ---------------------------------------------------------------------------
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: ghcr.io/linuxserver/prowlarr:2.3.0 # {"$imagepolicy": "flux-system:prowlarr"}
     container_name: prowlarr
     restart: unless-stopped
     network_mode: "service:gluetun"
@@ -225,14 +217,13 @@ services:
       - TZ=America/Los_Angeles
     volumes:
       - ${CONFIG_DIR:?}/prowlarr:/config
-
   # ---------------------------------------------------------------------------
   # FlareSolverr - Opens indexers that check for a browser
   # ---------------------------------------------------------------------------
   # Only Prowlarr uses it, at http://localhost:8191. The cookies it gets work only from
   # the address that asked, so it has to leave through the same VPN.
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2 # {"$imagepolicy": "flux-system:flaresolverr"}
     container_name: flaresolverr
     restart: unless-stopped
     network_mode: "service:gluetun"
@@ -244,12 +235,11 @@ services:
       - TZ=America/Los_Angeles
     # It starts a whole browser for each request
     mem_limit: 1g
-
   # ---------------------------------------------------------------------------
   # qBittorrent - Download Client (all traffic through the VPN)
   # ---------------------------------------------------------------------------
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: ghcr.io/linuxserver/qbittorrent:5.3.2 # {"$imagepolicy": "flux-system:qbittorrent"}
     container_name: qbittorrent
     restart: unless-stopped
     network_mode: "service:gluetun"
@@ -266,7 +256,6 @@ services:
       - ${CONFIG_DIR:?}/qbittorrent:/config
       - ${MEDIA_DIR:?}/downloads:/downloads
     mem_limit: 1g
-
 # Lets containers in other stacks reach these. Ansible creates it.
 networks:
   downloads_network:

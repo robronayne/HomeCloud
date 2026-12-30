@@ -1,0 +1,8 @@
+# Versions of the containers that Ansible writes the compose file of. The rest are in the
+# docker-compose.yml of each stack. Flux raises them, see "Updates" in ../../README.md, and
+# rewrites this file when it does, which is why nothing else is in it.
+proxy_image: caddy:2.11.9-alpine # {"$imagepolicy": "flux-system:caddy"}
+gitea_image: gitea/gitea:1.27.3 # {"$imagepolicy": "flux-system:gitea"}
+cadvisor_image: ghcr.io/google/cadvisor:v0.62.0 # {"$imagepolicy": "flux-system:cadvisor"}
+# The same version as the cluster's Portainer
+portainer_agent_version: 2.45.6 # {"$imagepolicy": "flux-system:portainer:tag"}

@@ -8,10 +8,9 @@
 # =============================================================================
 
 name: papra
-
 services:
   papra:
-    image: ghcr.io/papra-hq/papra:latest
+    image: ghcr.io/papra-hq/papra:26.8.0-rootless # {"$imagepolicy": "flux-system:papra"}
     container_name: papra
     restart: unless-stopped
     user: "1000:1000"
@@ -32,12 +31,11 @@ services:
     volumes:
       - ${CONFIG_DIR:?}/data:/app/app-data
     mem_limit: 512m
-
   # Every night, to Glacier Deep Archive in two regions, when something changed. The
   # archive is encrypted here, so AWS never sees a file name. Prometheus sends an alert
   # when it fails, or has not worked for 36 hours
   backup:
-    image: alpine:latest
+    image: alpine:3.25.1 # {"$imagepolicy": "flux-system:alpine"}
     container_name: papra_backup
     restart: unless-stopped
     depends_on:

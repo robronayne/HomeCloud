@@ -18,7 +18,6 @@
 .EXAMPLE
     .\bootstrap.ps1
     .\bootstrap.ps1 -AnsibleArgs '--tags', 'stacks'
-    .\bootstrap.ps1 -AnsibleArgs '--tags', 'stacks', '-e', 'stacks_pull=true'
 #>
 [CmdletBinding()]
 param(

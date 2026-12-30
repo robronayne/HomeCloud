@@ -30,7 +30,7 @@ services:
   # Lets the cluster's Portainer manage the containers here. It can do anything Docker can,
   # so it only answers to a Portainer with the same password.
   portainer-agent:
-    image: {{ portainer_agent_image }}
+    image: portainer/agent:{{ portainer_agent_version }}
     container_name: portainer_agent
     restart: unless-stopped
     environment:

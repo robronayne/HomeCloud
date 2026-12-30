@@ -31,6 +31,7 @@ Flux looks for new images every 6 hours. It commits new versions to `main` as "F
 - **Python stays on 3.13**, and **Pi-hole** has dates for versions, so it gets all of them
 - **To undo an update**, revert the commit and skip that version in its `range`, as gluetun does, or Flux installs it again
 - **To pause all updates**, set `suspend: true` in [`automation.yaml`](./images/automation.yaml)
+- **The VM's containers are included.** Their versions are in [`vm-images.yaml`](./images/vm-images.yaml), and Flux writes them into the compose files in [`vm/`](../../vm/README.md#updates). The VM deploys them itself, at 04:00
 
 The scraper image is not included. Every job already downloads the newest one.
 
