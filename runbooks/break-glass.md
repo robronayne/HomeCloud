@@ -4,7 +4,21 @@ For the alert **The yearly check of the break-glass sheet is about to expire**. 
 
 A backup of the passwords is no use if what opens it is only inside the vault. This sheet is **on paper**, so that you can start again with nothing but the paper and a computer. Keep two: one at home, one somewhere else, both locked away.
 
-**Never photograph it, or save it as a file.**
+**Never photograph it, and keep no file of it.**
+
+## Making the Sheet
+
+On your Mac, from the root of this repository:
+
+```bash
+runbooks/break-glass-sheet.sh
+open ~/.homecloud/break-glass-sheet.html
+```
+
+1. **Print it twice**, straight to the printer and not as a PDF. The backup's key and the Ansible Vault password are filled in. Neither is shown in the terminal
+2. **Write the rest by hand**, on both. The script cannot know your master password, and the others are in Vaultwarden
+3. **Delete the file**: `rm ~/.homecloud/break-glass-sheet.html`
+4. Do step 2 of [the yearly check](#the-yearly-check) once, and lock both sheets away
 
 ## What Is on It
 
@@ -20,12 +34,10 @@ A backup of the passwords is no use if what opens it is only inside the vault. T
 | The names of the buckets: `homecloud-prod-vault-1-700ceef7` and `homecloud-prod-vault-2-700ceef7` | | They are not secret, but save you a search |
 | The address of [Getting the Passwords Back](./vaultwarden-restore.md) | | The same |
 
-Write the date on it.
-
 ## The Yearly Check
 
 1. **Read each line against what is true now.** Sign in to AWS, Tailscale and GitHub with what is on the paper, in a private browser window
-2. **Type the backup's key from the paper**, not from your Mac, and open last night's backup with it. Paste nothing:
+2. **Type the backup's key from the paper**, not from your Mac, and open the newest backup with it. Paste nothing:
 
    ```bash
    mkdir -p ~/vault-restore && chmod 700 ~/vault-restore && cd ~/vault-restore
@@ -36,8 +48,8 @@ Write the date on it.
    ```
 
    A list of files, with `db.sqlite3` in it, means the key on the paper is right. If `age` is missing: `brew install age`
-3. **Check both copies**, if you wrote them by hand
-4. **Destroy the old sheet** if you made a new one
+3. **Check what is handwritten on both copies**
+4. If anything changed, [make a new sheet](#making-the-sheet) and destroy the old ones
 5. Set `expires` of `break-glass-sheet` in the [cluster-secrets values](../cluster/helm/cluster-secrets/values.yaml) to a year from now, and push it to `main`
 
 **Also update it on the day any of these changes**, above all a master password.
@@ -53,6 +65,6 @@ mv ~/.homecloud/vaultwarden-backup-key.txt ~/.homecloud/vaultwarden-backup-key-o
 
 1. Put the public key it prints in `backup.publicKey` in the [vaultwarden values](../cluster/helm/vaultwarden/values.yaml), and push it to `main`
 2. [Back up now](../cluster/helm/vaultwarden/README.md#backups), and open it with the new key, as in the check above
-3. Write the new key on both sheets. **Keep the old one for 90 days**, or longer if you want the older backups: they only open with the old key
+3. [Make a new sheet](#making-the-sheet), twice. **Keep the old one for 90 days**, or longer if you want the older backups: they only open with the old key
 
 If it was stolen, someone who also gets into AWS can open the old backups. The passwords in them are still locked with your master password, so change that too.
