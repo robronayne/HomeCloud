@@ -33,9 +33,9 @@ cilium:
     binPath: /var/lib/rancher/k3s/data/cni
     # When Cilium stops, new pods start without it instead of not at all
     uninstall: true
-  # k3s has a proxy to the Kubernetes API on every node
+  # k3s has a proxy to the Kubernetes API on every node. 6443 only works on the master
   k8sServiceHost: 127.0.0.1
-  k8sServicePort: 6443
+  k8sServicePort: 6444
   # k3s already does all of this
   routingMode: native
   enableIPv4Masquerade: false
