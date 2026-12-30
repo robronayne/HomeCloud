@@ -44,6 +44,12 @@ cilium:
   envoy:
     enabled: false
 
+  # The chart leaves these out when they are off, and the operator then turns them on. It
+  # is not allowed to do either, so it would fill the log with warnings.
+  extraConfig:
+    remove-cilium-node-taints: "false"
+    set-cilium-is-up-condition: "false"
+
   # ==============================================================================
   # OPERATOR
   # ==============================================================================
@@ -51,6 +57,7 @@ cilium:
     replicas: 1
     # Do not stop pods from starting on a node where Cilium is not running
     setNodeTaints: false
+    removeNodeTaints: false
     setNodeNetworkStatus: false
     # Do not restart pods that started before Cilium
     unmanagedPodWatcher:
