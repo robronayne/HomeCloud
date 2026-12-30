@@ -109,7 +109,7 @@ groups:
           severity: '{{ if eq $labels.priority "4" }}warning{{ else }}critical{{ end }}'
         annotations:
           title: "Falco on {{ $labels.instance }}: {{ $labels.rule_name }}"
-          message: "Open the Security dashboard in Grafana to see which program and container did it. If that was not you, or an update you made, look into it."
+          message: "Open the Network - Security dashboard in Grafana to see which program and container did it. If that was not you, or an update you made, look into it."
           resolved: "It has stopped on {{ $labels.instance }}: {{ $labels.rule_name }}"
 
       - alert: SecurityServiceDown

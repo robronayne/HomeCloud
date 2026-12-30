@@ -124,7 +124,7 @@ Eight dashboards are included:
    - The Immich and Papra backups: when each last worked, and their logs
    - Its errors and warnings
 
-8. **Security**
+8. **Network - Security**
    - Suspicious activity, from [Falco](../falco/README.md)
    - Rules that something breaks, from [Kyverno](../kyverno/README.md)
    - Which services talk to each other, and connections that no rule allows, from [Cilium](../cilium/README.md)
@@ -169,7 +169,7 @@ kubectl get svc -n monitoring
    - Services - Health
    - Network - Traffic
    - VM - Health
-   - Security
+   - Network - Security
 
 ## Customization
 

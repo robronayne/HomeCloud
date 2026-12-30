@@ -32,7 +32,7 @@ No rule applies to `kube-system`, `flux-system` and `kyverno`. A bad rule can ne
 
 ## When Something Is Refused
 
-You do not get an alert. The Security dashboard in Grafana lists it, and the reason is in the status of the release:
+You do not get an alert. The Network - Security dashboard in Grafana lists it, and the reason is in the status of the release:
 
 ```bash
 flux get helmreleases -A
@@ -48,7 +48,7 @@ helm template my-app ./helm/my-app -n apps | kubectl apply --dry-run=server -n a
 
 ## What Breaks a Rule Now
 
-The **Security** dashboard in Grafana, or:
+The **Network - Security** dashboard in Grafana, or:
 
 ```bash
 kubectl get policyreports -A

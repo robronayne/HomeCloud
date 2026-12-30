@@ -247,7 +247,7 @@ spec:
     pattern: '^v\d+\.\d+\.\d+$'
   policy:
     semver:
-      range: '^2.5.6'
+      range: '^4.0.1'
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository

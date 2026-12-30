@@ -17,9 +17,11 @@ services:
   # ---------------------------------------------------------------------------
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v2.7.5 # {"$imagepolicy": "flux-system:immich"}
+    image: ghcr.io/immich-app/immich-server:v4.0.1 # {"$imagepolicy": "flux-system:immich"}
     volumes:
       - ${MEDIA_DIR:?}/immich/upload:/usr/src/app/upload
+      # Files Immich can download again
+      - ${CONFIG_DIR:?}/cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
@@ -79,8 +81,9 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        # Install AWS CLI and dcron. The network can be slow to start with the VM
-        until apk add --no-cache aws-cli dcron; do
+        # Without tzdata, TZ is ignored and 2am is 2am in UTC. The network can be slow to
+        # start with the VM
+        until apk add --no-cache aws-cli dcron tzdata; do
           echo "ERROR Could not install the AWS CLI. Trying again in 30 seconds."
           sleep 30
         done
@@ -108,7 +111,8 @@ services:
 
         photos() {  # bucket, region
           echo "Syncing photos to cold storage ($$2)..."
-          aws s3 sync --no-progress /upload "s3://$$1/upload" --storage-class DEEP_ARCHIVE --region "$$2"
+          # Immich writes its own copies of the database to a .tmp file first
+          aws s3 sync --no-progress --exclude "*.tmp" /upload "s3://$$1/upload" --storage-class DEEP_ARCHIVE --region "$$2"
         }
 
         database() {  # bucket, region

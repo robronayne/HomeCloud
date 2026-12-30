@@ -80,7 +80,7 @@ tailscale:
   # What "tailscale ip -4" prints in the Tailscale pod. Your devices then open the services
   # at this address, where Traefik sees which device it is. At gateway.clusterIP every
   # device looks the same. Empty turns that off, and they use gateway.clusterIP again.
-  address: ""
+  address: "100.93.219.32"
 
 # ==============================================================================
 # GATEWAY

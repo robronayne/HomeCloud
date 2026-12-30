@@ -201,7 +201,7 @@ Three never update by themselves, because a new version can break something that
 |---|---|---|---|
 | Gluetun | `v3.41.3` | `v3.41.4` does not connect to ProtonVPN | A newer version works in the cluster |
 | Calibre | `v9.15.0` | From 9.16 on, a better copy of a book is saved as `_EPUB`, which nothing opens | [The bug](https://github.com/pennydreadful/bookshelf/issues/198) is closed, and the VM has the Bookshelf version that fixes it |
-| Immich's PostgreSQL | `14-vectorchord0.4.3` | It holds everything Immich knows about your photos, and each Immich version supports only some versions of it | Immich's own `docker-compose.yml` uses a newer one |
+| Immich's PostgreSQL | `14-vectorchord0.4.3` | It holds everything Immich knows about your photos, and each Immich version supports only some versions of it | Before Immich 5, which deprecates versions below 18. Immich 4 recommends 19, but still works with 14 |
 
 **Gluetun**
 
@@ -247,7 +247,7 @@ If it prints anything, put the old version back.
    ```
 
 4. **If the first number stays 14**, copy the whole `image` line, including `@sha256`, to our file. Push it to `main`, and run `sudo systemctl start homecloud-update`. Immich rebuilds its search index on the first start, which can take a few minutes: `docker logs -f immich_server`
-5. **If the first number changes**, such as 14 to 17, the new one cannot open the old files. Follow Immich's [backup and restore guide](https://docs.immich.app/administration/backup-and-restore) with the copy from step 3, and move the old `/srv/homecloud/photos/postgres` aside instead of deleting it. Change `postgres:14-alpine` of `db-backup`, in the same file, to the same number
+5. **If the first number changes**, such as 14 to 19, use the image that ends in `-upgrade`, which moves the old files over. Follow the [PostgreSQL steps](https://immich.app/blog/v4-migration) in Immich's guide. It keeps the old database in `14.bak`. Change `postgres:14-alpine` of `db-backup`, in the same file, to the same number
 
 ## Size of the VM
 
