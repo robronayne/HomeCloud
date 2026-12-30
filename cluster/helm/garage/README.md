@@ -1,6 +1,6 @@
 # Garage
 
-[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and every service's logs in the `loki` bucket. It runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
+[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and every service's logs in the `loki` bucket, both for 14 days. It runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
 
 SeaweedFS was also tested on a Pi with the scraper's S3 client:
 

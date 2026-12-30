@@ -8,7 +8,7 @@ scrapers ──► Garage bucket argo-logs ──► importer ──────
              (the original files)        (every 5 min)
 ```
 
-[Fluent Bit](../fluent-bit/README.md) sends the logs of each service. The scrapers save theirs as files instead, which Loki cannot read from a bucket, so the `importer` container in the same pod copies in each new file. The files in Garage are never changed.
+[Fluent Bit](../fluent-bit/README.md) sends the logs of each service. The scrapers save theirs as files instead, which Loki cannot read from a bucket, so the `importer` container in the same pod copies in each new file. Garage deletes them after 14 days.
 
 ## Installation
 
@@ -66,11 +66,28 @@ Anything that runs in the cluster and writes to its console is already included.
 
 Logs are kept in the `loki` bucket in Garage, on the SSD, and deleted after 14 days. New lines wait on the node's microSD card for up to about 2 hours first. If you uninstall the chart, install it again and the logs in Garage are still there.
 
-The scrapers' original files, in the `argo-logs` bucket, are never deleted. Only searching them in Grafana is limited to 14 days.
+The scrapers' original files, in the `argo-logs` bucket, are deleted after 14 days too. Garage does that once a day. The importer container tells it to each time the pod starts.
+
+`retention` in [`values.yaml`](./values.yaml) sets both.
+
+### What Keeps Logs From Filling a Disk
+
+| Where | Limit |
+|---|---|
+| Loki | 14 days, and 10 GB in total |
+| One service that floods its log | 512 KB a second. The rest waits in Fluent Bit |
+| Scraper files in Garage | 14 days |
+| Each container on the Pis | 50 MB on the microSD card, then the oldest is replaced. The default of Kubernetes |
+| k3s, SSH, and the system on the Pis | In memory only, gone after a restart |
+| Each container on the VM | 30 MB |
+| The system log of the VM | 200 MB |
+| Pi-hole | 5 days of queries in its log, 30 days in its database |
+
+You get an [alert](../ntfy/README.md) if something floods the logs, if old logs are not being deleted, or if any disk is over 85% full.
 
 ### Is 14 Days Right?
 
-Space is not the limit. All services together write about 10 MB of logs a day before compression, so 14 days take well under 200 MB of the 222 GB free on the SSD. Even a year would fit in the bucket's 10 GB cap. To keep more, change `retention` in [`values.yaml`](./values.yaml). It cannot bring back what is already deleted.
+Space is not the limit. All services together write about 25 MB of logs a day before compression, so 14 days take well under 400 MB of the 222 GB free on the SSD. Even a year would fit in the bucket's 10 GB cap. To keep more, change `retention` in [`values.yaml`](./values.yaml). It cannot bring back what is already deleted.
 
 To see the real size:
 

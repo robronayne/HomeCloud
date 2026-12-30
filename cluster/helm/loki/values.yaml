@@ -18,8 +18,8 @@ image:
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-# Logs from every service are deleted after this long. The scrapers' own files in the
-# importer bucket below are never deleted.
+# Logs are deleted after this long, and so are the scrapers' own files in the importer
+# bucket below. In days, such as 14d.
 retention: 14d
 
 # Loki keeps its data in Garage, on the SSD

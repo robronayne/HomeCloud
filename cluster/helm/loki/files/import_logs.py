@@ -1,4 +1,4 @@
-"""Copies new log files from a Garage bucket into Loki.
+"""Copies new log files from a Garage bucket into Loki, and has Garage delete old ones.
 
 Files are named <job>/<date>/<time>.log and hold one JSON object per line.
 """
@@ -23,6 +23,7 @@ ACCESS_KEY = os.environ["GARAGE_ACCESS_KEY"]
 SECRET_KEY = os.environ["GARAGE_SECRET_KEY"]
 LOKI_URL = os.environ["LOKI_URL"]
 INTERVAL = int(os.environ["INTERVAL_SECONDS"])
+RETENTION_DAYS = int(os.environ["FILE_RETENTION"].removesuffix("d"))
 STATE_FILE = os.environ["STATE_FILE"]
 
 S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
@@ -33,13 +34,13 @@ REPEAT_ON_START = timedelta(hours=2)
 FLUSH_IF_OLDER = timedelta(hours=1)
 
 
-def garage(method="GET", bucket=BUCKET, key="", params=None):
+def garage(method="GET", bucket=BUCKET, key="", params=None, body=b""):
     """Send a signed request (AWS Signature Version 4) and return the body."""
     host = urllib.parse.urlsplit(ENDPOINT).netloc
     path = urllib.parse.quote(f"/{bucket}/{key}" if key else f"/{bucket}")
     query = urllib.parse.urlencode(sorted((params or {}).items()), quote_via=urllib.parse.quote, safe="")
     now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    body_hash = hashlib.sha256(b"").hexdigest()
+    body_hash = hashlib.sha256(body).hexdigest()
     scope = f"{now[:8]}/{REGION}/s3/aws4_request"
     signed = "host;x-amz-content-sha256;x-amz-date"
     request = (f"{method}\n{path}\n{query}\nhost:{host}\nx-amz-content-sha256:{body_hash}\n"
@@ -55,26 +56,39 @@ def garage(method="GET", bucket=BUCKET, key="", params=None):
                          f"SignedHeaders={signed}, Signature={signature.hex()}",
     }
     url = f"{ENDPOINT}{path}" + (f"?{query}" if query else "")
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=30) as response:
+    request = urllib.request.Request(url, data=body or None, headers=headers, method=method)
+    with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
 
 
+def expire_files():
+    """Have Garage delete the scrapers' files after RETENTION_DAYS. It checks once a day."""
+    rule = ("<LifecycleConfiguration><Rule><ID>old-logs</ID><Status>Enabled</Status><Filter></Filter>"
+            f"<Expiration><Days>{RETENTION_DAYS}</Days></Expiration></Rule></LifecycleConfiguration>")
+    garage("PUT", params={"lifecycle": ""}, body=rule.encode())
+
+
 def prepare():
-    """Wait for Garage, and create the bucket Loki stores its data in if it is missing.
+    """Wait for Garage, create the bucket Loki stores its data in, and set when files expire.
 
     Runs before Loki, which stops if it cannot find its bucket.
     """
     while True:
         try:
             garage("HEAD", LOKI_BUCKET)
-            return
+            break
         except OSError as error:
             if getattr(error, "code", None) == 404:
                 garage("PUT", LOKI_BUCKET)
                 print(f"Created the bucket {LOKI_BUCKET}", flush=True)
-                return
+                break
             print(f"Waiting for Garage: {error}", flush=True)
             time.sleep(RETRY_SECONDS)
+    try:
+        expire_files()
+    except OSError as error:
+        # Loki works without it, and the next start tries again
+        print(f"Could not set when old files are deleted: {error}", flush=True)
 
 
 def list_files():

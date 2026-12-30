@@ -80,3 +80,39 @@ groups:
           title: "{{ $labels.service }} is not being backed up"
           message: "The last full backup was {{ $value | humanizeDuration }} ago. Check that the PC and the VM are on."
           resolved: "{{ $labels.service }} is backed up again"
+
+  - name: storage
+    interval: 5m
+    rules:
+      - alert: DiskAlmostFull
+        expr: |
+          label_replace(
+            100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"}) > 85,
+            "node", "$1", "instance", "(.*):.*")
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          title: "A disk of {{ $labels.node }} is almost full"
+          message: "{{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full."
+          resolved: "The disk of {{ $labels.node }} has space again"
+
+      # All services together normally send about 25 MB a day
+      - alert: LogFlood
+        expr: sum(increase(loki_distributor_bytes_received_total[6h])) > 500e6
+        labels:
+          severity: warning
+        annotations:
+          title: "Something is flooding the logs"
+          message: "{{ $value | humanize }}B in 6 hours. The Logs dashboard in Grafana shows which service."
+          resolved: "The logs are back to normal"
+
+      - alert: OldLogsNotDeleted
+        expr: time() - max(loki_compactor_apply_retention_last_successful_run_timestamp_seconds > 0) > 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "Old logs are not being deleted"
+          message: "Loki has not removed logs older than 14 days for {{ $value | humanizeDuration }}. See Troubleshooting in its README."
+          resolved: "Old logs are being deleted again"
