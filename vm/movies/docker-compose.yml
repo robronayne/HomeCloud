@@ -21,7 +21,7 @@ services:
   # Emby - Media Server
   # ---------------------------------------------------------------------------
   emby:
-    image: emby/embyserver:4.9.3.0 # {"$imagepolicy": "flux-system:emby"}
+    image: emby/embyserver:4.10.3.0 # {"$imagepolicy": "flux-system:emby"}
     container_name: emby
     restart: unless-stopped
     environment:
