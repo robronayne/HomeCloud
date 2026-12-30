@@ -251,7 +251,7 @@ spec:
       chart: ./cluster/helm/ntfy
   values:
     image:
-      tag: v2.40.0 # {"$imagepolicy": "flux-system:ntfy:tag"}
+      tag: v2.41.0 # {"$imagepolicy": "flux-system:ntfy:tag"}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
