@@ -18,7 +18,6 @@ Uptime Kuma ──────────────────┴─► ntfy
 | A Pi is too hot | Over 75°C for 2 minutes | Every hour |
 | A certificate did not renew | Under 21 days left. They normally renew at 30 | Every 3 days |
 | Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | Every hour, or every 3 days for a warning |
-| Kyverno refuses a deployment | Right away | Every 3 days |
 | Falco, Cilium or Kyverno is not running | 20 minutes | Every 3 days |
 | A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | Every 3 days |
 | Something floods the logs | Over 500 MB in 6 hours | Every 3 days |

@@ -99,23 +99,6 @@ groups:
           message: "Open the Security dashboard in Grafana to see which program and container did it. If that was not you, or an update you made, look into it."
           resolved: "It has stopped on {{ $labels.instance }}: {{ $labels.rule_name }}"
 
-      # Flux tries again every few minutes, so this lasts until the chart is fixed
-      - alert: DeployRefused
-        expr: |
-          sum by (policy_name, resource_kind, resource_namespace) (
-            increase(kyverno_validating_policy_results_total{execution_cause="admission_request", policy_validation_mode="Deny", result="fail"}[15m])
-          ) > 0
-          or sum by (policy_name, resource_kind, resource_namespace) (
-            kyverno_validating_policy_results_total{execution_cause="admission_request", policy_validation_mode="Deny", result="fail"}
-            unless kyverno_validating_policy_results_total offset 15m
-          ) > 0
-        labels:
-          severity: warning
-        annotations:
-          title: "Kyverno refused a {{ $labels.resource_kind }} in {{ $labels.resource_namespace }}"
-          message: "It breaks the rule {{ $labels.policy_name }}. Run \"flux get helmreleases -A\" to see the reason."
-          resolved: "Nothing is refused in {{ $labels.resource_namespace }} anymore"
-
       - alert: SecurityServiceDown
         expr: |
           label_replace(
@@ -129,7 +112,7 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.what }} is not running everywhere"
-          message: "It has been missing on {{ $value }} of the Pis for 20 minutes. Everything else keeps working without it. See its README."
+          message: "It has been missing on {{ $value }} of the Pis for 20 minutes. If it is Cilium, new pods may not start on those Pis. See its README."
           resolved: "{{ $labels.what }} is running again"
 
   - name: storage
