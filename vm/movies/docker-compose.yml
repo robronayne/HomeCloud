@@ -42,7 +42,7 @@ services:
   # Ombi - Request Manager (Emby-compatible alternative to Jellyseerr)
   # ---------------------------------------------------------------------------
   ombi:
-    image: ghcr.io/linuxserver/ombi:4.53.4 # {"$imagepolicy": "flux-system:ombi"}
+    image: ghcr.io/linuxserver/ombi:4.53.10 # {"$imagepolicy": "flux-system:ombi"}
     container_name: ombi
     restart: unless-stopped
     environment:
@@ -60,7 +60,7 @@ services:
   # Sonarr - TV Show Library Manager
   # ---------------------------------------------------------------------------
   sonarr:
-    image: ghcr.io/linuxserver/sonarr:4.0.16 # {"$imagepolicy": "flux-system:sonarr"}
+    image: ghcr.io/linuxserver/sonarr:4.0.20 # {"$imagepolicy": "flux-system:sonarr"}
     container_name: sonarr
     restart: unless-stopped
     environment:
@@ -80,7 +80,7 @@ services:
   # Radarr - Movie Library Manager
   # ---------------------------------------------------------------------------
   radarr:
-    image: ghcr.io/linuxserver/radarr:6.0.4 # {"$imagepolicy": "flux-system:radarr"}
+    image: ghcr.io/linuxserver/radarr:6.4.4 # {"$imagepolicy": "flux-system:radarr"}
     container_name: radarr
     restart: unless-stopped
     environment:
@@ -203,7 +203,7 @@ services:
   # Prowlarr - Indexer/Source Manager (all traffic through the VPN)
   # ---------------------------------------------------------------------------
   prowlarr:
-    image: ghcr.io/linuxserver/prowlarr:2.3.0 # {"$imagepolicy": "flux-system:prowlarr"}
+    image: ghcr.io/linuxserver/prowlarr:2.7.0 # {"$imagepolicy": "flux-system:prowlarr"}
     container_name: prowlarr
     restart: unless-stopped
     network_mode: "service:gluetun"
