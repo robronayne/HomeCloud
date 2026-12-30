@@ -70,6 +70,29 @@ HomeCloud/
 └──────────────────────────────┘    └──────────────────────────────────────────────────────────────┘
 ```
 
+## Hardware
+
+### Windows PC
+
+| Part | Spec |
+|------|------|
+| Model | Beelink (AZW) EQ mini PC |
+| CPU | AMD Ryzen 5 PRO 5650U, 6 cores and 12 threads |
+| Graphics | AMD Radeon, built into the CPU |
+| Memory | 16 GB DDR4 (2 × 8 GB). [4 GB is kept for graphics](vm/README.md#more-memory) |
+| Storage | 512 GB NVMe SSD, and a 26 TB Seagate Expansion USB drive for media |
+| OS | Windows 11 Pro |
+
+### Raspberry Pis
+
+All five are a Raspberry Pi 4 Model B with 4 cores at 1.8 GHz, running 64-bit Debian 13.
+
+| Host | Memory | Storage |
+|------|--------|---------|
+| `master` | 8 GB | 32 GB microSD, and a 256 GB HP S750 SSD over USB |
+| `worker1`–`worker3` | 8 GB each | 32 GB microSD each |
+| `postgres` | 4 GB | 256 GB microSD |
+
 ## Services
 
 ### WSL VM
