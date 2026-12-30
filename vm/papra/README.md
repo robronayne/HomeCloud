@@ -42,7 +42,7 @@ Every night at 02:30, the documents and their database go to [Glacier Deep Archi
 - **You get an alert** when it fails, or has not worked for 36 hours. Its log is in Grafana, under **VM - Health**
 - **The latest archive is also on the VM**, in `/srv/homecloud/papra/backup`
 
-To back up now: `docker restart papra_backup`
+To back up now: `docker restart papra_backup`. To replace its AWS key: the [runbook](../../runbooks/aws-keys.md#photos-and-documents)
 
 ### Restoring
 

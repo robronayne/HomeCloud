@@ -204,6 +204,8 @@ Before adding new deployments with persistent storage:
 
 ### Backing Up the Apps
 
+[Vaultwarden](./vaultwarden/README.md#backups) is backed up every night. The apps are not.
+
 The SSD holds the only copy of the apps' data, and nothing is backed up on a schedule. This stops the apps, so that no file changes halfway, copies everything to your computer, and starts them again:
 
 ```bash
@@ -283,7 +285,7 @@ helm upgrade --install garage ./helm/garage -n storage --create-namespace
 
 This deploys:
 - Garage object storage with the `argo-logs` bucket
-- The access keys, in the `storage`, `argo`, and `monitoring` namespaces
+- The access keys, in the `storage`, `argo`, `monitoring`, and `vault` namespaces
 
 Then deploy Loki, which keeps its logs in Garage, and Fluent Bit, which sends them:
 
@@ -304,7 +306,7 @@ Tailscale, the `homecloud.internal` names, and HTTPS with cert-manager. Vaultwar
 
 #### 8. Deploy Vaultwarden and Cluster Secrets
 
-Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md).
+Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md). To bring back the passwords of an earlier cluster, follow [Getting the Passwords Back](../../runbooks/vaultwarden-restore.md) in between.
 
 #### 9. Deploy Pi-hole
 

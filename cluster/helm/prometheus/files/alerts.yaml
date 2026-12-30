@@ -132,9 +132,32 @@ groups:
           message: "Its {{ $labels.part }} could not be created. Run: kubectl describe homeservice -n {{ $labels.namespace }} {{ $labels.name }}"
           resolved: "{{ $labels.name }} is set up"
 
-  # Reported by the backup jobs on the WSL VM, in docker-compose.yml of vm/photos/docker and vm/papra
+  # Reported by the backup jobs on the WSL VM, in docker-compose.yml of vm/photos/docker and
+  # vm/papra. Vaultwarden's is a CronJob, so the first three rules make the same metrics from
+  # what Kubernetes knows about it
   - name: backups
     rules:
+      - record: homecloud_backup_last_run_timestamp_seconds
+        expr: max(kube_cronjob_status_last_schedule_time{namespace="vault", cronjob="vaultwarden-backup"})
+        labels:
+          backup: Vaultwarden backup
+
+      - record: homecloud_backup_last_success_timestamp_seconds
+        expr: max(kube_cronjob_status_last_successful_time{namespace="vault", cronjob="vaultwarden-backup"})
+        labels:
+          backup: Vaultwarden backup
+
+      # 0 if a job failed that started after the last one that worked, or if none ever worked
+      - record: homecloud_backup_success
+        expr: |
+          max(kube_cronjob_status_last_successful_time{namespace="vault", cronjob="vaultwarden-backup"})
+            >= bool max(kube_job_status_start_time{namespace="vault", job_name=~"vaultwarden-backup-.*"}
+              and on (namespace, job_name) kube_job_failed{condition="true"} == 1)
+          or 0 * max(kube_job_failed{namespace="vault", job_name=~"vaultwarden-backup-.*", condition="true"} == 1)
+          or 1 + 0 * max(kube_cronjob_status_last_successful_time{namespace="vault", cronjob="vaultwarden-backup"})
+        labels:
+          backup: Vaultwarden backup
+
       - alert: BackupFailed
         expr: homecloud_backup_success == 0
         for: 2m
@@ -142,7 +165,7 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.backup }} failed"
-          message: "It tries again tonight. To see why, open VM - Health in Grafana and read the Backup Log."
+          message: "It tries again tonight. To see why, open VM - Health in Grafana and read the Backup Log.{{ if eq $labels.backup \"Vaultwarden backup\" }} To try now: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/vaultwarden/README.md#backups{{ end }}"
           resolved: "{{ $labels.backup }} works again"
 
       # Also when the PC is off, since then nothing reports a failure
@@ -155,7 +178,7 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.service }} is not being backed up"
-          message: "The last full backup was {{ $value | humanizeDuration }} ago. Check that the PC and the VM are on."
+          message: "The last full backup was {{ $value | humanizeDuration }} ago. {{ if eq $labels.service \"Vaultwarden\" }}Run: kubectl get cronjobs,jobs,pods -n vault{{ else }}Check that the PC and the VM are on.{{ end }}"
           resolved: "{{ $labels.service }} is backed up again"
 
   # Reported by homecloud-update on the WSL VM, in vm/ansible/roles/updates

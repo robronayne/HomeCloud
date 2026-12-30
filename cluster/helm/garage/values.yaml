@@ -30,6 +30,7 @@ credentials:
   copyToNamespaces:
     - argo
     - monitoring
+    - vault
 
 # ==============================================================================
 # STORAGE

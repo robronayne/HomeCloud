@@ -44,6 +44,11 @@ policies:
       # The scrapers save their logs
       - namespace: argo
         ports: [3900]
+      # The nightly backup of Vaultwarden
+      - namespace: vault
+        labels:
+          app.kubernetes.io/name: vaultwarden-backup
+        ports: [3900]
       - namespace: monitoring
         labels:
           app.kubernetes.io/name: prometheus

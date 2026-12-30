@@ -16,7 +16,7 @@ It runs on top of the network that comes with k3s and does not replace it. Pods 
 | Service | Who can connect |
 |---|---|
 | Vaultwarden | Traefik, Cluster Secrets |
-| Garage | Traefik, Loki, Prometheus, and the scrapers |
+| Garage | Traefik, Loki, Prometheus, the scrapers, and the Vaultwarden backup |
 | Portainer | Traefik |
 | Loki, Prometheus | Traefik, and the `monitoring` namespace |
 | Alertmanager | The `monitoring` namespace |

@@ -75,3 +75,25 @@ output "cost_estimate" {
     includes           = "Photos + PostgreSQL database"
   }
 }
+
+# -----------------------------------------------------------------------------
+# Vaultwarden Backup - see cluster/helm/vaultwarden/README.md
+# -----------------------------------------------------------------------------
+output "vault_backup_buckets" {
+  description = "For backup.aws.targets in cluster/helm/vaultwarden/values.yaml"
+  value = {
+    (var.primary_region) = aws_s3_bucket.vault_1.id
+    (var.backup_region)  = aws_s3_bucket.vault_2.id
+  }
+}
+
+output "vault_backup_access_key_id" {
+  description = "Username of the aws-vaultwarden-backup item in Vaultwarden"
+  value       = aws_iam_access_key.vault_backup.id
+}
+
+output "vault_backup_secret_access_key" {
+  description = "Password of the aws-vaultwarden-backup item in Vaultwarden"
+  value       = aws_iam_access_key.vault_backup.secret
+  sensitive   = true
+}

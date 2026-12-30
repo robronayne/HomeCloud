@@ -203,5 +203,5 @@
       }
     }
   ],
-  "description": "Runs every night at 2 am, and when the VM starts. \"Last Worked\" is how long ago"
+  "description": "Run every night between 1:30 and 2:30 am. Vaultwarden's runs in the cluster, the others also when the VM starts. \"Last Worked\" is how long ago"
 }

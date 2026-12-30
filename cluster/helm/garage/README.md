@@ -1,6 +1,6 @@
 # Garage
 
-[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and every service's logs in the `loki` bucket, both for 14 days. It runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
+[Garage](https://garagehq.deuxfleurs.fr/) is the S3-compatible object store for the cluster. It holds the scraper logs in the `argo-logs` bucket and every service's logs in the `loki` bucket, both for 14 days. The `vault-backup` bucket has the last 90 [backups of Vaultwarden](../vaultwarden/README.md#backups), encrypted. It runs as one pod on the master, with its data on the SSD at `/mnt/ssd/garage`.
 
 SeaweedFS was also tested on a Pi with the scraper's S3 client:
 
@@ -14,7 +14,7 @@ There is one copy of the data and no web console.
 
 ## Install
 
-The SSD must be mounted and the `argo` and `monitoring` namespaces must exist, because the chart also writes the access keys there.
+The SSD must be mounted and the `argo`, `monitoring`, and `vault` namespaces must exist, because the chart also writes the access keys there.
 
 ```bash
 cd cluster
@@ -22,11 +22,11 @@ cd cluster
 helm upgrade --install garage ./helm/garage -n storage --create-namespace
 ```
 
-The `argo-logs` bucket is created on first start. [Loki](../loki/README.md#installation) creates its own. If `/mnt/ssd/garage` is missing the pod stays in `ContainerCreating` rather than writing to the SD card.
+The `argo-logs` bucket is created on first start. [Loki](../loki/README.md#installation) and the Vaultwarden backup create their own. If `/mnt/ssd/garage` is missing the pod stays in `ContainerCreating` rather than writing to the SD card.
 
 ## Credentials
 
-Access keys are generated on the first install and stored in the `garage-creds` secret in `storage`, `argo`, and `monitoring`. They are never written to a file in this repo. Upgrades and uninstalls keep them.
+Access keys are generated on the first install and stored in the `garage-creds` secret in `storage`, `argo`, `monitoring`, and `vault`. They are never written to a file in this repo. Upgrades and uninstalls keep them.
 
 ```bash
 export AWS_ACCESS_KEY_ID=$(kubectl get secret -n storage garage-creds -o jsonpath='{.data.accesskey}' | base64 -d)
@@ -70,7 +70,7 @@ kubectl exec -n storage deploy/garage -- /garage bucket info loki   # Up to 10 G
 | `image.tag` | `v2.6.0` | Garage version |
 | `config.region` | `us-east-1` | Region clients must sign for |
 | `config.bucket` | `argo-logs` | Bucket created on first start |
-| `credentials.copyToNamespaces` | `[argo, monitoring]` | Other namespaces that get the keys |
+| `credentials.copyToNamespaces` | `[argo, monitoring, vault]` | Other namespaces that get the keys |
 | `persistence.hostPath` | `/mnt/ssd/garage` | Data directory on the master |
 | `ingress.host` | `garage.homecloud.internal` | Name outside the cluster |
 

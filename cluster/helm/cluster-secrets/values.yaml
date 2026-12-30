@@ -93,6 +93,17 @@ secrets:
         item: tailscale-auth-key
         field: password
 
+  # Can only add backups, not read or delete them. Its reminder is under credentials below
+  - name: vaultwarden-backup-aws
+    namespace: vault
+    data:
+      accesskey:
+        item: aws-vaultwarden-backup
+        field: username
+      secretkey:
+        item: aws-vaultwarden-backup
+        field: password
+
   - name: dockerhub
     namespace: argo
     type: kubernetes.io/dockerconfigjson
@@ -120,6 +131,55 @@ credentials:
     lifetime: 365d
     help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard"
     runbook: runbooks/vpn-keys.md#vm
+
+  # Here and not next to the secret, because homecloud-operator is kept out of the vault
+  # namespace. Nothing needs a restart: each backup reads the key again
+  - name: aws-vaultwarden-backup
+    namespace: monitoring
+    displayName: AWS key of the Vaultwarden backup
+    vaultItem: aws-vaultwarden-backup
+    lifetime: 365d
+    help: It does not stop working, but a key should not stay the same for years.
+    runbook: runbooks/aws-keys.md#vaultwarden
+
+  # Chores with a date and no vault item. After doing one, set its next date here
+  - name: aws-photos-backup
+    namespace: monitoring
+    displayName: AWS key of the photo and document backups
+    expires: "2027-01-24"
+    help: It does not stop working, but a key should not stay the same for years.
+    runbook: runbooks/aws-keys.md#photos-and-documents
+
+  - name: kubernetes-certificate
+    namespace: monitoring
+    displayName: Kubernetes login of your Mac
+    expires: "2027-12-27"
+    help: Without it kubectl stops working on your Mac.
+    runbook: runbooks/kubernetes-certificates.md
+
+  - name: tailscale-sign-in
+    namespace: monitoring
+    displayName: Tailscale sign-in of the Windows device
+    expires: "2027-06-27"
+    remindBefore: 14d
+    help: Without it that device loses every service until it signs in again.
+    runbook: runbooks/tailscale.md
+
+  - name: manual-updates
+    namespace: monitoring
+    displayName: 3-month check of what nothing updates
+    expires: "2027-03-30"
+    remindBefore: 7d
+    help: Flux, the security services and the locked versions fall behind without it.
+    runbook: runbooks/manual-updates.md
+
+  - name: restore-drill
+    namespace: monitoring
+    displayName: half-year proof that the backups can be restored
+    expires: "2027-06-30"
+    remindBefore: 14d
+    help: Restore one of each, and write down how long it took.
+    runbook: runbooks/restore-drill.md
 
 # ==============================================================================
 # METADATA
