@@ -18,7 +18,8 @@ vm/
 │   ├── group_vars/all.yaml     # Every setting, with the reason for it
 │   ├── group_vars/wsl.yaml     # Versions of the containers that Ansible sets up
 │   ├── playbooks/site.yaml     # The whole VM, in order
-│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy, monitoring, updates
+│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy, monitoring, heartbeat, patching, updates.
+│                               # The backup role is in ../backups
 │
 ├── photos/                     # Photos and videos
 │   ├── terraform/              # AWS S3 cold storage infrastructure
@@ -105,9 +106,9 @@ Windows PC
 |---|---|---|
 | `/srv/homecloud/<stack>/<service>` | Settings and databases | Gitea. Immich's database by Glacier |
 | `/srv/homecloud/papra` | Documents | Glacier Deep Archive, two regions |
-| `/srv/homecloud/actual` | Budgets | **Not backed up yet** |
+| `/srv/homecloud/actual` | Budgets | [AWS S3](../backups/README.md), two regions |
 | `/opt/homecloud/stacks/<stack>` | `docker-compose.yml` and `.env` | Gitea |
-| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | Not backed up, save them in Vaultwarden. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
+| `/etc/homecloud` | Generated passwords, root only: the `admin` of Readarr and Calibre-Web, and Gitea's. Only Gitea's is made again on a rebuild | [AWS S3](../backups/README.md), encrypted. To see them: `sudo sh -c 'tail -n +1 /etc/homecloud/*-admin.password'` |
 | `/mnt/media/immich` | Photos | Glacier Deep Archive, two regions |
 | `/mnt/media/movies`, `tv`, `downloads`, `books` | Media | Not backed up, replaceable |
 
@@ -171,13 +172,13 @@ Edit a compose file here in the repository, then redeploy, from this PC or [anot
 
 New versions install themselves, in two steps:
 
-1. [Flux](../cluster/flux/README.md#image-updates), in the cluster, looks for new versions every 6 hours and writes them into the compose files on `main`
+1. [Flux](../cluster/flux/README.md#image-updates), in the cluster, looks for new versions every 6 hours. Once one is 3 days old, it goes into the compose files on `main`
 2. At 04:00 the VM deploys what changed in `vm/` on `main`. That includes your own changes, so there is no need to deploy them by hand unless you are in a hurry
 
 Before it changes anything, it commits every setting to Gitea. Afterwards it checks that every container still runs. If not, you get a notification.
 
 - **Minor and patch versions are automatic.** Major ones are not. To allow one, read its release notes, then change its `range` in [`vm-images.yaml`](../cluster/flux/images/vm-images.yaml)
-- **It only touches the containers, monitoring, and itself.** Changes to Docker, Tailscale or the disks still need [a deployment by hand](#managing-the-vm-from-another-computer), since they can stop everything
+- **It only touches the containers, monitoring, backups, the heartbeat, and itself.** Changes to Docker, Tailscale or the disks still need [a deployment by hand](#managing-the-vm-from-another-computer), since they can stop everything
 - **To pause new versions**, set `suspend: true` on `vm-images` in [`automation.yaml`](../cluster/flux/images/automation.yaml)
 
 ```bash
@@ -185,10 +186,39 @@ sudo systemctl start homecloud-update     # do not wait for 04:00
 journalctl -u homecloud-update -n 50      # what it did
 ```
 
+**Ubuntu and Docker** update on the first Sunday of each month at 5:00, two hours after the Pis. The containers stop for a minute if Docker has a new version. See [Monthly Patching](../runbooks/monthly-patching.md). **WSL**, with its kernel, updates when the PC starts, at most once every 4 weeks.
+
+```bash
+sudo systemctl start homecloud-patch      # do not wait for Sunday
+journalctl -u homecloud-patch -n 50       # what it did
+```
+
+### Heartbeat
+
+When the whole cluster is down, it cannot send you an alert. So it sends the VM a sign of life every 5 minutes, all the way from Prometheus. After 15 minutes without one, the VM sends a message to your phone itself, and again every 24 hours until the cluster is back. The other way around, the cluster watches the VM.
+
+```
+Prometheus ──► Alertmanager ──► Tailscale ──► VM :9095 ── silent for 15 minutes ──► ntfy.sh ──► your phone
+```
+
+**Set up your phone once**, or you will not get it:
+
+1. See the name of the topic, on the VM: `sudo cat /etc/homecloud/heartbeat-topic`
+2. In the ntfy app, choose **+**, enter that name, turn on **Use another server**, and enter `https://ntfy.sh`
+3. Test it, on the VM:
+
+   ```bash
+   sudo sh -c 'curl -d "It works" https://ntfy.sh/$(cat /etc/homecloud/heartbeat-topic)'
+   ```
+
+- **It uses the public ntfy.sh**, because the ntfy of the cluster is down at that moment. Whoever knows the name of the topic can read the messages, so it is as long as a password. They only say that the cluster is silent, or back
+- **If the VM or the PC is off as well**, or the internet at home is down, no message comes
+- **To see the last sign of life**: `curl http://vm:9095`. If the VM does not hear the cluster, you get an alert from the cluster
+
 ### Undo an Update
 
 1. Find what broke: `journalctl -u homecloud-update`, then `docker logs <name>`
-2. On GitHub, revert the commit by "Flux" that raised the version
+2. On GitHub, revert the commit "chore(images)" that raised the version
 3. Skip that version in its `range` in `vm-images.yaml`, such as `'^4.0.16, !=4.0.20'`, or Flux installs it again
 4. Most of these services upgrade their database on the first start of a new version, and cannot read it after going back. [Restore the database](#backups) from the commit named "Before deploying"
 5. Run `sudo systemctl start homecloud-update`
@@ -385,10 +415,10 @@ Every settings file and settings database is committed to a private repository o
 | `databases/` | The SQLite databases of Emby, Ombi, the Arr services and Calibre-Web, as SQL text. Most of their settings are in there |
 
 - **A night without changes gets no commit.** The services note the time of every task they run, so a night where only those times changed counts as one.
-- **The repository is on the same disk as what it tracks**, the PC's C: drive. It undoes a bad change or a bad upgrade. It does not survive the loss of that disk. For that, add a push mirror in Gitea, under the repository's **Settings → Mirror Settings**, to a private repository somewhere else.
-- **It holds secrets**, such as API keys and the Immich `.env`, exactly as the files do. It is private. Give any mirror the same care.
-- **Papra and Actual are not in it.** Papra has [its own backup](papra/README.md#backups). Nothing backs up the budgets yet.
-- **Immich is not in it.** Its sidecars dump the database every day at 02:00, and send the dump and the photos to Glacier in two regions.
+- **The repository is on the same disk as what it tracks**, the PC's C: drive. It undoes a bad change or a bad upgrade. For the loss of that disk, the whole history also goes to AWS at 1:10 each night, encrypted, see [Backups of the Machines](../backups/README.md).
+- **It holds secrets**, such as API keys and the Immich `.env`, exactly as the files do. It is private. Do not mirror it to another Git server, where it would not be encrypted.
+- **Papra and Actual are not in it.** Papra has [its own backup](papra/README.md#backups), and the budgets go [to AWS](../backups/README.md).
+- **Immich is not in it.** Its sidecars dump the database every day at 02:00, and send the dump and the photos to Glacier in two regions. Once a month the dump is [restored into an empty database](../backups/README.md#restore-tests), to prove that it works.
 - **Commit by hand** before you change something: `sudo homecloud-config-history "Before upgrading Sonarr"`
 
 The Gitea login is `homecloud`, with the password in `/etc/homecloud/gitea-admin.password`.

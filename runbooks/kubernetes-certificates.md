@@ -2,7 +2,7 @@
 
 For the alert **The Kubernetes login of your Mac is about to expire**, or when `kubectl` says `certificate has expired`. It takes about 5 minutes.
 
-The certificates last a year. k3s renews its own when it restarts within about 3 months of the end, so a Pi that restarts now and then takes care of itself. **The copy on your Mac is never renewed**, only replaced.
+The certificates last a year. k3s renews its own when it restarts within about 3 months of the end, and the [monthly patching](./monthly-patching.md) restarts every Pi, so those take care of themselves. **The copy on your Mac is never renewed**, only replaced.
 
 ## 1. Look at the Dates
 
@@ -23,7 +23,7 @@ done
 
 ## 2. Renew Them on the Pis
 
-Only if one has less than 3 months left. Restart one Pi at a time. Running services keep running, but the first command stops `kubectl` for about a minute:
+Only if one has less than 3 months left, which means that the patching has not run for a while. Restart one Pi at a time. Running services keep running, but the first command stops `kubectl` for about a minute:
 
 ```bash
 ssh master 'sudo systemctl restart k3s'
@@ -51,7 +51,7 @@ rm /tmp/k3sconfig
 
 If you keep other clusters in `~/.kube/config`, skip its line and copy only the new login into it.
 
-**Do not use `deploy_kubernetes.yaml` only for this.** It fetches the login too, but also runs the k3s installer, which moves the cluster to the newest version.
+`ansible-playbook playbooks/deploy_kubernetes.yaml`, in `cluster/ansible`, does the same for `~/.kube/k3sconfig`, and keeps the server address that is in it.
 
 ## 4. Set the Next Date
 

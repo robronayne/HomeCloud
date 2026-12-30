@@ -28,6 +28,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Kyverno Chart](./kyverno/README.md)** - Refuses deployments that break a rule
 - **[Cilium Chart](./cilium/README.md)** - Shows which services talk to each other
 - **[Falco Chart](./falco/README.md)** - Warns about signs of a break-in
+- **[Patching Chart](./patching/README.md)** - Updates the Pis every month, one at a time
 
 ## Quick Links
 
@@ -198,26 +199,15 @@ Before adding new deployments with persistent storage:
 3. Choose appropriate storage class:
    - Use `local-path` for general workloads (dynamic provisioning)
    - Use a folder on the SSD for large files, or data you cannot lose. Add it to the [s3_storage role](../ansible/roles/s3_storage/tasks/main.yaml), and tie the pod to the master as [Syncthing](./syncthing/values.yaml) does
-4. Avoid images over about 1 GB on the master. Unpacking one can overload its microSD card, which also holds the cluster's own database, and restart Kubernetes
+4. Avoid images over about 1 GB. Unpacking one can keep the disk busy for minutes
 5. Give each image a version and each container a memory limit. [Kyverno](./kyverno/README.md#the-rules) refuses some of what is missing, and reports the rest
 6. Request only what the service needs, and do not tie it to the master unless it uses the SSD
 
 ### Backing Up the Apps
 
-[Vaultwarden](./vaultwarden/README.md#backups) is backed up every night. The apps are not.
+The files of FileBrowser and Syncthing go to AWS every night, encrypted, together with the database of Kubernetes. See [Backups](../../backups/README.md), also for [getting them back](../../backups/README.md#filebrowser-and-syncthing). [Vaultwarden](./vaultwarden/README.md#backups) has its own backup.
 
-The SSD holds the only copy of the apps' data, and nothing is backed up on a schedule. This stops the apps, so that no file changes halfway, copies everything to your computer, and starts them again:
-
-```bash
-kubectl scale -n apps deploy --all --replicas=0
-kubectl wait -n apps --for=delete pod --all --timeout=2m
-(umask 077; mkdir -p ~/homecloud-backups
-rsync -a --delete --exclude=/garage --exclude=/lost+found --rsync-path="sudo rsync" \
-  master:/mnt/ssd/ ~/homecloud-backups/)
-kubectl scale -n apps deploy --all --replicas=1
-```
-
-Run it again to copy only what changed. The copy is not encrypted, so keep it on an encrypted disk.
+**A new app with a folder on the SSD** is not in it by itself. Add a line for it to `backup_jobs` in [`host_vars/master.yaml`](../ansible/host_vars/master.yaml), and run `deploy_backups.yaml`.
 
 ## Installation
 
