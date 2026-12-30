@@ -2,7 +2,7 @@ apiVersion: v2
 name: fluent-bit
 description: Sends the logs of every pod and Pi to Loki
 type: application
-version: 0.2.1
+version: 0.2.2
 appVersion: "5.2.2"
 keywords:
   - logs

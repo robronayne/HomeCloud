@@ -1,0 +1,107 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Empty names are pods without a Deployment, or machines outside the cluster. The README of the cilium chart shows how to find out more.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Times"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 10,
+    "w": 12,
+    "x": 12,
+    "y": 12
+  },
+  "id": 9,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "Times",
+        "desc": true
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "round(sum by (source, destination, action) (increase(hubble_policy_verdicts_total{action=~\"audit|dropped\"}[$__range]) > 0 or (hubble_policy_verdicts_total{action=~\"audit|dropped\"} unless hubble_policy_verdicts_total{action=~\"audit|dropped\"} offset $__range)))",
+      "refId": "A",
+      "instant": true,
+      "format": "table"
+    }
+  ],
+  "title": "Connections No Rule Allows",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "source": "From",
+          "destination": "To",
+          "action": "Result",
+          "Value #A": "Times"
+        },
+        "indexByName": {
+          "source": 0,
+          "destination": 1,
+          "action": 2,
+          "Value #A": 3
+        }
+      }
+    }
+  ]
+}

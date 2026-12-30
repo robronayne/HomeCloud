@@ -1,7 +1,9 @@
 # Helm
 *.tgz
 charts/
-Chart.lock
 
 # Temporary files
 *.tmp
+
+# Not a downloaded chart, but the source of Falco's kernel module
+!falco/files/driver.tgz

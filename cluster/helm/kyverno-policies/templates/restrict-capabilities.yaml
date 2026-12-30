@@ -1,0 +1,24 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-capabilities
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: No powerful capabilities
+    policies.kyverno.io/description: >-
+      Some capabilities are enough to take over the Pi. Only harmless ones can be added.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "restrict-capabilities" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+    - name: allowed
+      expression: {{ index .Values.policies "restrict-capabilities" "allowed" | toJson | quote }}
+    - name: badCapabilities
+      expression: >-
+        variables.containers.map(c, c.?securityContext.?capabilities.?add.orValue([])
+        .filter(k, !(k in variables.allowed))).filter(l, l.size() > 0).map(l, l.join(', '))
+  validations:
+    - expression: variables.badCapabilities.size() == 0
+      messageExpression: >-
+        'These capabilities can take over the Pi: ' + variables.badCapabilities.join(', ')

@@ -1,0 +1,109 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "From the last check, every 6 hours. Audit rules only report it. Deny rules refuse the next change to it.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "custom": {
+        "align": "auto",
+        "cellOptions": {
+          "type": "auto"
+        },
+        "filterable": false
+      },
+      "mappings": [],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "text",
+            "value": null
+          }
+        ]
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Found"
+        },
+        "properties": [
+          {
+            "id": "custom.width",
+            "value": 100
+          }
+        ]
+      }
+    ]
+  },
+  "gridPos": {
+    "h": 10,
+    "w": 12,
+    "x": 0,
+    "y": 12
+  },
+  "id": 8,
+  "options": {
+    "cellHeight": "sm",
+    "footer": {
+      "show": false,
+      "reducer": [
+        "sum"
+      ],
+      "countRows": false,
+      "fields": ""
+    },
+    "showHeader": true,
+    "sortBy": [
+      {
+        "displayName": "Found",
+        "desc": true
+      }
+    ]
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "ceil(max by (policy_name, policy_validation_mode, resource_namespace, resource_kind) (increase(kyverno_validating_policy_results_total{execution_cause=\"background_scan\", result=\"fail\"}[7h]) > 0 or (kyverno_validating_policy_results_total{execution_cause=\"background_scan\", result=\"fail\"} unless kyverno_validating_policy_results_total{execution_cause=\"background_scan\", result=\"fail\"} offset 7h)))",
+      "refId": "A",
+      "instant": true,
+      "format": "table"
+    }
+  ],
+  "title": "Rules That Something Breaks",
+  "type": "table",
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "policy_name": "Rule",
+          "policy_validation_mode": "Action",
+          "resource_namespace": "Namespace",
+          "resource_kind": "Kind",
+          "Value #A": "Found"
+        },
+        "indexByName": {
+          "policy_name": 0,
+          "policy_validation_mode": 1,
+          "resource_namespace": 2,
+          "resource_kind": 3,
+          "Value #A": 4
+        }
+      }
+    }
+  ]
+}

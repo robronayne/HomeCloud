@@ -1,0 +1,17 @@
+# The source of the kernel module, and the script that builds it on each Pi
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-driver
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: falco
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: driver
+    app.kubernetes.io/part-of: security
+data:
+  load-driver.sh: |
+    {{- .Files.Get "files/load-driver.sh" | nindent 4 }}
+binaryData:
+  driver.tgz: {{ .Files.Get "files/driver.tgz" | b64enc }}

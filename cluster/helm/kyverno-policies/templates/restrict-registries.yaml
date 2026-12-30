@@ -1,0 +1,26 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-registries
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Only known image registries
+    policies.kyverno.io/description: >-
+      Catches a mistyped or unexpected source of images.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "restrict-registries" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+    - name: allowed
+      expression: {{ index .Values.policies "restrict-registries" "allowed" | toJson | quote }}
+    # An image without a registry, such as "nginx:1.29" or "grafana/loki:3.7.0", is from docker.io
+    - name: badImages
+      expression: >-
+        variables.containers.map(c, c.image).filter(i,
+          i.contains('/') && (i.split('/')[0].contains('.') || i.split('/')[0].contains(':') || i.split('/')[0] == 'localhost')
+          && !(i.split('/')[0] in variables.allowed))
+  validations:
+    - expression: variables.badImages.size() == 0
+      messageExpression: >-
+        'Add the registry to restrict-registries in cluster/helm/kyverno-policies/values.yaml if you trust it: ' + variables.badImages.join(', ')

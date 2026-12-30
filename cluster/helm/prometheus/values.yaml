@@ -213,6 +213,32 @@ config:
       metricsPath: /api/v2/metrics/prometheus
       keepMetrics: fluentbit_(input_(records|bytes)|output_(proc_records|proc_bytes|errors|retries|retries_failed|dropped_records))_total
 
+    # Cilium has two sets of metrics: about itself, and about the traffic it sees
+    - jobName: cilium
+      namespace: kube-system
+      podLabel: k8s-app=cilium
+      port: 9962
+      keepMetrics: cilium_(controllers_failing|endpoint_state|policy_endpoint_enforcement_status)
+
+    - jobName: hubble
+      namespace: kube-system
+      podLabel: k8s-app=cilium
+      port: 9965
+      keepMetrics: hubble_(flows_processed|policy_verdicts|drop)_total
+
+    - jobName: falco
+      namespace: falco
+      podLabel: app.kubernetes.io/name=falco
+      port: 8765
+      interval: 30s
+      keepMetrics: falcosecurity_(falco_rules_matches_total|falco_cpu_usage_ratio|falco_memory_rss_bytes|scap_n_evts_total|scap_n_drops_total)
+
+    - jobName: kyverno
+      namespace: kyverno
+      podLabel: app.kubernetes.io/part-of=kyverno
+      port: 8000
+      keepMetrics: kyverno_(validating_policy_results|admission_requests)_total
+
 # ==============================================================================
 # ALERTS
 # ==============================================================================

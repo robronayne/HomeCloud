@@ -1,0 +1,12 @@
+apiVersion: v2
+name: cilium-policies
+description: The rules for which pods can reach the sensitive services
+type: application
+version: 0.1.0
+keywords:
+  - cilium
+  - network-policy
+  - security
+maintainers:
+  - name: HomeCloud
+home: https://cilium.io/

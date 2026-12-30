@@ -80,3 +80,90 @@ groups:
           title: "{{ $labels.service }} is not being backed up"
           message: "The last full backup was {{ $value | humanizeDuration }} ago. Check that the PC and the VM are on."
           resolved: "{{ $labels.service }} is backed up again"
+
+  - name: security
+    rules:
+      # Falco counts what it sees by priority: 0 is the worst, 4 is a warning. A rule has no
+      # count until the first time it matches, which "increase" does not see.
+      - alert: SuspiciousActivity
+        expr: |
+          sum by (rule_name, priority, instance) (increase(falcosecurity_falco_rules_matches_total{priority=~"[0-4]"}[10m])) > 0
+          or sum by (rule_name, priority, instance) (
+            falcosecurity_falco_rules_matches_total{priority=~"[0-4]"}
+            unless falcosecurity_falco_rules_matches_total offset 10m
+          ) > 0
+        labels:
+          severity: '{{ if eq $labels.priority "4" }}warning{{ else }}critical{{ end }}'
+        annotations:
+          title: "Falco on {{ $labels.instance }}: {{ $labels.rule_name }}"
+          message: "Open the Security dashboard in Grafana to see which program and container did it. If that was not you, or an update you made, look into it."
+          resolved: "It has stopped on {{ $labels.instance }}: {{ $labels.rule_name }}"
+
+      # Flux tries again every few minutes, so this lasts until the chart is fixed
+      - alert: DeployRefused
+        expr: |
+          sum by (policy_name, resource_kind, resource_namespace) (
+            increase(kyverno_validating_policy_results_total{execution_cause="admission_request", policy_validation_mode="Deny", result="fail"}[15m])
+          ) > 0
+          or sum by (policy_name, resource_kind, resource_namespace) (
+            kyverno_validating_policy_results_total{execution_cause="admission_request", policy_validation_mode="Deny", result="fail"}
+            unless kyverno_validating_policy_results_total offset 15m
+          ) > 0
+        labels:
+          severity: warning
+        annotations:
+          title: "Kyverno refused a {{ $labels.resource_kind }} in {{ $labels.resource_namespace }}"
+          message: "It breaks the rule {{ $labels.policy_name }}. Run \"flux get helmreleases -A\" to see the reason."
+          resolved: "Nothing is refused in {{ $labels.resource_namespace }} anymore"
+
+      - alert: SecurityServiceDown
+        expr: |
+          label_replace(
+            kube_daemonset_status_desired_number_scheduled{daemonset=~"cilium|falco"} - kube_daemonset_status_number_ready > 0,
+            "what", "$1", "daemonset", "(.*)")
+          or label_replace(
+            kube_deployment_spec_replicas{deployment="kyverno-admission-controller"} - kube_deployment_status_replicas_available > 0,
+            "what", "kyverno", "", "")
+        for: 20m
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $labels.what }} is not running everywhere"
+          message: "It has been missing on {{ $value }} of the Pis for 20 minutes. Everything else keeps working without it. See its README."
+          resolved: "{{ $labels.what }} is running again"
+
+  - name: storage
+    interval: 5m
+    rules:
+      - alert: DiskAlmostFull
+        expr: |
+          label_replace(
+            100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/ssd|/mnt/media"}) > 85,
+            "node", "$1", "instance", "(.*):.*")
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          title: "A disk of {{ $labels.node }} is almost full"
+          message: "{{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full."
+          resolved: "The disk of {{ $labels.node }} has space again"
+
+      # All services together normally send about 25 MB a day
+      - alert: LogFlood
+        expr: sum(increase(loki_distributor_bytes_received_total[6h])) > 500e6
+        labels:
+          severity: warning
+        annotations:
+          title: "Something is flooding the logs"
+          message: "{{ $value | humanize }}B in 6 hours. The Logs dashboard in Grafana shows which service."
+          resolved: "The logs are back to normal"
+
+      - alert: OldLogsNotDeleted
+        expr: time() - max(loki_compactor_apply_retention_last_successful_run_timestamp_seconds > 0) > 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          title: "Old logs are not being deleted"
+          message: "Loki has not removed logs older than 14 days for {{ $value | humanizeDuration }}. See Troubleshooting in its README."
+          resolved: "Old logs are being deleted again"

@@ -87,6 +87,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_docker.yaml` | Installs Docker CE on all nodes |
 | `deploy_helm.yaml` | Installs Helm package manager on master node |
 | `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes |
+| `deploy_log_limits.yaml` | Sets how much each container on the Pis may log. Restarts k3s on one Pi at a time |
 | `deploy_node_exporter.yaml` | Installs Prometheus Node Exporter for metrics |
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
 | `deploy_postgres_exporter.yaml` | Installs PostgreSQL Exporter for Prometheus |
@@ -107,6 +108,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **helm**: Helm 3 installation
 - **k3s_master**: K3s master node setup
 - **k3s_worker**: K3s worker node configuration
+- **log_limits**: Size limit for the logs of each container on the Pis
 - **node_exporter**: Prometheus Node Exporter installation
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring

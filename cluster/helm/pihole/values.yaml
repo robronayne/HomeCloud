@@ -28,6 +28,9 @@ config:
     - 1.1.1.1
   # Days of query history to keep
   historyDays: 30
+  # Days of the detailed log to keep, about 21 MB a day before compression. It is inside the
+  # container, so it starts again with each new pod. The history above does not.
+  logDays: 8
   # Secret with the web page password, created by the cluster-secrets chart
   adminSecretName: pihole-admin
 

@@ -1,0 +1,187 @@
+# Settings for the official chart. All of them are listed at
+# https://github.com/falcosecurity/charts/tree/master/charts/falco
+falco:
+  # Do not change this alone. See "Updating" in the README.
+  image:
+    tag: "0.45.2"
+
+  tolerations:
+    - operator: Exists
+
+  # ==============================================================================
+  # DRIVER
+  # ==============================================================================
+  # Falco sees what programs do through a kernel module. Its other way, eBPF, needs a
+  # kernel built with BTF, which Raspberry Pi kernels are not:
+  # https://github.com/raspberrypi/linux/issues/6622
+  # The official image cannot build the module for these kernels either, so
+  # files/load-driver.sh does it.
+  driver:
+    kind: kmod
+    kmod:
+      bufSizePreset: 2 # 2 MB for each CPU
+    loader:
+      enabled: false
+  extra:
+    initContainers:
+      - name: load-driver
+        image: docker.io/falcosecurity/falco:0.45.2
+        command: [sh, /driver/load-driver.sh, 11.0.1+driver]
+        securityContext:
+          privileged: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            memory: 1Gi
+        volumeMounts:
+          - name: driver
+            mountPath: /driver
+            readOnly: true
+          - name: host
+            mountPath: /host
+  mounts:
+    volumes:
+      - name: driver
+        configMap:
+          name: falco-driver
+      - name: host
+        hostPath:
+          path: /
+
+  # The rules come with the image, so Falco also starts without internet
+  falcoctl:
+    artifact:
+      install:
+        enabled: false
+      follow:
+        enabled: false
+
+  # Adds the pod and container to each alert
+  collectors:
+    containerEngine:
+      engines:
+        docker: {enabled: false}
+        podman: {enabled: false}
+        containerd: {enabled: false}
+        lxc: {enabled: false}
+        libvirt_lxc: {enabled: false}
+        bpm: {enabled: false}
+        cri:
+          sockets: [/run/k3s/containerd/containerd.sock]
+
+  # ==============================================================================
+  # RULES
+  # ==============================================================================
+  # Added to the official ones, which are listed at
+  # https://falcosecurity.github.io/rules/overview/ (the ones marked "stable")
+  # A WARNING or worse is sent to your phone. A NOTICE is only in the logs.
+  customRules:
+    homecloud.yaml: |-
+      # These work with the Kubernetes API all the time
+      - macro: user_known_contact_k8s_api_server_activities
+        condition: >
+          (k8s.ns.name in (argo, cert-manager, external-secrets, falco, flux-system,
+          kube-system, kyverno, monitoring, networking, portainer))
+        override:
+          condition: replace
+
+      - rule: Cluster Keys Read
+        desc: Whoever has these files controls the whole cluster
+        condition: >
+          open_read and proc.name exists
+          and (fd.name contains "/rancher/k3s/server/tls/"
+            or fd.name contains "/rancher/k3s/server/cred/"
+            or fd.name endswith "/rancher/k3s/server/token"
+            or fd.name endswith "/rancher/k3s/server/node-token"
+            or fd.name endswith "/rancher/k3s/k3s.yaml")
+          and not proc.exepath startswith "/var/lib/rancher/k3s/data/"
+          and not proc.exepath in (/usr/local/bin/k3s, /bin/k3s, /usr/local/bin/helm)
+        output: Keys of the cluster were read | file=%fd.name process=%proc.name command=%proc.cmdline parent=%proc.pname user=%user.name
+        priority: WARNING
+        source: syscall
+
+      - rule: Login or Startup Files Changed on a Pi
+        desc: Changing these is how an attacker stays in after a restart
+        condition: >
+          open_write and not container and proc.name exists
+          and (fd.name in (/etc/passwd, /etc/shadow, /etc/sudoers, /etc/ld.so.preload, /etc/rc.local, /etc/crontab)
+            or fd.name startswith "/etc/sudoers.d/"
+            or fd.name startswith "/etc/cron."
+            or fd.name startswith "/etc/pam.d/"
+            or fd.name startswith "/etc/systemd/system/"
+            or fd.name endswith "/.ssh/authorized_keys")
+          and not proc.name in (apt, apt-get, dpkg, systemctl, systemd, passwd, chpasswd, chage, useradd, usermod, userdel, groupadd)
+          and not proc.aname in (apt, apt-get, dpkg)
+        output: A file that controls who can log in, or what starts, was changed | file=%fd.name process=%proc.name command=%proc.cmdline parent=%proc.pname user=%user.name
+        priority: WARNING
+        source: syscall
+
+      - rule: Software Installed in a Container
+        desc: Images have everything they need, so this is usually someone installing tools
+        condition: >
+          spawned_process and container
+          and proc.name in (apt, apt-get, apk, yum, dnf, pip, pip3)
+          and (proc.args contains "install" or proc.args contains "add ")
+        output: Software was installed in a container | command=%proc.cmdline parent=%proc.pname user=%user.name
+        priority: WARNING
+        source: syscall
+
+      - rule: Kubernetes Token Read by a Shell
+        desc: Services read their token themselves. A shell tool doing it is likely an attacker.
+        condition: >
+          open_read and container
+          and fd.name contains "/secrets/kubernetes.io/serviceaccount" and fd.name endswith "token"
+          and proc.name in (sh, bash, ash, dash, cat, curl, wget, head, tail, less, more, base64, busybox)
+        output: A shell tool read the Kubernetes token of a pod | file=%fd.name command=%proc.cmdline parent=%proc.pname user=%user.name
+        priority: WARNING
+        source: syscall
+
+      - rule: Crypto Miner
+        desc: The most common reason that home servers are broken into
+        condition: >
+          spawned_process
+          and (proc.name in (xmrig, xmr-stak, minerd, cpuminer, ccminer, cgminer, kinsing, kdevtmpfsi)
+            or proc.cmdline contains "stratum+tcp"
+            or proc.cmdline contains "stratum+ssl")
+        output: A crypto miner was started | command=%proc.cmdline parent=%proc.pname user=%user.name
+        priority: CRITICAL
+        source: syscall
+
+  # ==============================================================================
+  # OUTPUT
+  # ==============================================================================
+  # Fluent Bit sends what Falco prints to Loki, and Prometheus counts the alerts
+  falco:
+    json_output: true
+    json_include_output_fields_property: true
+    json_include_tags_property: false
+    priority: notice
+    log_syslog: false
+    log_level: notice
+    syslog_output:
+      enabled: false
+    webserver:
+      prometheus_metrics_enabled: true
+      threadiness: 1
+    falco_libs:
+      thread_table_size: 65536
+  metrics:
+    enabled: true
+    interval: 1m
+    outputRule: false
+    libbpfStatsEnabled: false
+    service:
+      create: false
+
+  # ==============================================================================
+  # RESOURCE MANAGEMENT
+  # ==============================================================================
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

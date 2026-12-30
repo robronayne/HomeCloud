@@ -36,7 +36,10 @@
     {"key": "cluster-secrets", "name": "Cluster Secrets"},
     {"key": "argo-workflows-controller", "name": "Argo Workflows"},
     {"key": "fluent-bit", "name": "Fluent Bit"},
-    {"key": "uptime-kuma", "name": "Uptime Kuma"}
+    {"key": "uptime-kuma", "name": "Uptime Kuma"},
+    {"key": "cilium", "name": "Cilium"},
+    {"key": "falco", "name": "Falco"},
+    {"key": "kyverno-admission-controller", "name": "Kyverno"}
   ],
   "machines": [
     {"key": "master"},

@@ -1,0 +1,15 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-open-ports
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: No new ports on your home network
+    policies.kyverno.io/description: >-
+      A LoadBalancer or NodePort Service opens a port on every Pi, without the login and certificate of Traefik.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "restrict-open-ports" "resources" "services") | nindent 2 }}
+  validations:
+    - expression: "!(object.spec.?type.orValue('ClusterIP') in ['LoadBalancer', 'NodePort'])"
+      message: This opens a port on every Pi. Use an Ingress instead, or add the namespace to restrict-open-ports.

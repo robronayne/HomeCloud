@@ -126,12 +126,15 @@
     state: directory
     mode: "0755"
 
-- name: Cap the size of the system log
+# Each start of the VM begins new files of 8 MB. A day with many restarts used 200 MB, so
+# 7 days like that need 1.4 GB
+- name: Limit the size and age of the system log
   copy:
     dest: /etc/systemd/journald.conf.d/homecloud.conf
     mode: "0644"
     content: |
       # Managed by Ansible
       [Journal]
-      SystemMaxUse=200M
+      SystemMaxUse=2G
+      MaxRetentionSec=14day
   notify: Restart journald

@@ -1,0 +1,15 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-default-namespace
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Nothing in the default namespace
+    policies.kyverno.io/description: >-
+      It has none of the network rules that the other namespaces have.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "disallow-default-namespace" "resources" "pods") | nindent 2 }}
+  validations:
+    - expression: "namespaceObject.metadata.name != 'default'"
+      message: Choose a namespace. The default one has no network rules.

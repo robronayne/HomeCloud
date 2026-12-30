@@ -32,3 +32,17 @@ patches:
           strategy:
             name: RetryOnFailure
             retryInterval: 5m
+  # Each upgrade of Kyverno runs jobs and rewrites almost 1 MB, so skip the commits that do
+  # not change it. After changing cluster/helm/kyverno, raise the version in its Chart.yaml.
+  - target:
+      kind: HelmRelease
+      name: ^kyverno$
+    patch: |
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: kyverno
+      spec:
+        chart:
+          spec:
+            reconcileStrategy: ChartVersion

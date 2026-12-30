@@ -11,12 +11,15 @@ local LEVELS = {
   WARNING = "WARNING", WARN = "WARNING", WRN = "WARNING", W = "WARNING",
   ERROR = "ERROR", ERR = "ERROR", E = "ERROR", F = "ERROR",
   FATAL = "ERROR", CRITICAL = "ERROR", PANIC = "ERROR",
+  EMERGENCY = "ERROR", ALERT = "ERROR", INFORMATIONAL = "INFO",
 }
 
 local SERVICE_NAMES = {
   ["traefik-kube-system"] = "traefik",
   ["kube-dns"] = "coredns",
   ["networking"] = "tailscale",
+  ["cilium-agent"] = "cilium",
+  ["cilium-operator"] = "cilium",
 }
 
 -- Harmless lines that repeat forever
@@ -53,6 +56,7 @@ end
 local function find_level(text)
   local start = text:sub(1, 300)
   local word = start:match('"level":%s*"(%a+)') or start:match("level=(%a+)") or start:match("lvl=(%a+)")
+    or text:match('"priority":%s*"(%a+)"')  -- Falco, after a description of any length
   if word and LEVELS[word:upper()] then return LEVELS[word:upper()] end
   word = start:match("^([DIWEF])%d%d%d%d ")  -- Kubernetes: E1228 05:50:44
   if word then return LEVELS[word] end

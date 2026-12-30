@@ -1,0 +1,36 @@
+{{- range .Values.policies }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    {{- toYaml $.Values.metadata.labels | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- toYaml .labels | nindent 6 }}
+  ingress:
+    # The Pis. Cilium knows some of their addresses as "host", and sees the rest as
+    # addresses in the pod network that belong to no pod. This does not match pods.
+    - fromEntities: [host, remote-node]
+    - fromCIDR: [{{ $.Values.podNetwork }}]
+    {{- range .from }}
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ .namespace }}
+            {{- with .labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      toPorts:
+        - ports:
+            {{- range .ports }}
+            - port: {{ . | quote }}
+              protocol: TCP
+            {{- end }}
+    {{- end }}
+{{- end }}

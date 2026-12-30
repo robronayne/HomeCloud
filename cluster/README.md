@@ -31,6 +31,9 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | FileBrowser | `apps` | Helm | Uploads and downloads files from a web page |
 | Syncthing | `apps` | Helm | Keeps folders in sync between devices |
 | Portainer | `portainer` | Helm | Web page for managing Kubernetes |
+| Kyverno | `kyverno` | Helm | Refuses deployments that break a rule |
+| Cilium | `kube-system` | Helm | Shows which services talk to each other |
+| Falco | `falco` | Helm | Warns about signs of a break-in |
 | Flux | `flux-system` | `flux/` | Deploys the Helm charts from `main`, and updates their images |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
 

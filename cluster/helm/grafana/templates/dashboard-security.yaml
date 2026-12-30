@@ -1,0 +1,27 @@
+{{- if .Values.dashboards.security.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "grafana.fullname" . }}-dashboard-security
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  security.json: |
+    {{- $panels := list
+      "dashboards/security/01-suspicious-activity.json"
+      "dashboards/security/02-refused-deployments.json"
+      "dashboards/security/03-unexpected-connections.json"
+      "dashboards/security/04-falco-running.json"
+      "dashboards/security/05-cilium-running.json"
+      "dashboards/security/06-missed-events.json"
+      "dashboards/security/07-what-falco-saw.json"
+      "dashboards/security/08-refused-and-reported.json"
+      "dashboards/security/09-connections-no-rule-allows.json"
+      "dashboards/security/10-traffic-between-namespaces.json"
+      "dashboards/security/11-blocked-traffic.json"
+      "dashboards/security/12-latest-warnings.json"
+    -}}
+    {{ include "grafana.assembleDashboard" (dict "base" "dashboards/security/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
+{{- end }}

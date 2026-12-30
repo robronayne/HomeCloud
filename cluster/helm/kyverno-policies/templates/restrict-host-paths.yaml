@@ -1,0 +1,24 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-host-paths
+  labels:
+    {{- include "kyverno-policies.labels" . | nindent 4 }}
+  annotations:
+    policies.kyverno.io/title: Only known folders of the Pi
+    policies.kyverno.io/description: >-
+      A folder of the Pi can hold the keys to the cluster. Only the ones that are in use are allowed.
+spec:
+  {{- include "kyverno-policies.common" (dict "root" . "name" "restrict-host-paths" "resources" "pods") | nindent 2 }}
+  variables:
+    {{- include "kyverno-policies.containers" . | nindent 4 }}
+    - name: allowed
+      expression: {{ index .Values.policies "restrict-host-paths" "allowed" | toJson | quote }}
+    - name: badPaths
+      expression: >-
+        object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).map(v, v.hostPath.path)
+        .filter(p, p.contains('..') || !variables.allowed.exists(a, p == a || (a.endsWith('/') && p.startsWith(a))))
+  validations:
+    - expression: variables.badPaths.size() == 0
+      messageExpression: >-
+        'Add the folder to restrict-host-paths in cluster/helm/kyverno-policies/values.yaml if it is needed: ' + variables.badPaths.join(', ')

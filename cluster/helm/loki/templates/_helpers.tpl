@@ -85,6 +85,8 @@ Settings for import_logs.py
   value: {{ .Values.importer.service | quote }}
 - name: LOKI_URL
   value: http://127.0.0.1:3100
+- name: FILE_RETENTION
+  value: {{ .Values.retention | quote }}
 - name: INTERVAL_SECONDS
   value: {{ .Values.importer.intervalSeconds | quote }}
 - name: STATE_FILE

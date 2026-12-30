@@ -66,6 +66,7 @@ jobs:
             ! -path '*.woff2' \
             ! -path '*.ttf' \
             ! -path '*.eot' \
+            ! -path '*.tgz' \
             ! -path '*.lock' \
             ! -path '*.css' \
             ! -path '*.html' \

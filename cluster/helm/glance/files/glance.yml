@@ -195,6 +195,8 @@ pages:
                 or label_replace(label_replace(max by (job, instance) (up) == 0, "what", "$1", "job", "(.*)"), "problem", "is not sending metrics", "", "")
                 or label_replace(label_replace(max by (backup) (homecloud_backup_success) == 0, "what", "$1", "backup", "(.*)"), "problem", "failed", "", "")
                 or label_replace(time() - min by (what) (label_replace(last_over_time(homecloud_backup_last_success_timestamp_seconds[14d]), "what", "$1", "backup", "(\\w+) .*")) > 129600, "problem", "has not been fully backed up for 36 hours", "", "")
+                or label_replace(label_replace(max by (rule_name, instance) (max_over_time(ALERTS{alertname="SuspiciousActivity", alertstate="firing"}[24h])), "what", "$1", "instance", "(.*)"), "problem", "had suspicious activity today: $1", "rule_name", "(.*)")
+                or label_replace(label_replace(max by (resource_namespace, policy_name) (ALERTS{alertname="DeployRefused", alertstate="firing"}), "what", "$1", "resource_namespace", "(.*)"), "problem", "has a change that Kyverno refused: $1", "policy_name", "(.*)")
                 or label_replace(label_replace(absent(monitor_status), "what", "Uptime Kuma", "", ""), "problem", "is not reporting", "", "")
                 or label_replace(label_replace(absent(kube_node_info), "what", "kube-state-metrics", "", ""), "problem", "is not reporting", "", "")
             template: |

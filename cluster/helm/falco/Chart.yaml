@@ -1,0 +1,19 @@
+apiVersion: v2
+name: falco
+description: Watches every program on the Pis for signs of a break-in
+type: application
+version: 0.1.0
+appVersion: "0.45.2"
+keywords:
+  - falco
+  - security
+  - intrusion-detection
+maintainers:
+  - name: HomeCloud
+home: https://falco.org/
+sources:
+  - https://github.com/falcosecurity/falco
+dependencies:
+  - name: falco
+    version: 9.2.2
+    repository: https://falcosecurity.github.io/charts

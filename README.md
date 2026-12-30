@@ -109,6 +109,9 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
 | Syncthing | master | `apps` | Keeps folders in sync between devices |
 | Portainer | any | `portainer` | Web page for managing Kubernetes, and the containers on the VM |
+| Kyverno | any | `kyverno` | Refuses deployments that break a rule |
+| Cilium | all k3s nodes | `kube-system` | Shows which services talk to each other |
+| Falco | all k3s nodes | `falco` | Warns about signs of a break-in |
 | Flux | any | `flux-system` | Deploys the Helm charts from `main`, and updates their images |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |

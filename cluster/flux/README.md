@@ -46,6 +46,8 @@ The scraper image is not included. Every job already downloads the newest one.
       tag: v1.2.3 # {"$imagepolicy": "flux-system:my-app:tag"}
 ```
 
+Kyverno, Cilium and Falco use the official charts, so they have no entry in `images.yaml`. Their READMEs show how to update them. Kyverno is also the only one that is not deployed on every commit: raise the version in its `Chart.yaml` after a change.
+
 Removing a service from `releases.yaml` does not uninstall it, because that can delete its data. Run `kubectl delete helmrelease -n <namespace> <name>` too.
 
 ## Installation

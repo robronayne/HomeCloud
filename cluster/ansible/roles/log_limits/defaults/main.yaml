@@ -1,0 +1,5 @@
+---
+# For each container. The current file and four older ones, which are compressed. Traefik
+# writes the most, about 54 MB in 7 days, and the four older files alone hold 120 MB.
+container_log_max_size: 30Mi
+container_log_max_files: 5

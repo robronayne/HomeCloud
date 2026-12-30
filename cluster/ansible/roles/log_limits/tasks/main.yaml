@@ -1,0 +1,39 @@
+---
+# k3s reads every file in this folder, after its own 00-k3s-defaults.conf
+- name: Write the log limits
+  copy:
+    dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-log-limits.conf
+    content: |
+      # Managed by Ansible
+      apiVersion: kubelet.config.k8s.io/v1beta1
+      kind: KubeletConfiguration
+      containerLogMaxSize: {{ container_log_max_size }}
+      containerLogMaxFiles: {{ container_log_max_files }}
+    mode: '0600'
+  register: log_limits_file
+
+# Containers keep running while k3s restarts
+- name: Restart k3s to apply them
+  systemd:
+    name: "{{ 'k3s' if inventory_hostname in groups['master_node'] else 'k3s-agent' }}"
+    state: restarted
+  when: log_limits_file is changed
+
+# Stops here if a node does not come back, before the next one is touched
+- name: Check that the node uses them
+  command: kubectl get --raw /api/v1/nodes/{{ inventory_hostname }}/proxy/configz
+  delegate_to: "{{ groups['master_node'][0] }}"
+  register: log_limits_live
+  changed_when: false
+  until: >-
+    log_limits_live.rc == 0 and
+    (log_limits_live.stdout | from_json).kubeletconfig.containerLogMaxSize == container_log_max_size and
+    (log_limits_live.stdout | from_json).kubeletconfig.containerLogMaxFiles == container_log_max_files
+  retries: 30
+  delay: 5
+  when: not ansible_check_mode
+
+- name: Wait until the node is ready
+  command: kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=120s
+  delegate_to: "{{ groups['master_node'][0] }}"
+  changed_when: false

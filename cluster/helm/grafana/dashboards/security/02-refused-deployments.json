@@ -1,0 +1,67 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Kyverno refused these because they break a rule",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "mappings": [],
+      "noValue": "0",
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "green",
+            "value": null
+          },
+          {
+            "color": "orange",
+            "value": 1
+          }
+        ]
+      },
+      "unit": "short",
+      "decimals": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 4,
+    "y": 0
+  },
+  "id": 2,
+  "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+      "values": false,
+      "calcs": [
+        "lastNotNull"
+      ],
+      "fields": ""
+    },
+    "textMode": "auto"
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "round(sum((increase(kyverno_validating_policy_results_total{execution_cause=\"admission_request\", policy_validation_mode=\"Deny\", result=\"fail\"}[$__range]) > 0 or (kyverno_validating_policy_results_total{execution_cause=\"admission_request\", policy_validation_mode=\"Deny\", result=\"fail\"} unless kyverno_validating_policy_results_total{execution_cause=\"admission_request\", policy_validation_mode=\"Deny\", result=\"fail\"} offset $__range)))) or vector(0)",
+      "refId": "A",
+      "interval": "1m"
+    }
+  ],
+  "title": "Refused Deployments",
+  "type": "stat"
+}

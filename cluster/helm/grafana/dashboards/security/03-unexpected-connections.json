@@ -1,0 +1,67 @@
+{
+  "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+  },
+  "description": "Connections to a sensitive service that no rule in the cilium-policies chart allows. They are only blocked if policyAuditMode is false.",
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "mappings": [],
+      "noValue": "0",
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "green",
+            "value": null
+          },
+          {
+            "color": "orange",
+            "value": 1
+          }
+        ]
+      },
+      "unit": "short",
+      "decimals": 0
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 8,
+    "y": 0
+  },
+  "id": 3,
+  "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+      "values": false,
+      "calcs": [
+        "lastNotNull"
+      ],
+      "fields": ""
+    },
+    "textMode": "auto"
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "expr": "round(sum((increase(hubble_policy_verdicts_total{action=~\"audit|dropped\"}[$__range]) > 0 or (hubble_policy_verdicts_total{action=~\"audit|dropped\"} unless hubble_policy_verdicts_total{action=~\"audit|dropped\"} offset $__range)))) or vector(0)",
+      "refId": "A",
+      "interval": "1m"
+    }
+  ],
+  "title": "Unexpected Connections",
+  "type": "stat"
+}

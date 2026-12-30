@@ -1,0 +1,100 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  labels:
+    app.kubernetes.io/component: policies
+    app.kubernetes.io/part-of: security
+
+# ==============================================================================
+# RULES
+# ==============================================================================
+# Who can connect to each service. Everything else is reported, or blocked if
+# policyAuditMode is false in ../cilium/values.yaml.
+#   labels  The pod to protect
+#   from    What can connect to it, and to which ports. Without labels, the whole namespace.
+#
+# The Pis themselves can always connect, because Kubernetes checks if each pod is healthy.
+podNetwork: 10.42.0.0/16
+
+policies:
+  # Every password in the house
+  - name: vaultwarden
+    namespace: vault
+    labels:
+      app.kubernetes.io/name: vaultwarden
+    from:
+      - namespace: kube-system
+        labels:
+          app.kubernetes.io/name: traefik
+        ports: [8080]
+      - namespace: vault
+        labels:
+          app.kubernetes.io/name: cluster-secrets
+        ports: [8080]
+
+  # Holds the logs of every service
+  - name: garage
+    namespace: storage
+    labels:
+      app.kubernetes.io/name: garage
+    from:
+      - namespace: kube-system
+        labels:
+          app.kubernetes.io/name: traefik
+        ports: [3900]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: loki
+        ports: [3900]
+      # The scrapers save their logs
+      - namespace: argo
+        ports: [3900]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: prometheus
+        ports: [3903]
+
+  # Can control the whole cluster
+  - name: portainer
+    namespace: portainer
+    labels:
+      app.kubernetes.io/name: portainer
+    from:
+      - namespace: kube-system
+        labels:
+          app.kubernetes.io/name: traefik
+        ports: [9000]
+
+  # These three have no login of their own
+  - name: loki
+    namespace: monitoring
+    labels:
+      app.kubernetes.io/name: loki
+    from:
+      - namespace: kube-system
+        labels:
+          app.kubernetes.io/name: traefik
+        ports: [3100]
+      - namespace: monitoring
+        ports: [3100]
+
+  - name: prometheus
+    namespace: monitoring
+    labels:
+      app.kubernetes.io/name: prometheus
+    from:
+      - namespace: kube-system
+        labels:
+          app.kubernetes.io/name: traefik
+        ports: [9090]
+      - namespace: monitoring
+        ports: [9090]
+
+  - name: alertmanager
+    namespace: monitoring
+    labels:
+      app.kubernetes.io/component: alertmanager
+    from:
+      - namespace: monitoring
+        ports: [9093]
