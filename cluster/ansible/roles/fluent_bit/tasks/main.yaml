@@ -5,7 +5,6 @@
 - name: Read the login for sending logs, created by the loki chart
   command: kubectl get secret loki-push -n monitoring -o json
   delegate_to: "{{ groups['master_node'][0] }}"
-  become: false
   register: loki_push
   changed_when: false
   no_log: true
@@ -13,7 +12,6 @@
 - name: Read the certificate authority, created by the networking chart
   command: kubectl get configmap homecloud-ca -n monitoring -o json
   delegate_to: "{{ groups['master_node'][0] }}"
-  become: false
   register: homecloud_ca
   changed_when: false
 
@@ -32,7 +30,7 @@
   apt:
     name: fluent-bit
     state: present
-    update_cache: yes
+    update_cache: true
 
 # Its permanent address, so this keeps working when the router changes
 - name: Teach this Pi where Loki is
@@ -90,5 +88,5 @@
   systemd:
     name: fluent-bit
     state: started
-    enabled: yes
-    daemon_reload: yes
+    enabled: true
+    daemon_reload: true

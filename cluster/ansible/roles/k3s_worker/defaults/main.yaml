@@ -1,0 +1,4 @@
+---
+# Fetched from the tag of the same version, so it does not change by itself. It checks the
+# checksum of what it downloads
+k3s_installer_url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"

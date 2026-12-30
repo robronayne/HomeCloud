@@ -13,23 +13,51 @@
     mode: '0600'
   register: k3s_config_file
 
-# "master" resolves through /etc/hosts, set by the fixed_ip role
-- name: Install k3s on worker nodes
-  shell: >
-    curl -sfLk https://get.k3s.io | \
-    K3S_URL=https://{{ groups['master_node'][0] }}:6443 \
-    K3S_TOKEN={{ hostvars[groups['master_node'][0]]['k3s_join_token'] }} \
-    sh -
+- name: Look at the installed version of k3s
+  command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Look for the k3s service
+  stat:
+    path: /etc/systemd/system/k3s-agent.service
+  register: k3s_service
+
+# A newer version stays, because the monthly patching may have installed it
+- name: Install k3s
+  when: >-
+    not k3s_service.stat.exists
+    or (k3s_installed.stdout | default('') | regex_search('v[0-9][^ ]+') or 'v0') is version(k3s_version, '<')
+  block:
+    - name: Download the installer of this version
+      get_url:
+        url: "{{ k3s_installer_url }}"
+        dest: /usr/local/sbin/k3s-install.sh
+        mode: '0700'
+        force: true
+
+    # "master" resolves through /etc/hosts, set by the fixed_ip role
+    - name: Run the installer
+      command: /usr/local/sbin/k3s-install.sh agent
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        K3S_URL: "https://{{ groups['master_node'][0] }}:6443"
+        K3S_TOKEN: "{{ hostvars[groups['master_node'][0]]['k3s_join_token'] }}"
+      no_log: true
 
 - name: Enable and start k3s-agent service
   systemd:
     name: k3s-agent
-    enabled: yes
+    enabled: true
     state: started
 
 # k3s recreates it with the new address
 - name: Remove the old pod network link
   command: ip link delete flannel.1
+  register: flannel_link
+  changed_when: flannel_link.rc == 0
   failed_when: false
   when: k3s_config_file is changed
 
@@ -38,3 +66,12 @@
     name: k3s-agent
     state: restarted
   when: k3s_config_file is changed
+
+- name: Wait until the node is ready
+  command: kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=10s
+  delegate_to: "{{ groups['master_node'][0] }}"
+  register: node_ready
+  changed_when: false
+  until: node_ready.rc == 0
+  retries: 30
+  delay: 5
