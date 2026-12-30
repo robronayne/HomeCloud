@@ -1,0 +1,140 @@
+---
+# Services are down for a few minutes. Most of the data is copied before k3s stops.
+
+- name: Look for the data of an earlier move
+  stat:
+    path: "{{ k3s_card_dir }}"
+  register: k3s_card_copy
+
+- name: Stop if there is any
+  assert:
+    that: not k3s_card_copy.stat.exists
+    fail_msg: >-
+      There is data in both {{ k3s_data_dir }} and {{ k3s_card_dir }}, and {{ k3s_ssd_dir }} is
+      not mounted. Look at which one is the newest before you delete anything.
+
+- name: Install rsync
+  apt:
+    name: rsync
+    state: present
+
+- name: Compare the size of the data with the space on the SSD
+  shell: |
+    set -eu
+    need=$(du -sxm {{ k3s_data_dir }} | cut -f 1)
+    free=$(df -m --output=avail {{ k3s_ssd_mount }} | tail -n 1)
+    echo "The data takes $need MB, and the SSD has $free MB free"
+    [ "$free" -gt $((need * 2)) ]
+  changed_when: false
+
+- name: Move the data
+  block:
+    # Files change while k3s runs. rsync reports those with 23 and 24, and the next copy, with
+    # k3s stopped, gets them right
+    - name: Copy most of it while k3s runs
+      command: rsync -aHAXSx --numeric-ids --delete {{ k3s_data_dir }}/ {{ k3s_ssd_dir }}/
+      register: first_copy
+      failed_when: first_copy.rc not in [0, 23, 24]
+
+    - name: Stop k3s
+      systemd:
+        name: k3s
+        state: stopped
+
+    # Containers keep running without k3s, and their files are in the folder that moves
+    - name: Stop the containers
+      command: /usr/local/bin/k3s-killall.sh
+
+    - name: Copy the rest
+      command: rsync -aHAXSx --numeric-ids --delete {{ k3s_data_dir }}/ {{ k3s_ssd_dir }}/
+
+    # Reads every byte of the database, the certificates and the keys again, on both sides
+    - name: Compare what cannot be replaced
+      command: rsync -aHAXSxnc --delete --itemize-changes {{ k3s_data_dir }}/server/ {{ k3s_ssd_dir }}/server/
+      register: copy_differences
+      changed_when: false
+      failed_when: copy_differences.rc != 0 or copy_differences.stdout | trim != ''
+
+    - name: Mark it as the folder on the SSD
+      copy:
+        dest: "{{ k3s_ssd_dir }}/{{ k3s_ssd_marker }}"
+        content: "k3s only starts if this file is here. Managed by Ansible\n"
+        mode: '0644'
+
+    - name: Keep the old data under another name
+      command: mv {{ k3s_data_dir }} {{ k3s_card_dir }}
+      args:
+        creates: "{{ k3s_card_dir }}"
+
+    - name: Create the place where the data appears
+      file:
+        path: "{{ k3s_data_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Mount it on every start
+      lineinfile:
+        path: /etc/fstab
+        line: "{{ k3s_fstab }}"
+
+    - name: Mount it now
+      shell: systemctl daemon-reload && mount {{ k3s_data_dir }}
+
+    - name: Check that it is the data from the card
+      command: cmp {{ item }} {{ k3s_card_dir }}/server/token
+      loop:
+        - "{{ k3s_data_dir }}/server/token"
+        - "{{ k3s_ssd_dir }}/server/token"
+      changed_when: false
+
+    - name: Start k3s from the SSD
+      systemd:
+        name: k3s
+        state: started
+
+    - name: Wait for k3s to answer
+      command: kubectl get --raw /readyz
+      register: api_ready
+      changed_when: false
+      until: api_ready.rc == 0
+      retries: 60
+      delay: 5
+  rescue:
+    - name: Stop k3s before going back
+      systemd:
+        name: k3s
+        state: stopped
+
+    - name: Go back to the data on the card
+      shell: |
+        set -eu
+        if [ -d {{ k3s_card_dir }} ]; then
+          /usr/local/bin/k3s-killall.sh > /dev/null 2>&1 || true
+          if mountpoint -q {{ k3s_data_dir }}; then umount {{ k3s_data_dir }}; fi
+          # Something may have written to it meanwhile. That is kept, but not used
+          if [ -d {{ k3s_data_dir }} ] && ! rmdir {{ k3s_data_dir }}; then
+            mv {{ k3s_data_dir }} {{ k3s_data_dir }}-failed-move-$(date +%s)
+          fi
+          mv {{ k3s_card_dir }} {{ k3s_data_dir }}
+        fi
+
+    - name: Do not mount the SSD there
+      lineinfile:
+        path: /etc/fstab
+        line: "{{ k3s_fstab }}"
+        state: absent
+
+    - name: Start k3s as it was
+      systemd:
+        name: k3s
+        state: started
+        daemon_reload: true
+        no_block: true
+
+    - name: Explain what happened
+      fail:
+        msg: >-
+          The data of k3s could not be moved to the SSD, and is back on the card. Nothing was
+          lost. The task that failed is above. See also "journalctl -u k3s" on the master.

@@ -3,93 +3,40 @@
 # MOUNT SSD FOR S3 STORAGE      #
 #################################
 
-- name: Find block devices
-  command: lsblk -b -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINT --json
-  register: lsblk_output
+# A drive that is mounted already is the right one. Nothing below looks at other drives then,
+# so one that you plug in for something else is never touched.
+- name: Check if the drive is mounted
+  command: mountpoint -q /mnt/ssd
+  register: ssd_mounted
   changed_when: false
+  failed_when: false
+  check_mode: false
 
-- name: Parse block devices to find largest non-SD card disk
-  set_fact:
-    target_disk: "{{ (lsblk_output.stdout | from_json).blockdevices 
-                     | selectattr('type', 'equalto', 'disk')
-                     | rejectattr('name', 'match', '^mmcblk.*')
-                     | rejectattr('name', 'match', '^zram.*')
-                     | rejectattr('name', 'match', '^loop.*')
-                     | sort(attribute='size', reverse=True) 
-                     | first | default({}) }}"
-
-- name: Display target disk info
-  debug:
-    msg: "Target disk: {{ target_disk.name | default('none') }} ({{ (target_disk.size | default(0) | int / 1073741824) | round(1) }} GB)"
-
-- name: Fail if no suitable disk found
-  fail:
-    msg: "No suitable disk found for SSD storage. Please connect an SSD via USB."
-  when: target_disk.name is not defined or target_disk.name == ''
-
-- name: Check if target partition exists
-  stat:
-    path: "/dev/{{ target_disk.name }}1"
-  register: partition_exists
-
-- name: Check if partition has filesystem
-  shell: "lsblk -no FSTYPE /dev/{{ target_disk.name }}1 2>/dev/null || true"
-  register: partition_fstype
+- name: Look for the drive in fstab
+  command: grep -E '\s/mnt/ssd\s' /etc/fstab
+  register: ssd_fstab
   changed_when: false
-  when: partition_exists.stat.exists
+  failed_when: false
+  check_mode: false
 
-- name: Create GPT partition table and single partition if needed
-  shell: |
-    parted -s /dev/{{ target_disk.name }} mklabel gpt
-    parted -s /dev/{{ target_disk.name }} mkpart primary ext4 0% 100%
-  when: not partition_exists.stat.exists
+- name: Mount the drive that is in fstab
+  command: mount /mnt/ssd
+  when: ssd_mounted.rc != 0 and ssd_fstab.rc == 0
 
-- name: Wait for partition to be recognized
-  wait_for:
-    path: "/dev/{{ target_disk.name }}1"
-    state: present
-    timeout: 10
-  when: not partition_exists.stat.exists
+- name: Set up a new drive
+  include_tasks: new_drive.yaml
+  when: ssd_mounted.rc != 0 and ssd_fstab.rc != 0
 
-- name: Format the partition as ext4 if needed
-  filesystem:
-    fstype: ext4
-    dev: "/dev/{{ target_disk.name }}1"
-  when: not partition_exists.stat.exists or (partition_exists.stat.exists and partition_fstype.stdout == '')
-
-- name: Ensure SSD mount directory exists
-  file:
-    path: /mnt/ssd
-    state: directory
-    mode: '0755'
-
-# Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
-# "nofail" lets the Pi start and stay reachable even if the drive is missing, and
-# "x-systemd.before" makes k3s wait for the drive, so nothing is written to the SD card.
-- name: Read the UUID of the drive
-  command: blkid -s UUID -o value /dev/{{ target_disk.name }}1
-  register: drive_uuid
+# If the drive has an error, stop writing to it instead of making it worse
+- name: Read the settings of the file system
+  shell: tune2fs -l "$(findmnt -no SOURCE /mnt/ssd)"
+  register: ssd_settings
   changed_when: false
+  check_mode: false
 
-- name: Set the fstab entry for the drive
-  set_fact:
-    drive_fstab: "UUID={{ drive_uuid.stdout }}  /mnt/ssd  ext4  defaults,noatime,nofail,x-systemd.before=k3s.service  0 2"
-
-- name: Remove other fstab entries for /mnt/ssd
-  lineinfile:
-    path: /etc/fstab
-    regexp: '^(?!{{ drive_fstab | regex_escape }}$).*\s/mnt/ssd\s'
-    state: absent
-
-- name: Add the drive to fstab
-  lineinfile:
-    path: /etc/fstab
-    line: "{{ drive_fstab }}"
-
-- name: Mount the drive
-  shell: systemctl daemon-reload; mountpoint -q /mnt/ssd || (mount /mnt/ssd && echo mounted)
-  register: drive_mount
-  changed_when: "'mounted' in drive_mount.stdout"
+- name: Make the drive read-only after an error
+  shell: tune2fs -e remount-ro "$(findmnt -no SOURCE /mnt/ssd)"
+  when: ssd_settings.stdout is not search('Errors behavior:\s+Remount read-only')
 
 - name: Create Garage data directory
   file:
@@ -112,12 +59,3 @@
     - filebrowser/data
     - filebrowser/files
     - syncthing
-
-- name: Display final storage info
-  command: "df -h /mnt/ssd"
-  register: df_output
-  changed_when: false
-
-- name: Show storage result
-  debug:
-    msg: "{{ df_output.stdout_lines }}"

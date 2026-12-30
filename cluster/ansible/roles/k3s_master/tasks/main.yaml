@@ -10,6 +10,9 @@
   changed_when: false
   failed_when: false
 
+- name: Keep the data of k3s on the SSD
+  include_tasks: ssd.yaml
+
 - name: Move an existing cluster to the fixed address
   include_tasks: fixed_ip.yaml
   when:
@@ -26,25 +29,56 @@
   copy:
     dest: /etc/rancher/k3s/config.yaml
     content: "{{ k3s_config }}"
-    mode: '0644'
+    mode: '0600'
   when: not existing_cluster.stat.exists
 
-- name: Install k3s on master node
-  shell: curl -sfL https://get.k3s.io | sh -s - server --cluster-init --write-kubeconfig-mode 644
-  register: master_init
+- name: Look at the installed version of k3s
+  command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Look at how the k3s service starts
+  command: cat /etc/systemd/system/k3s.service
+  register: k3s_service
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# A newer version stays, because the monthly patching may have installed it. The older service
+# file set the mode of the admin login itself, which would win over the config above.
+- name: Install k3s
+  when: >-
+    k3s_service.rc != 0 or '--write-kubeconfig-mode' in k3s_service.stdout
+    or (k3s_installed.stdout | default('') | regex_search('v[0-9][^ ]+') or 'v0') is version(k3s_version, '<')
+  block:
+    - name: Download the installer of this version
+      get_url:
+        url: "{{ k3s_installer_url }}"
+        dest: /usr/local/sbin/k3s-install.sh
+        mode: '0700'
+        force: true
+
+    # Also restarts k3s
+    - name: Run the installer
+      command: /usr/local/sbin/k3s-install.sh server
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
 
 - name: Enable and start k3s service
   systemd:
     name: k3s
-    enabled: yes
+    enabled: true
     state: started
 
-- name: Get join token
-  shell: cat /var/lib/rancher/k3s/server/node-token
+- name: Read the token that lets a worker join
+  slurp:
+    src: "{{ k3s_data_dir }}/server/node-token"
   register: k3s_token
-  changed_when: false
+  no_log: true
 
-- name: Set k3s_join_token fact globally
+- name: Remember it for the workers
   set_fact:
-    k3s_join_token: "{{ k3s_token.stdout }}"
-  delegate_to: localhost
+    k3s_join_token: "{{ k3s_token.content | b64decode | trim }}"
+  no_log: true

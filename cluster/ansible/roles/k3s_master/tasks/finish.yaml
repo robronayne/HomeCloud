@@ -14,7 +14,7 @@
   copy:
     dest: /etc/rancher/k3s/config.yaml
     content: "{{ k3s_config }}"
-    mode: '0644'
+    mode: '0600'
   register: final_config
 
 - name: Restart k3s with the final config
@@ -39,3 +39,19 @@
   delegate_to: "{{ item }}"
   loop: "{{ groups['worker_nodes'] }}"
   when: final_config is changed
+
+# Secrets that were saved before encryption was turned on are still readable in the database.
+# This writes them again. The old copies are gone after the next restart of k3s
+- name: Look at whether every secret is encrypted
+  command: k3s secrets-encrypt status
+  register: secrets_encryption
+  changed_when: false
+  check_mode: false
+  # Its answer lags behind a restart for a moment
+  until: secrets_encryption.rc == 0
+  retries: 12
+  delay: 5
+
+- name: Encrypt the secrets that are not
+  command: k3s secrets-encrypt rotate-keys
+  when: "'reencrypt_finished' not in secrets_encryption.stdout"

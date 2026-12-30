@@ -22,7 +22,7 @@
       copy:
         dest: /etc/rancher/k3s/config.yaml
         content: "{{ k3s_config }}disable-network-policy: true\n"
-        mode: '0644'
+        mode: '0600'
 
     # k3s recreates it with the new address
     - name: Remove the old pod network link

@@ -1,0 +1,92 @@
+---
+# Keeps the data of k3s on the SSD. On a cluster that has it on the microSD card, this moves it
+# once, and puts everything back if that fails. See ../defaults/main.yaml for the reason.
+
+# Without this, everything below would write to the card that the SSD is there to spare
+- name: Check that the SSD is mounted
+  command: mountpoint -q {{ k3s_ssd_mount }}
+  changed_when: false
+  check_mode: false
+
+- name: Check where the data of k3s is
+  command: mountpoint -q {{ k3s_data_dir }}
+  register: k3s_data_mounted
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Look for data on the card
+  stat:
+    path: "{{ k3s_data_dir }}/server"
+  register: k3s_data_on_card
+
+- name: Move the data to the SSD
+  include_tasks: move_to_ssd.yaml
+  when:
+    - k3s_data_mounted.rc != 0
+    - k3s_data_on_card.stat.exists
+
+- name: Prepare the SSD for a new cluster
+  when:
+    - k3s_data_mounted.rc != 0
+    - not k3s_data_on_card.stat.exists
+  block:
+    - name: Create the folder on the SSD, and the place where it appears
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ k3s_ssd_dir }}"
+        - "{{ k3s_data_dir }}"
+
+    - name: Mark it as the folder on the SSD
+      copy:
+        dest: "{{ k3s_ssd_dir }}/{{ k3s_ssd_marker }}"
+        content: "k3s only starts if this file is here. Managed by Ansible\n"
+        mode: '0644'
+
+    - name: Mount it on every start
+      lineinfile:
+        path: /etc/fstab
+        line: "{{ k3s_fstab }}"
+
+    - name: Mount it now
+      shell: systemctl daemon-reload && mount {{ k3s_data_dir }}
+
+- name: Create the settings folder of the k3s service
+  file:
+    path: /etc/systemd/system/k3s.service.d
+    state: directory
+    mode: '0755'
+
+# Without the marker k3s would start a new and empty cluster, so then it does not start at all
+- name: Look for the marker
+  stat:
+    path: "{{ k3s_data_dir }}/{{ k3s_ssd_marker }}"
+  register: k3s_marker
+
+- name: Stop if the folder is not the one on the SSD
+  assert:
+    that: k3s_marker.stat.exists or ansible_check_mode
+    fail_msg: "{{ k3s_data_dir }} is mounted, but it is not the folder on the SSD. See: findmnt {{ k3s_data_dir }}"
+
+- name: Never start k3s without the SSD
+  copy:
+    dest: /etc/systemd/system/k3s.service.d/ssd.conf
+    content: |
+      # Managed by Ansible
+      [Unit]
+      RequiresMountsFor={{ k3s_data_dir }}
+
+      [Service]
+      ExecStartPre=/usr/bin/test -e {{ k3s_data_dir }}/{{ k3s_ssd_marker }}
+    mode: '0644'
+  register: k3s_needs_ssd
+
+- name: Tell systemd
+  systemd:
+    daemon_reload: true
+  when: k3s_needs_ssd is changed

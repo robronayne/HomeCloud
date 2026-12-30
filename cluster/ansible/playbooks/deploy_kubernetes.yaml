@@ -5,8 +5,11 @@
   roles:
     - k3s_master
 
+# One at a time, so that a new version that does not start stops here
 - name: Join Worker Nodes
   hosts: worker_nodes
+  serial: 1
+  any_errors_fatal: true
   become: true
   roles:
     - k3s_worker
@@ -20,25 +23,38 @@
         name: k3s_master
         tasks_from: finish.yaml
 
-- name: Fetch and update kubeconfig
-  hosts: localhost
+- name: Save the admin login on this computer
+  hosts: master_node
+  become: true
   gather_facts: false
-  become: false
   vars:
-    kubeconfig_path: "{{ lookup('env', 'HOME') + '/.kube/k3sconfig' }}"
+    kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/k3sconfig"
+    # An address you chose earlier stays, such as the name that also works away from home. See
+    # ../../helm/networking/README.md. The first one works at home, on any router.
+    kubeconfig_now: "{{ lookup('file', kubeconfig_path, errors='ignore') or '' }}"
+    kubeconfig_server: >-
+      {{ kubeconfig_now | regex_search('server: (https://\S+)', '\1') | default(['https://' + ansible_host + ':6443'], true) | first }}
   tasks:
-    - name: Fetch kubeconfig from master node
-      fetch:
+    - name: Read it on the master
+      slurp:
         src: /etc/rancher/k3s/k3s.yaml
-        dest: "{{ kubeconfig_path }}"
-        flat: true
-      delegate_to: master
+      register: kubeconfig_file
+      no_log: true
 
-    # Works at home on any router. ../helm/networking/README.md switches it to the name
-    # that also works away from home.
-    - name: Replace server IP address in local kubeconfig
-      replace:
-        path: "{{ kubeconfig_path }}"
-        regexp: 'server: https://.*:6443'
-        replace: 'server: https://{{ hostvars["master"]["ansible_host"] }}:6443'
+    - name: Create the folder for it
+      file:
+        path: "{{ kubeconfig_path | dirname }}"
+        state: directory
+        mode: '0700'
+      delegate_to: localhost
       become: false
+
+    - name: Save it
+      copy:
+        dest: "{{ kubeconfig_path }}"
+        content: >-
+          {{ kubeconfig_file.content | b64decode | regex_replace('server: https://\S+', 'server: ' + kubeconfig_server) }}
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      no_log: true

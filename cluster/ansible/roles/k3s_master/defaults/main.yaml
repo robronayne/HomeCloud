@@ -1,7 +1,29 @@
 ---
-# tls-san lists the names the Kubernetes API can be reached by
+# tls-san lists the names the Kubernetes API can be reached by.
+# Only root may read the admin login (kubeconfig), and the secrets in the database are encrypted.
 k3s_config: |
   node-ip: {{ node_ip }}
   tls-san:
     - master.homecloud.internal
     - master.local
+  cluster-init: true
+  write-kubeconfig-mode: "0600"
+  secrets-encryption: true
+
+# Where k3s keeps everything: its database, the container images, and the database copies it
+# makes twice a day. The folder is on the SSD, and appears at the usual place through a mount.
+# On the microSD card the database had to wait for seconds at a time, and k3s stops itself when
+# that happens.
+k3s_data_dir: /var/lib/rancher/k3s
+k3s_ssd_mount: /mnt/ssd
+k3s_ssd_dir: "{{ k3s_ssd_mount }}/k3s"
+# A file on the SSD that says it is the right folder. If the SSD is missing, systemd makes an empty
+# folder in its place, and k3s would start a new and empty cluster in it
+k3s_ssd_marker: .homecloud-ssd
+# The data as it was before the move. Delete it once you trust the SSD, see ../../../README.md
+k3s_card_dir: /var/lib/rancher/k3s-on-card
+k3s_fstab: "{{ k3s_ssd_dir }}  {{ k3s_data_dir }}  none  bind,nofail,x-systemd.requires-mounts-for={{ k3s_ssd_mount }}  0 0"
+
+# Fetched from the tag of the same version, so it does not change by itself. It checks the
+# checksum of what it downloads
+k3s_installer_url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
