@@ -92,6 +92,17 @@ output "vault_backup_access_key_id" {
   value       = aws_iam_access_key.vault_backup.id
 }
 
+output "machine_backup_access_key_id" {
+  description = "Username of the aws-machines-backup item in Vaultwarden"
+  value       = aws_iam_access_key.machine_backup.id
+}
+
+output "machine_backup_secret_access_key" {
+  description = "Password of the aws-machines-backup item in Vaultwarden"
+  value       = aws_iam_access_key.machine_backup.secret
+  sensitive   = true
+}
+
 output "vault_backup_secret_access_key" {
   description = "Password of the aws-vaultwarden-backup item in Vaultwarden"
   value       = aws_iam_access_key.vault_backup.secret

@@ -1,11 +1,12 @@
 # Replacing the AWS Keys of the Backups
 
-For the alerts **The AWS key of the ... is about to expire**. AWS keys never stop working by themselves. Replacing them once a year means that one copied long ago is worth nothing.
+For when a key leaked, or a machine that had one is gone. AWS keys never stop working by themselves, so nothing reminds you. Each key can only add backups of its own, not read or delete them, except the first, which can do both.
 
-| Alert | Who uses it | Go to |
+| Key | Who uses it | Go to |
 |---|---|---|
-| AWS key of the photo and document backups | Immich and Papra on the VM | [Photos and Documents](#photos-and-documents) |
-| AWS key of the Vaultwarden backup | A job in the cluster, every night | [Vaultwarden](#vaultwarden) |
+| Photos and documents | Immich and Papra on the VM | [Photos and Documents](#photos-and-documents) |
+| Vaultwarden | A job in the cluster, every night | [Vaultwarden](#vaultwarden) |
+| The machines | The master, the postgres Pi and the VM, every night | [Machines](#machines) |
 
 Each takes about 10 minutes, and one night of waiting. The old key works until you delete it, so no backup is missed.
 
@@ -55,7 +56,6 @@ terraform plan
    ```
 
 5. If `vm/photos/docker/.env` or `vm/papra/.env` exists on your Mac or the PC, update the key there too. It is only used when the VM is built again
-6. Set `expires` of `aws-photos-backup` in the [cluster-secrets values](../cluster/helm/cluster-secrets/values.yaml) to a year from now, and push it to `main`
 
 ## Vaultwarden
 
@@ -90,7 +90,36 @@ terraform plan
    kubectl delete job -n vault vaultwarden-backup-newkey
    ```
 
-The reminder resets itself, because the password of the item changed.
+## Machines
+
+1. Create the new key, as above:
+
+   ```bash
+   OLD=$(terraform output -raw machine_backup_access_key_id); echo "$OLD"
+   terraform state rm aws_iam_access_key.machine_backup
+   terraform apply
+   ```
+
+2. Replace both the username and the password of `aws-machines-backup` in Vaultwarden:
+
+   ```bash
+   terraform output -raw machine_backup_access_key_id; echo
+   terraform output -raw machine_backup_secret_access_key | pbcopy
+   ```
+
+3. Load it, wait a minute, and copy it to the machines:
+
+   ```bash
+   kubectl annotate externalsecret machine-backup-aws -n monitoring force-sync=$(date +%s) --overwrite
+   cd ../../../cluster/ansible && ansible-playbook playbooks/deploy_backups.yaml
+   cd ../../vm/ansible && ansible-playbook playbooks/site.yaml --tags backups
+   ```
+
+4. The next morning, if no alert came, delete the old key:
+
+   ```bash
+   aws iam delete-access-key --user-name homecloud-prod-vault-machines --access-key-id "$OLD"
+   ```
 
 ## If It Does Not Work
 

@@ -93,7 +93,8 @@ secrets:
         item: tailscale-auth-key
         field: password
 
-  # Can only add backups, not read or delete them. Its reminder is under credentials below
+  # Can only add backups, not read or delete them. AWS keys do not expire, so neither this one nor
+  # the next has a reminder. To replace one that leaked, see runbooks/aws-keys.md
   - name: vaultwarden-backup-aws
     namespace: vault
     data:
@@ -102,6 +103,18 @@ secrets:
         field: username
       secretkey:
         item: aws-vaultwarden-backup
+        field: password
+
+  # The same for the master, the postgres Pi and the VM. Ansible copies it to them, see
+  # backups/README.md
+  - name: machine-backup-aws
+    namespace: monitoring
+    data:
+      accesskey:
+        item: aws-machines-backup
+        field: username
+      secretkey:
+        item: aws-machines-backup
         field: password
 
   - name: dockerhub
@@ -122,7 +135,7 @@ secrets:
 # CREDENTIALS THAT ARE NOT COPIED
 # ==============================================================================
 # Vault items to get a reminder for, that Kubernetes does not need. Only the date they last
-# changed is read.
+# changed is read. Only for what stops working on a date: a password that is merely old is fine.
 credentials:
   - name: protonvpn-vm
     namespace: vpn
@@ -132,24 +145,7 @@ credentials:
     help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard"
     runbook: runbooks/vpn-keys.md#vm
 
-  # Here and not next to the secret, because homecloud-operator is kept out of the vault
-  # namespace. Nothing needs a restart: each backup reads the key again
-  - name: aws-vaultwarden-backup
-    namespace: monitoring
-    displayName: AWS key of the Vaultwarden backup
-    vaultItem: aws-vaultwarden-backup
-    lifetime: 365d
-    help: It does not stop working, but a key should not stay the same for years.
-    runbook: runbooks/aws-keys.md#vaultwarden
-
   # Chores with a date and no vault item. After doing one, set its next date here
-  - name: aws-photos-backup
-    namespace: monitoring
-    displayName: AWS key of the photo and document backups
-    expires: "2027-01-24"
-    help: It does not stop working, but a key should not stay the same for years.
-    runbook: runbooks/aws-keys.md#photos-and-documents
-
   - name: kubernetes-certificate
     namespace: monitoring
     displayName: Kubernetes login of your Mac
