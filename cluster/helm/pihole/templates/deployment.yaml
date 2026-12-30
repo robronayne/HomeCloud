@@ -66,6 +66,11 @@ spec:
               protocol: TCP
             - name: http
               containerPort: 80
+          # The image keeps 5 days of its log, and has no setting for it
+          lifecycle:
+            postStart:
+              exec:
+                command: ["sed", "-i", "s/rotate 5$/rotate {{ .Values.config.logDays }}/", "/etc/logrotate.d/pihole"]
           # The first start downloads the block lists before it answers
           startupProbe:
             exec: &dns
