@@ -1,7 +1,7 @@
 # =============================================================================
 # Vaultwarden Backup - S3 Standard in Two Regions
 # =============================================================================
-# Written every night by the backup job in cluster/helm/vaultwarden. Separate from the cold
+# Written by the backup job in cluster/helm/vaultwarden. Separate from the cold
 # storage buckets, which move everything to Glacier at once: this has to be readable at once.
 # =============================================================================
 
@@ -38,7 +38,7 @@ resource "aws_s3_bucket_public_access_block" "vault_1" {
   restrict_public_buckets = true
 }
 
-# The newest stays forever. Older ones go after 90 days, but never the last 30
+# Keeps 5: the newest, and the 4 before it. A day is the shortest that AWS allows
 resource "aws_s3_bucket_lifecycle_configuration" "vault_1" {
   provider   = aws.primary
   bucket     = aws_s3_bucket.vault_1.id
@@ -53,8 +53,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "vault_1" {
     }
 
     noncurrent_version_expiration {
-      noncurrent_days           = 90
-      newer_noncurrent_versions = 30
+      noncurrent_days           = 1
+      newer_noncurrent_versions = 4
     }
 
     abort_incomplete_multipart_upload {
@@ -105,8 +105,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "vault_2" {
     }
 
     noncurrent_version_expiration {
-      noncurrent_days           = 90
-      newer_noncurrent_versions = 30
+      noncurrent_days           = 1
+      newer_noncurrent_versions = 4
     }
 
     abort_incomplete_multipart_upload {

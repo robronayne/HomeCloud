@@ -8,9 +8,9 @@ Write the times in the [table](#how-long-it-took) at the end.
 
 ## 1. The Passwords
 
-From AWS, with the key [on paper](./break-glass.md), and without the cluster:
+From AWS, with the key on your Mac, and without the cluster:
 
-1. Do steps [1, from AWS](./vaultwarden-restore.md#1-fetch-the-backup), and [2](./vaultwarden-restore.md#2-open-and-check-it) of Getting the Passwords Back, with the key typed from the sheet
+1. Do steps [1, from AWS](./vaultwarden-restore.md#1-fetch-the-backup), and [2](./vaultwarden-restore.md#2-open-and-check-it) of Getting the Passwords Back
 2. Start it [on your Mac](./vaultwarden-restore.md#with-no-cluster), sign in at http://localhost:8080, and look for the newest item you remember saving
 3. Stop it with `Ctrl+C`, and run `rm -r ~/vault-restore`
 

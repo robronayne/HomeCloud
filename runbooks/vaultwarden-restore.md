@@ -22,7 +22,7 @@ At most a day of changes is lost: the backup runs at 1:30 every night.
 
 ## Before You Start
 
-- **The key that opens the backups** is in `~/.homecloud/vaultwarden-backup-key.txt` on your Mac, and on the [break-glass sheet](./break-glass.md). On another computer, type the line that starts with `AGE-SECRET-KEY-` into a file, and use its path as `KEY` below
+- **The key that opens the backups** is in `~/.homecloud/vaultwarden-backup-key.txt` on your Mac. On another computer, copy that file over, and use its path as `KEY` below
 - **The tools**: `brew install age awscli`
 
 Run everything in one terminal, in an empty folder, from the start:
@@ -153,9 +153,9 @@ Rebuild the cluster, following the [Helm README](../cluster/helm/README.md#fresh
 
 ## An Older Backup
 
-**In Garage**, the last 90 have a date in their name. In step 1, put the name you want in place of `$newest`.
+**In Garage**, the last 5 have a date in their name. In step 1, put the name you want in place of `$newest`.
 
-**In AWS**, each backup is a version of the same file, for at least 90 days:
+**In AWS**, each backup is a version of the same file, and the last 5 are kept:
 
 ```bash
 aws s3api list-object-versions --region us-west-1 --bucket homecloud-prod-vault-1-700ceef7 \

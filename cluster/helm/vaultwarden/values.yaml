@@ -72,8 +72,8 @@ backup:
     tag: 1.0.0
     pullPolicy: IfNotPresent
 
-  # Not a secret: it can only encrypt. The private key that opens the backups is on paper and
-  # on your Mac, see runbooks/break-glass.md
+  # Not a secret: it can only encrypt. The private key that opens the backups is only on
+  # your Mac, see README.md
   publicKey: age1wgm2ed4t8y9kdkckue6t5mg94ex2sr86p5x9ddz89wgevhzunfsspy7z5u
 
   garage:
@@ -81,7 +81,7 @@ backup:
     region: us-east-1
     bucket: vault-backup
     # How many copies to keep. Garage has no versions, so each backup is a file of its own
-    keep: 90
+    keep: 5
     # Created by the garage chart
     secretName: garage-creds
 

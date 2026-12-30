@@ -62,21 +62,41 @@ fingerprint() {
 }
 now=$(fingerprint) || fail "Could not compare the vault with the last backup"
 
+# Which places already have this. A place that failed is tried again the next night, and the
+# others are left alone, or the same backup again would push out their older ones
+name=vaultwarden-$stamp.tar.age
+have=""
 # The schedule puts a number at the end of the job's name. A job started by hand always sends
 job=${JOB_NAME:-}
 case ${job##*-} in
   "" | *[!0-9]*) ;;
   *)
-    # Written after a backup that reached every place: its checksum, and its name in Garage
+    # The checksum of the last backup, its name in Garage, and the places it reached
     last=$(garage s3 cp --quiet "s3://$GARAGE_BUCKET/last-sent" - 2> /dev/null) || last=""
-    if [ -n "$now" ] && [ "${last%% *}" = "$now" ] &&
-      garage s3api head-object --bucket "$GARAGE_BUCKET" --key "${last#* }" > /dev/null 2>&1; then
-      echo "INFO Nothing changed since ${last#* }, so nothing was sent"
-      rm -rf "$work"
-      exit 0
+    read -r last_sum last_name last_places << EOT || true
+$last
+EOT
+    if [ -n "$now" ] && [ "$last_sum" = "$now" ] &&
+      garage s3api head-object --bucket "$GARAGE_BUCKET" --key "$last_name" > /dev/null 2>&1; then
+      name=$last_name
+      have=$last_places
     fi
     ;;
 esac
+
+has() {
+  case " $have " in *" $1 "*) ;; *) return 1 ;; esac
+}
+
+missing=""
+for place in garage $AWS_TARGETS; do
+  has "$place" || missing="$missing $place"
+done
+if [ -z "$missing" ]; then
+  echo "INFO Nothing changed since $name, so nothing was sent"
+  rm -rf "$work"
+  exit 0
+fi
 
 # Only the private key, which is not in the cluster, opens it again
 tar -C "$data" -cf "$work/vaultwarden.tar" . || fail "Could not pack the files"
@@ -86,10 +106,11 @@ rm -rf "$data" "$work/vaultwarden.tar"
 echo "INFO Packed $users accounts, $(stat -c %s "$archive") bytes"
 
 # Garage does not keep old versions of a file, so each copy has its own name
+# shellcheck disable=SC2329  # called through twice
 to_garage() {
   garage s3api head-bucket --bucket "$GARAGE_BUCKET" > /dev/null 2>&1 ||
     garage s3api create-bucket --bucket "$GARAGE_BUCKET" > /dev/null || return 1
-  garage s3 cp --no-progress "$archive" "s3://$GARAGE_BUCKET/vaultwarden-$stamp.tar.age" || return 1
+  garage s3 cp --no-progress "$archive" "s3://$GARAGE_BUCKET/$name" || return 1
   old=$(garage s3api list-objects-v2 --bucket "$GARAGE_BUCKET" --prefix vaultwarden- \
     --query "sort_by(Contents, &Key)[:-$GARAGE_KEEP].Key" --output text) || return 1
   for key in $old; do
@@ -98,15 +119,28 @@ to_garage() {
 }
 
 # AWS does keep old versions, so there the name is always the same. This key can only add
+# shellcheck disable=SC2329  # called through twice
 to_aws() {  # bucket, region
   aws --region "$2" --cli-connect-timeout 20 \
     s3 cp --no-progress "$archive" "s3://$1/vaultwarden/vaultwarden.tar.age"
 }
 
+# A short problem with the network should not cost a night
+twice() {
+  "$@" || { sleep 30; "$@"; }
+}
+
+sent() {  # place, name for the log
+  echo "INFO Backup to $2 succeeded"
+  have="$have $1"
+}
+
 # One that fails does not stop the others
 failed=0
-if to_garage; then
-  echo "INFO Backup to Garage succeeded"
+if has garage; then
+  echo "INFO Garage already has this backup"
+elif twice to_garage; then
+  sent garage Garage
 else
   echo "ERROR Backup to Garage failed"
   failed=1
@@ -117,8 +151,10 @@ if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
   failed=1
 else
   for target in $AWS_TARGETS; do
-    if to_aws "${target#*=}" "${target%%=*}"; then
-      echo "INFO Backup to ${target%%=*} succeeded"
+    if has "$target"; then
+      echo "INFO ${target%%=*} already has this backup"
+    elif twice to_aws "${target#*=}" "${target%%=*}"; then
+      sent "$target" "${target%%=*}"
     else
       echo "ERROR Backup to ${target%%=*} failed"
       failed=1
@@ -126,11 +162,8 @@ else
   done
 fi
 
-# Only now, so that a copy that failed is sent again the next night
-if [ "$failed" = 0 ]; then
-  echo "$now vaultwarden-$stamp.tar.age" | garage s3 cp --quiet - "s3://$GARAGE_BUCKET/last-sent" ||
-    echo "WARN Could not note what was sent, so the next run sends it again"
-fi
+echo "$now $name $have" | garage s3 cp --quiet - "s3://$GARAGE_BUCKET/last-sent" ||
+  echo "WARN Could not note what was sent, so the next run sends it again"
 
 rm -rf "$work"
 exit "$failed"

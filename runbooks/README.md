@@ -15,7 +15,6 @@ What to do when something asks for it. The alerts on your phone link here.
 | [Tailscale sign-ins and keys](./tailscale.md) | Every 180 days, for a device that expires | That device loses every service |
 | [What nothing updates](./manual-updates.md) | Every 3 months | Flux, the security services and the locked versions fall behind |
 | [Restore drill](./restore-drill.md) | Twice a year | You find out during a disaster that a restore does not work |
-| [Break-glass sheet](./break-glass.md) | Yearly | The paper that opens the backups is out of date when you need it |
 
 ## The Dates
 

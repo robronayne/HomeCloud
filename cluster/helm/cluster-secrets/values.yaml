@@ -181,13 +181,6 @@ credentials:
     help: Restore one of each, and write down how long it took.
     runbook: runbooks/restore-drill.md
 
-  - name: break-glass-sheet
-    namespace: monitoring
-    displayName: yearly check of the break-glass sheet
-    expires: "2027-12-30"
-    help: Compare the paper that opens the backups with what is true today.
-    runbook: runbooks/break-glass.md
-
 # ==============================================================================
 # METADATA
 # ==============================================================================

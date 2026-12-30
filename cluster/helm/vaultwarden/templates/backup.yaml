@@ -28,7 +28,8 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
-      backoffLimit: 2
+      # The script tries each place twice itself. A whole new run could send the same backup again
+      backoffLimit: 0
       activeDeadlineSeconds: 1800
       template:
         metadata:
