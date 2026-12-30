@@ -259,22 +259,14 @@
   "type": "table",
   "transformations": [
     {
-      "id": "joinByField",
-      "options": {
-        "byField": "device",
-        "mode": "outer"
-      }
+      "id": "merge",
+      "options": {}
     },
     {
       "id": "organize",
       "options": {
         "excludeByName": {
           "Time": true,
-          "Time 1": true,
-          "Time 2": true,
-          "Time 3": true,
-          "Time 4": true,
-          "Time 5": true,
           "__name__": true,
           "instance": true,
           "job": true,

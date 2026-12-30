@@ -179,3 +179,7 @@ spec:
           - configMap:
               name: {{ include "grafana.fullname" . }}-dashboard-vm
           {{- end }}
+          {{- if .Values.dashboards.security.enabled }}
+          - configMap:
+              name: {{ include "grafana.fullname" . }}-dashboard-security
+          {{- end }}
