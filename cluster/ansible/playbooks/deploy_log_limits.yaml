@@ -1,0 +1,15 @@
+---
+# One Pi at a time, and the master only once every worker is back
+- name: Set how much each container on the workers may log
+  hosts: worker_nodes
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  roles:
+    - log_limits
+
+- name: Set how much each container on the master may log
+  hosts: master_node
+  become: true
+  roles:
+    - log_limits
