@@ -1,0 +1,41 @@
+---
+# ==============================================================================
+# BACKUPS
+# ==============================================================================
+# Uses the space of the SSD, not of the card
+backup_work_dir: /mnt/ssd/backup-work
+
+backup_jobs:
+  # k3s saves its database at 00:00 and 12:00 UTC, next to the database itself. This sends the
+  # newest of those copies. Nothing in it can be read without the token, so that goes along
+  - name: kubernetes
+    script: |
+      TITLE="Kubernetes database backup"
+      # Something in it changes every second
+      ALWAYS_CHANGED=yes
+      collect() {
+        local server=/var/lib/rancher/k3s/server newest age size
+        newest=$(find "$server/db/snapshots" -maxdepth 1 -type f -name 'etcd-snapshot-*' ! -name '*.part' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d ' ' -f 2-)
+        [[ -n $newest ]] || fail "k3s has made no copy of its database"
+        age=$((($(date +%s) - $(stat -c %Y "$newest")) / 3600))
+        ((age < 13)) || fail "The newest copy that k3s made of its database is $age hours old"
+        # The last 32 bytes are the checksum of everything before them
+        size=$(stat -c %s "$newest")
+        [[ $(head -c "$((size - 32))" "$newest" | sha256sum | cut -d ' ' -f 1) == "$(tail -c 32 "$newest" | od -An -v -tx1 | tr -d ' \n')" ]] ||
+          fail "The copy $newest is damaged"
+        cp "$newest" "$data/etcd-snapshot"
+        cp "$server/token" "$data/token"
+        cp /etc/rancher/k3s/config.yaml "$data/config.yaml"
+        k3s --version > "$data/version"
+      }
+
+  # What the apps with a folder on the SSD keep there. Garage is left out: it holds logs, and a
+  # second copy of the Vaultwarden backups
+  - name: ssd
+    script: |
+      TITLE="SSD apps backup"
+      collect() {
+        copy_folder /mnt/ssd/filebrowser filebrowser --exclude=/data/cache
+        # Syncthing makes its index again by itself
+        copy_folder /mnt/ssd/syncthing syncthing --exclude='index-*'
+      }

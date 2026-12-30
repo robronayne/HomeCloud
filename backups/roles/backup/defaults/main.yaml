@@ -1,0 +1,38 @@
+---
+# What to back up on this machine. A name, and the lines of shell that copy it, see
+# ../../../README.md
+backup_jobs: []
+# What to restore once a month, to prove that it can be. The same kind of list
+restore_tests: []
+
+# When, in the time zone below. Not between 2 and 3, which is skipped on the night the clocks
+# change. The jobs of one machine wait for each other
+backup_time: "04:40"
+restore_test_time: "*-*-15 05:20"
+backup_time_zone: America/Los_Angeles
+
+# Not a secret: it can only encrypt. The private key that opens the backups is only on your Mac,
+# see "Backups" in ../../../../cluster/helm/vaultwarden/README.md
+backup_public_key: age1wgm2ed4t8y9kdkckue6t5mg94ex2sr86p5x9ddz89wgevhzunfsspy7z5u
+
+# Created by vm/photos/terraform/vault-backup.tf. Versioning keeps 5 of each file there
+backup_targets:
+  - {region: us-west-1, bucket: homecloud-prod-vault-1-700ceef7}
+  - {region: us-west-2, bucket: homecloud-prod-vault-2-700ceef7}
+# The folder in the buckets. The key can only add files, and only in "machines"
+backup_prefix: "machines/{{ inventory_hostname }}"
+
+# The largest copy that is sent, before it is packed
+backup_max_mb: 5120
+# Needs space for one copy. It is emptied after each backup
+backup_work_dir: /var/lib/homecloud/backup-work
+backup_state_dir: /var/lib/homecloud/backup-state
+backup_metrics_dir: /var/lib/homecloud/metrics
+
+# Has "aws", for a machine without it
+backup_tools_image: robronayne/homecloud-tools:1.1.0
+backup_packages: [age, rsync, sqlite3]
+
+# The AWS key. Leave these empty to keep the one that is on the machine already
+backup_aws_access_key: ""
+backup_aws_secret_key: ""
