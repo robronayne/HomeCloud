@@ -1,0 +1,84 @@
+{{- $name := include "patching.fullname" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+---
+# It can empty a Pi and put it back to work, but not read a secret, start a pod or change a service
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/eviction"]
+    verbs: ["create"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "deployments", "statefulsets"]
+    verbs: ["get", "list"]
+  # Silences the alerts of the Pis meanwhile
+  - apiGroups: ["homecloud.internal"]
+    resources: ["maintenancewindows"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  # Asks for a new test of the VPN lockdown. "kubectl patch" reads it first
+  - apiGroups: ["homecloud.internal"]
+    resources: ["vpnegresses"]
+    verbs: ["get", "list"]
+  - apiGroups: ["homecloud.internal"]
+    resources: ["vpnegresses/status"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Values.metadata.namespace }}
+---
+# Every workflow pod reports its result to Argo
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Values.metadata.namespace }}

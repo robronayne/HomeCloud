@@ -77,6 +77,11 @@ policies:
     from:
       - namespace: monitoring
         ports: [9090]
+      # Looks for critical alerts before the monthly patching starts
+      - namespace: argo
+        labels:
+          app.kubernetes.io/name: patching
+        ports: [9090]
 
   - name: alertmanager
     namespace: monitoring

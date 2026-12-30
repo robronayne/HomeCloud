@@ -1,0 +1,133 @@
+---
+# Lets the monthly Argo workflow update this Pi, and nothing more. See "Monthly Patching" in
+# ../../../../../runbooks/monthly-patching.md.
+
+- name: Install the patch script
+  copy:
+    src: homecloud-patch.sh
+    dest: /usr/local/sbin/homecloud-patch
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create the folder for the result
+  file:
+    path: /var/lib/homecloud/patch
+    state: directory
+    mode: '0755'
+
+- name: Create the user of the workflow
+  user:
+    name: patch
+    system: true
+    shell: /bin/sh
+    home: /var/lib/homecloud/patch-user
+    create_home: true
+    password: '*'  # No password works, only the key
+
+- name: Let it start the script as root
+  copy:
+    dest: /etc/sudoers.d/homecloud-patch
+    content: |
+      # Managed by Ansible
+      patch ALL=(root) NOPASSWD: /usr/local/sbin/homecloud-patch request *
+    owner: root
+    group: root
+    mode: '0440'
+    validate: visudo -cf %s
+
+# Made once, on the master, and never leaves the cluster
+- name: Create the key of the workflow
+  command: ssh-keygen -q -t ed25519 -N '' -C homecloud-patch -f /etc/rancher/homecloud-patch-key
+  args:
+    creates: /etc/rancher/homecloud-patch-key
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+
+- name: Read its public half
+  slurp:
+    src: /etc/rancher/homecloud-patch-key.pub
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+  register: patch_public_key
+  # A dry run did not create it
+  failed_when: false
+
+# Whatever is asked for with this key, this command runs, and judges the request. It works from
+# the pods and the Pis only
+- name: Allow the key, for this one command
+  authorized_key:
+    user: patch
+    key: "{{ patch_public_key.content | b64decode | trim }}"
+    key_options: 'restrict,from="10.42.0.0/16,10.77.0.0/24",command="sudo /usr/local/sbin/homecloud-patch request \"$SSH_ORIGINAL_COMMAND\""'
+    exclusive: true
+  when: patch_public_key.content is defined
+
+- name: Read the identity of this Pi
+  slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: patch_host_key
+
+# ------------------------------------------------------------------------------
+# GIVE THE KEY TO ARGO
+# ------------------------------------------------------------------------------
+- name: Look for the namespace of Argo
+  command: kubectl get namespace argo
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+  register: argo_namespace
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Explain what is missing
+  debug:
+    msg: There is no argo namespace yet. Run deploy_patch.yaml again once Argo is installed, or the monthly patching has no key.
+  run_once: true
+  when: argo_namespace.rc != 0
+
+- name: Give the key and the identity of each Pi to Argo
+  when: argo_namespace.rc == 0
+  run_once: true
+  delegate_to: "{{ groups['master_node'][0] }}"
+  vars:
+    patch_known_hosts: |
+      {% for host in groups['rpi_cluster'] if hostvars[host].patch_host_key.content is defined %}
+      {{ hostvars[host].node_ip }} {{ (hostvars[host].patch_host_key.content | b64decode).split()[:2] | join(' ') }}
+      {% endfor %}
+    patch_secret_now: "{{ (patch_secret.stdout | default('{}', true) | from_json).data | default({}) }}"
+  block:
+    - name: Read the key
+      slurp:
+        src: /etc/rancher/homecloud-patch-key
+      register: patch_private_key
+      no_log: true
+      failed_when: false
+
+    - name: Look at what Argo has
+      command: kubectl get secret homecloud-patch -n argo -o json
+      register: patch_secret
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    # Server-side, so that no second copy of the key ends up in an annotation
+    - name: Write the secret
+      command: kubectl apply --server-side --force-conflicts -f -
+      args:
+        stdin: "{{ patch_manifest | to_json }}"
+      vars:
+        patch_manifest:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: homecloud-patch
+            namespace: argo
+          data:
+            key: "{{ patch_private_key.content }}"
+            known_hosts: "{{ patch_known_hosts | b64encode }}"
+      no_log: true
+      when:
+        - patch_private_key.content is defined
+        - patch_secret_now.key | default('') != patch_private_key.content or patch_secret_now.known_hosts | default('') != patch_known_hosts | b64encode

@@ -1,0 +1,111 @@
+---
+# Updates every Pi, one at a time, and restarts it. The same as the monthly workflow in
+# ../../helm/patching does by itself, for when you do not want to wait for it. It takes about 10
+# minutes for each Pi. Stops at the first problem, and leaves that Pi without new work.
+#
+# One Pi: ansible-playbook playbooks/patch.yaml --limit worker3
+- name: Announce it
+  hosts: rpi_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Open a maintenance window
+      command: kubectl apply -f -
+      args:
+        stdin: "{{ window | to_json }}"
+      vars:
+        window:
+          apiVersion: homecloud.internal/v1alpha1
+          kind: MaintenanceWindow
+          metadata: {name: patching}
+          spec:
+            machines: "{{ ansible_play_hosts_all }}"
+            duration: 3h
+            reason: Patching by hand
+      delegate_to: "{{ groups['master_node'][0] }}"
+      run_once: true
+
+# Workers first and the master last, as in the workflow
+- name: Update the Pis
+  hosts: worker_nodes:master_node:database_node
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: false
+  become: true
+  vars:
+    in_kubernetes: "{{ inventory_hostname not in groups['database_node'] }}"
+  tasks:
+    # The API has to be the newest part of Kubernetes, so the master gets a new k3s before all
+    - name: Update k3s on the master
+      command: /usr/local/sbin/homecloud-patch run k3s {{ k3s_version }}
+      delegate_to: "{{ groups['master_node'][0] }}"
+      when: in_kubernetes and ansible_play_hosts_all[0] == inventory_hostname
+
+    - name: Wait for the API
+      command: kubectl get --raw /readyz
+      delegate_to: "{{ groups['master_node'][0] }}"
+      register: api_ready
+      changed_when: false
+      until: api_ready.rc == 0
+      retries: 60
+      delay: 5
+
+    - name: Move the services away
+      command: kubectl drain {{ inventory_hostname }} --ignore-daemonsets --delete-emptydir-data --force --timeout=5m
+      delegate_to: "{{ groups['master_node'][0] }}"
+      when: in_kubernetes
+
+    - name: Update everything
+      command: /usr/local/sbin/homecloud-patch run all {{ k3s_version }}
+      async: 3600
+      poll: 15
+
+    - name: Restart it
+      reboot:
+        reboot_timeout: 900
+
+    - name: Wait until Kubernetes works on it
+      command: kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=10s
+      delegate_to: "{{ groups['master_node'][0] }}"
+      register: node_ready
+      changed_when: false
+      until: node_ready.rc == 0
+      retries: 60
+      delay: 5
+      when: in_kubernetes
+
+    - name: Let the services come back
+      command: kubectl uncordon {{ inventory_hostname }}
+      delegate_to: "{{ groups['master_node'][0] }}"
+      when: in_kubernetes
+
+    - name: Wait until Cilium and Falco run on it
+      command: >-
+        kubectl wait --for=condition=Ready pod -A --field-selector spec.nodeName={{ inventory_hostname }}
+        -l 'app.kubernetes.io/name in (cilium-agent, falco)' --timeout=10s
+      delegate_to: "{{ groups['master_node'][0] }}"
+      register: security_ready
+      changed_when: false
+      until: security_ready.rc == 0
+      retries: 90
+      delay: 10
+      when: in_kubernetes
+
+    - name: Wait until PostgreSQL answers
+      command: pg_isready
+      register: database_ready
+      changed_when: false
+      until: database_ready.rc == 0
+      retries: 30
+      delay: 5
+      when: not in_kubernetes
+
+- name: Close the maintenance window
+  hosts: rpi_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Delete it
+      command: kubectl delete maintenancewindow patching --ignore-not-found
+      delegate_to: "{{ groups['master_node'][0] }}"
+      run_once: true
