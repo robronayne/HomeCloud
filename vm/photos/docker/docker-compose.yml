@@ -17,9 +17,11 @@ services:
   # ---------------------------------------------------------------------------
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v2.7.5 # {"$imagepolicy": "flux-system:immich"}
+    image: ghcr.io/immich-app/immich-server:v4.0.1 # {"$imagepolicy": "flux-system:immich"}
     volumes:
       - ${MEDIA_DIR:?}/immich/upload:/usr/src/app/upload
+      # Files Immich can download again
+      - ${CONFIG_DIR:?}/cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env

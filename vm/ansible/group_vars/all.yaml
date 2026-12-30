@@ -102,6 +102,7 @@ stacks:
       METRICS_DIR: "{{ metrics_dir }}"
     dirs:
       - db-backup
+      - cache
 
   - name: actual
     compose: "{{ repo_vm_dir }}/actual/docker-compose.yml"

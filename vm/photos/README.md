@@ -234,7 +234,9 @@ A dump needs a database image with the same search extension it was made with. T
 
 ## Upgrading Immich
 
-Immich [updates itself](../README.md#updates), except to a new major version. Its database is [locked](../README.md#locked-versions), and only changes by hand. **Never go below 1.133.0**: older versions cannot use a database that has moved to VectorChord.
+Immich [updates itself](../README.md#updates), except to a new major version. **The phone app and the server must be at most one major version apart**, or the app cannot log in. The app updates itself, so when Immich releases a new major version, read its [migration guide](https://immich.app/blog/) and raise `range` for `immich` in [`vm-images.yaml`](../../cluster/flux/images/vm-images.yaml). Save a copy of the database first, with step 3 [here](../README.md#locked-versions): Immich cannot go back to an older version without it.
+
+Its database is [locked](../README.md#locked-versions), and only changes by hand. **Never go below 1.133.0**: older versions cannot use a database that has moved to VectorChord.
 
 ---
 
