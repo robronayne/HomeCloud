@@ -30,7 +30,7 @@ Flux looks for new images every 6 hours. It commits new versions to `main` as "F
 - **Minor and patch versions are automatic.** Major ones are not: change the `range` in [`images.yaml`](./images/images.yaml)
 - **Python stays on 3.13**, and **Pi-hole** has dates for versions, so it gets all of them
 - **To undo an update**, revert the commit and skip that version in its `range`, as gluetun does, or Flux installs it again
-- **To pause all updates**, set `suspend: true` in [`automation.yaml`](./images/automation.yaml)
+- **To pause all updates**, add `suspend: true` in [`automation.yaml`](./images/automation.yaml). For a few hours, a [`MaintenanceWindow`](../helm/homecloud-operator/README.md#maintenancewindow) does it for you
 - **The VM's containers are included.** Their versions are in [`vm-images.yaml`](./images/vm-images.yaml), and Flux writes them into the compose files in [`vm/`](../../vm/README.md#updates). The VM deploys them itself, at 04:00
 
 The scraper image is not included. Every job already downloads the newest one.
@@ -39,7 +39,8 @@ The scraper image is not included. Every job already downloads the newest one.
 
 1. Add the chart to [`helm/`](../helm/README.md)
 2. Add it to [`releases.yaml`](./releases/releases.yaml), and any new namespace to [`namespaces.yaml`](./releases/namespaces.yaml)
-3. Add its image to [`images.yaml`](./images/images.yaml), and the version to its entry in `releases.yaml`:
+3. If it uses one of the kinds from [homecloud-operator](../helm/homecloud-operator/README.md), such as `HomeService`, give it the same `dependsOn` as the others
+4. Add its image to [`images.yaml`](./images/images.yaml), and the version to its entry in `releases.yaml`:
 
 ```yaml
   values:

@@ -452,10 +452,9 @@ Do the same after a rebuild of the VM, or when one of those logins or the cluste
 1. Add the service to a compose file, or add a new stack folder with its own
 2. Keep settings under `${CONFIG_DIR:?}/<service>` and media under `${MEDIA_DIR:?}`
 3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
-4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart. To give it `https`, use `vm.httpsServices` instead
-5. Add it to [Uptime Kuma](../cluster/helm/uptime-kuma/README.md#adding-a-service) and [Glance](../cluster/helm/glance/README.md#changing-the-page)
-6. To keep it up to date, give it an exact version in the compose file, with the comment the others have after it, and add its image to [`vm-images.yaml`](../cluster/flux/images/vm-images.yaml)
-7. Deploy it
+4. Add it to the [`vm-services` chart](../cluster/helm/vm-services/values.yaml). That one entry gives it a name, an uptime check, and a tile on the home page
+5. To keep it up to date, give it an exact version in the compose file, with the comment the others have after it, and add its image to [`vm-images.yaml`](../cluster/flux/images/vm-images.yaml)
+6. Deploy it
 
 Its settings are committed to Gitea, and its logs sent to Loki, without any setup.
 

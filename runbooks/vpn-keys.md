@@ -13,22 +13,15 @@ The two keys are separate. Replace only the one in the alert.
 
 1. On **https://account.proton.me/u/0/vpn/WireGuard**, create a configuration named `PiCluster` for **GNU/Linux**. Leave the other options as they are, and copy the `PrivateKey`. Proton shows it only once
 2. In [Vaultwarden](https://vaultwarden.homecloud.internal), replace the password of `protonvpn-wireguard-cluster` with it
-3. Wait 2 minutes, then load it into the cluster:
+3. Wait. Within about 20 minutes the cluster loads the key, restarts the VPN, and checks that it works. `VERIFIED` should say `Passed`:
 
    ```bash
-   kubectl annotate externalsecret protonvpn -n vpn force-sync=$(date +%s) --overwrite
-   kubectl rollout restart -n vpn deploy/gluetun
-   kubectl rollout status -n vpn deploy/gluetun
+   kubectl get expiringcredential -n vpn protonvpn
    ```
 
-4. Check that it works. This should print an address that is not your home's:
+   To not wait: `kubectl annotate externalsecret protonvpn -n vpn force-sync=$(date +%s) --overwrite`
 
-   ```bash
-   kubectl exec -n vpn deploy/gluetun -- sh -c \
-     'https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip'
-   ```
-
-5. Delete the old `PiCluster` configuration on the Proton page. The two names are the same, so go by the expiry date
+4. Delete the old `PiCluster` configuration on the Proton page. The two names are the same, so go by the expiry date
 
 ## VM
 
@@ -54,5 +47,6 @@ The two keys are separate. Replace only the one in the alert.
 ## If It Does Not Work
 
 - **The pod or container never becomes healthy**: the key was not copied completely. Copy it again, or create another one
-- **The alert is still there after 10 minutes**: check that you changed the password of the right item. See [Key Ages](../cluster/helm/cluster-secrets/README.md#key-ages)
+- **The alert is still there after 20 minutes**: check that you changed the password of the right item. `kubectl describe expiringcredential -n vpn` shows the date it found
+- **It says `Failed`**, and you get an alert: the new key does not connect. Create another one, and save it the same way
 - **To go back**: the old key works until you delete it. It is in the password history of the item

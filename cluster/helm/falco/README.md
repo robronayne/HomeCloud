@@ -27,7 +27,7 @@ The [official stable rules](https://falcosecurity.github.io/rules/overview/), su
 
 Open the **Network - Security** dashboard in Grafana. **What Falco Saw** has the program, the container and the Pi.
 
-**Some alerts are you.** Running an Ansible playbook changes startup files, and so does installing something on a Pi. If the time matches, ignore it.
+**Some alerts are you.** Running an Ansible playbook changes startup files, and so does installing something on a Pi. If the time matches, ignore it. To not get it at all, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow) first.
 
 If a service sets off a rule every day, add an exception to `customRules` in [`values.yaml`](./values.yaml), as the first entry there does. Do not turn off the whole rule.
 

@@ -12,8 +12,8 @@ Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► Proton
         └── direct to internet: blocked by NetworkPolicy
 ```
 
-- **Proxy**: clients set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`. The proxy looks up site names itself, over the VPN.
-- **Lockdown**: a NetworkPolicy in `apps`, `argo`, `monitoring`, `storage`, `vault`, and `external-secrets` allows only the cluster and the Pis.
+- **Proxy**: pods take the proxy settings from the ConfigMap `vpn-proxy`. The proxy looks up site names itself, over the VPN.
+- **Lockdown**: [homecloud-operator](../homecloud-operator/README.md#vpnegress) keeps the other namespaces from reaching the internet directly, and tests it every 6 hours.
 - **Kill switch**: if the VPN drops, requests fail. They never fall back to the home connection.
 
 ### Not Covered
@@ -32,7 +32,7 @@ The key is separate from the OpenVPN login used on the VM.
 1. Sign in at https://account.proton.me/u/0/vpn/WireGuard
 2. Create a configuration for platform **GNU/Linux** and leave the other options as they are. Gluetun picks its own server, so any will do
 3. Copy the `PrivateKey` value from the `[Interface]` section. Proton shows it only once
-4. Save it in Vaultwarden the same day. The VPN stops when the configuration expires after a year, and you are [reminded](../cluster-secrets/README.md#key-ages) 30 days before
+4. Save it in Vaultwarden the same day. The VPN stops when the configuration expires after a year, and you are [reminded](../homecloud-operator/README.md#expiringcredential) 30 days before
 
 ### 2. Create the Secret
 
@@ -50,21 +50,11 @@ unset WG_KEY
 
 ### 3. Deploy
 
-The lockdown namespaces must exist, so create any that are missing: `kubectl create namespace apps`, `kubectl create namespace vault`, and `kubectl create namespace external-secrets`.
-
-Run these from `cluster/`. The first install leaves the lockdown off, so the hourly jobs keep working until the proxy is proven:
+Run this from `cluster/`:
 
 ```bash
-# Start the VPN and wait for it to connect
-helm upgrade --install gluetun ./helm/gluetun -n vpn --set egressLockdown.enabled=false
+helm upgrade --install gluetun ./helm/gluetun -n vpn
 kubectl rollout status -n vpn deploy/gluetun --timeout=3m
-
-# Point clients at the proxy
-helm upgrade argo-workflows ./helm/argo-workflows -n argo
-helm upgrade grafana ./helm/grafana -n monitoring
-
-# Block direct internet access
-helm upgrade gluetun ./helm/gluetun -n vpn --set egressLockdown.enabled=true
 ```
 
 ## Verification
@@ -76,17 +66,16 @@ kubectl run vpn-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.1
   -s -m 20 -x http://gluetun.vpn.svc.cluster.local:8888 https://ipinfo.io/ip
 ```
 
-Without the proxy, this should time out:
+Every namespace here should be `Safe`, which means that nothing gets out without the proxy:
 
 ```bash
-kubectl run direct-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.18.0 -- \
-  -sS -m 10 https://ipinfo.io/ip
+kubectl get vpnegress -A
 ```
 
 ## Adding a Workload
 
-1. Set the three proxy variables, as in [`hourly.yaml`](../argo-workflows/templates/workflows/hourly.yaml)
-2. Add its namespace to `egressLockdown.namespaces`
+1. Add `envFrom` with the ConfigMap `vpn-proxy`, as in [`hourly.yaml`](../argo-workflows/templates/workflows/hourly.yaml)
+2. For a new namespace, add it to `vpnEgress.namespaces` in the [operator's values](../homecloud-operator/values.yaml)
 
 ## Replacing the Key
 

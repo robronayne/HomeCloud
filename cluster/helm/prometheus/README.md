@@ -110,18 +110,9 @@ config:
 
 Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). They cover the Pis, disks, certificates, security, and the [backups](../../../vm/photos/README.md#watching-the-backups) on the WSL VM. The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
 
-For passwords and keys that expire, add an entry to `expiryReminders`. You get an alert 30 days ahead. If the key is in Vaultwarden, its age is [tracked for you](../cluster-secrets/README.md#key-ages). Otherwise give a date:
+Reminders about passwords and keys that expire, and alerts about full volumes and the VPN lockdown, come from [homecloud-operator](../homecloud-operator/README.md).
 
-```yaml
-expiryReminders:
-  - name: ProtonVPN key of the VM
-    item: protonvpn-wireguard-vm   # Also in keyAges of the cluster-secrets chart
-    days: 365
-    help: "Sent with the alert, such as a link to the steps."
-  - name: Docker Hub token
-    expires: "2027-06-30"
-    help: "Create a new one and update dockerhub-login in Vaultwarden."
-```
+While you work on a Pi, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow), so that you do not get alerts about it.
 
 ### Storage Configuration
 
@@ -136,7 +127,7 @@ retention:
   size: 2500MB
 ```
 
-Prometheus writes its database to the volume, which is on the microSD card of the node it runs on. At about 115 MB a day, 15 days take about 2 GB. `retention.size` deletes the oldest metrics early if that grows, because `local-path` does not enforce `persistence.size`. To keep more, raise both sizes, following [Storage Classes](../README.md#storage-classes).
+Prometheus writes its database to the volume, which is on the microSD card of the node it runs on. At about 115 MB a day, 15 days take about 2 GB. `retention.size` deletes the oldest metrics early if that grows, because `local-path` does not enforce `persistence.size`. If that is not enough, its [`VolumeBudget`](../homecloud-operator/README.md#volumebudget) stops Prometheus at 4 GB, before the card is full. To keep more, raise both sizes, following [Storage Classes](../README.md#storage-classes).
 
 ### Resource Limits
 

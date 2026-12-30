@@ -32,11 +32,12 @@ HomeCloud/
 │   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, portainer
 │   ├── flux/                 # Deploys the charts from main, and updates images
 │   ├── postgres/             # surf_analytics schema, roles, and users
+│   ├── operator/             # Go code of the cluster's own operator
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
 │
 ├── runbooks/                 # What to do when an alert asks for it
-├── .github/workflows/        # Lint checks and scraper image build
+├── .github/workflows/        # Lint checks and image builds
 ├── HomeCloud.png
 └── README.md
 ```
@@ -113,6 +114,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Kyverno | any | `kyverno` | Refuses deployments that break a rule |
 | Cilium | all k3s nodes | `kube-system` | Shows which services talk to each other |
 | Falco | all k3s nodes | `falco` | Warns about signs of a break-in |
+| HomeCloud Operator | any, plus an agent on all k3s nodes | `homecloud` | Service entries, key reminders, maintenance windows, volume limits, and the VPN lockdown |
 | Flux | any | `flux-system` | Deploys the Helm charts from `main`, and updates their images |
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |
@@ -130,5 +132,6 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 
 ## CI
 
-- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`.
+- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator.
+- `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

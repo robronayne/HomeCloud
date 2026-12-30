@@ -7,6 +7,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 ## Documentation
 
 - **[STANDARDS.md](./STANDARDS.md)** - Helm chart standardization guide and conventions
+- **[HomeCloud Operator Chart](./homecloud-operator/README.md)** - Service entries, key reminders, maintenance windows, volume limits, and the VPN lockdown
 - **[Networking Chart](./networking/README.md)** - Tailscale, service names, and HTTPS
 - **[Prometheus Chart](./prometheus/README.md)** - Monitoring and metrics collection
 - **[Grafana Chart](./grafana/README.md)** - Dashboards
@@ -239,7 +240,18 @@ Verify CRDs are installed:
 kubectl get crds | grep argoproj.io
 ```
 
-#### 2. Deploy Prometheus
+#### 2. Deploy the HomeCloud Operator
+
+The other charts use the kinds it adds, so it comes first. It also keeps their namespaces off the internet until the VPN is up:
+
+```bash
+kubectl apply -f ../../flux/releases/namespaces.yaml
+kubectl create namespace external-secrets
+cd ../..
+helm upgrade --install homecloud-operator ./helm/homecloud-operator -n homecloud --wait
+```
+
+See its [README](./homecloud-operator/README.md#installation). Then deploy Prometheus:
 
 ```bash
 helm upgrade --install prometheus ./helm/prometheus -n monitoring --create-namespace

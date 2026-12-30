@@ -121,13 +121,11 @@ Each one needs Tailscale, signed in, and the CA file that `trust_ca.sh` saves to
 - **iPhone or iPad**: AirDrop the file to it. Install it under **Settings → General → VPN & Device Management**, then turn it on under **Settings → General → About → Certificate Trust Settings**. It is not trusted until you do both
 - **Windows**: `certutil -addstore -user Root homecloud-ca.crt`
 - **Firefox**: if it still warns, import the file under **Settings → Privacy & Security → View Certificates → Authorities**
-- **WSL VM**: it runs its own Tailscale, set up by [Ansible](../../../vm/README.md#names-and-remote-access), and joins as the device `vm` with the tag `tag:homecloud`. Its names, such as `emby.homecloud.internal`, point straight at it and not at Traefik. Set `vm.address` in `values.yaml` to what `tailscale ip -4` prints on the VM, and list each service under `vm.services`. They use `http://`. One that browsers only run over `https`, such as Actual, goes under `vm.httpsServices` instead: its name points at Traefik, which has the certificate and passes it on to the VM
+- **WSL VM**: it runs its own Tailscale, set up by [Ansible](../../../vm/README.md#names-and-remote-access), and joins as the device `vm` with the tag `tag:homecloud`. Its names, such as `emby.homecloud.internal`, point straight at it and not at Traefik. Set `vm.address` in `values.yaml` to what `tailscale ip -4` prints on the VM, and list each service in the [`vm-services` chart](../vm-services/values.yaml). They use `http://`. One that browsers only run over `https`, such as Actual, has `https: true` there: its name points at Traefik, which has the certificate and passes it on to the VM
 
 ## Adding a Service
 
-Give it an Ingress with a host under `homecloud.internal`, like [Grafana's](../grafana/templates/ingress.yaml). DNS and HTTPS already work for any name.
-
-To see it on the home page and check that it is up, add it to [Glance](../glance/README.md#changing-the-page) and [Uptime Kuma](../uptime-kuma/README.md#adding-a-service). Its logs are collected without any setup.
+Give it a [`HomeService`](../homecloud-operator/README.md#homeservice), like [Grafana's](../grafana/templates/homeservice.yaml). That one entry is its page, name, uptime check, and place on the home page. Its logs are collected without any setup.
 
 ## Reaching the VM from the Cluster
 

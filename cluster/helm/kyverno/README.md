@@ -24,7 +24,7 @@ These only report it, because some services do not follow them yet:
 | Rule | Why |
 |---|---|
 | `require-memory-limit` | A leak could freeze a Pi |
-| `require-non-root` | Root in a container is one bug away from root on the Pi |
+| `require-non-root` | Root in a container is one bug away from root on the Pi | `homecloud`, to measure volumes |
 | `disallow-privilege-escalation` | Stops a process from gaining rights |
 | `require-dropped-capabilities` | Services rarely need any |
 

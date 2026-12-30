@@ -28,7 +28,7 @@ helm upgrade --install glance ./helm/glance -n monitoring
 
 | To change | Edit |
 |---|---|
-| The services listed | [`files/services.json`](./files/services.json). `key` is the monitor's name in Uptime Kuma, or the Helm release. Add `"scheme": "http"` for one on the WSL VM |
+| The services listed | `home` in the [`HomeService`](../homecloud-operator/README.md#homeservice) of each. For something with no page and no check, `background` in [`values.yaml`](./values.yaml) |
 | The boxes | [`files/glance.yml`](./files/glance.yml) |
 | The look | [`files/homecloud.css`](./files/homecloud.css) |
 
@@ -43,5 +43,5 @@ kubectl logs -n monitoring deploy/glance
 ```
 
 - **A red `ERROR` box**: that source is not answering. The other boxes keep working
-- **Pi-hole shows `401`**: the password changed. Run `kubectl rollout restart -n monitoring deploy/glance`
-- **A gray dot**: nothing in Uptime Kuma or Kubernetes has that `key`
+- **Pi-hole shows `401`**: the password just changed. Glance is restarted for you within about 20 minutes
+- **A gray dot**: nothing in Uptime Kuma or Kubernetes has that name. Set `home.workload` to its Deployment or DaemonSet

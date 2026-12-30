@@ -26,9 +26,15 @@ Uptime Kuma ──────────────────┴─► ntfy
 | Old logs are not being deleted | For a day | Every 3 days |
 | A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | Every 3 days |
 | It cannot tell when a key expires | No date from Vaultwarden for a day | Every 3 days |
+| A new key does not work | 5 minutes after it was replaced | Every 3 days |
+| A pod can get around the VPN | Within minutes of the [test](../homecloud-operator/README.md#vpnegress) that finds it | Every hour |
+| The VPN lockdown was not tested | For a day | Every 3 days |
+| A volume is too large, or its service was stopped | See [VolumeBudget](../homecloud-operator/README.md#volumebudget) | Every 3 days, or every hour once it is stopped |
+| A service is not set up completely | For 30 minutes | Every 3 days |
+| The HomeCloud operator is down | 15 minutes | Every 3 days |
 | Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | Once |
 
-You also get a message when each one is over. The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the list is `expiryReminders` in the [Prometheus values](../prometheus/values.yaml).
+You also get a message when each one is over. To silence a Pi while you work on it, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow). The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the keys are in the [cluster-secrets values](../cluster-secrets/values.yaml).
 
 **What it cannot tell you:** if the power or internet at home goes out, or every Pi is down, nothing is left to send an alert.
 
