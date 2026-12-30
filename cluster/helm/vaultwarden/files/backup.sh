@@ -36,10 +36,13 @@ for item in /data/attachments /data/sends /data/rsa_key* /data/config.json; do
 done
 
 export AWS_EC2_METADATA_DISABLED=true AWS_MAX_ATTEMPTS=3
+# The newer way to upload, which aws picks by itself, hangs forever behind the VPN's proxy
+export AWS_CONFIG_FILE=$work/aws.conf
+printf '[default]\ns3 =\n  preferred_transfer_client = classic\n' > "$AWS_CONFIG_FILE"
 
 garage() {
   AWS_ACCESS_KEY_ID=$GARAGE_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$GARAGE_SECRET_KEY \
-    aws --endpoint-url "$GARAGE_URL" --region "$GARAGE_REGION" --cli-connect-timeout 20 "$@"
+    timeout 300 aws --endpoint-url "$GARAGE_URL" --region "$GARAGE_REGION" --cli-connect-timeout 20 "$@"
 }
 
 # What is in the vault, as one checksum. Signing in changes the database too, and the cluster
@@ -121,7 +124,7 @@ to_garage() {
 # AWS does keep old versions, so there the name is always the same. This key can only add
 # shellcheck disable=SC2329  # called through twice
 to_aws() {  # bucket, region
-  aws --region "$2" --cli-connect-timeout 20 \
+  timeout 300 aws --region "$2" --cli-connect-timeout 20 \
     s3 cp --no-progress "$archive" "s3://$1/vaultwarden/vaultwarden.tar.age"
 }
 
