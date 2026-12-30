@@ -67,10 +67,16 @@ worker3 | SUCCESS => {
    ```
 
 2. **Run the Playbook:**
-   Execute the Ansible playbook to install and update dependencies, Docker, Helm, and k3s on all nodes.
+   Execute the Ansible playbook to install dependencies, Docker, Helm, and k3s on all nodes.
    ```bash
    ansible-playbook playbooks/site.yaml
    ```
+
+**You can run it again at any time.** It installs what is missing and puts settings back that someone changed. A second run says `changed=0`. It does not update what is installed: the [monthly patching](../../runbooks/monthly-patching.md) does that.
+
+To see what it would do, without doing it: `ansible-playbook playbooks/site.yaml --check --diff`
+
+The versions of everything that does not come from `apt`, such as k3s, are in [`group_vars/all.yaml`](./group_vars/all.yaml). The playbooks never go back to an older one.
 
 ## Available Playbooks
 
@@ -80,13 +86,13 @@ The following playbooks are available in the `playbooks/` directory:
 |----------|-------------|
 | `site.yaml` | Main playbook that orchestrates all deployments |
 | `deploy_cluster.yaml` | Sets up the complete Kubernetes cluster |
-| `deploy_common.yaml` | Installs common dependencies and updates packages |
+| `deploy_common.yaml` | Installs common dependencies |
 | `deploy_ssh_security.yaml` | Allows SSH keys only, and installs fail2ban on all nodes |
 | `deploy_fixed_ip.yaml` | Gives each Pi a permanent address that does not come from the router |
 | `add_wifi.yaml` | Saves another Wi-Fi network on every Pi, before a move |
 | `deploy_docker.yaml` | Installs Docker CE on all nodes |
 | `deploy_helm.yaml` | Installs Helm package manager on master node |
-| `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes |
+| `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes. [Moves its data to the SSD](#kubernetes-on-the-ssd) once |
 | `deploy_log_limits.yaml` | Sets how much each container on the Pis may log. Restarts k3s on one Pi at a time |
 | `deploy_node_exporter.yaml` | Installs Prometheus Node Exporter for metrics |
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
@@ -94,14 +100,20 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_fluent_bit.yaml` | Sends the PostgreSQL Pi's logs to Loki. Not part of `site.yaml`, since Loki must be running first |
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
 | `deploy_s3_storage.yaml` | Mounts the SSD on the master and creates a folder for Garage and each app |
+| `deploy_disk_health.yaml` | Checks the cards, the SSD and the files on them, see the [runbook](../../runbooks/disk-health.md) |
+| `deploy_backups.yaml` | Backs up the master and the postgres Pi every night, see [Backups](../../backups/README.md) |
+| `deploy_patch.yaml` | Lets the [monthly patching](../../runbooks/monthly-patching.md) update the Pis. Run it once more after Argo is installed |
+| `patch.yaml` | Does that patching now. Not part of `site.yaml` |
 
 ## Roles
 
 Each playbook uses modular roles located in the `roles/` directory:
 
 - **cluster**: Kubernetes cluster initialization and configuration
-- **common**: System updates and common package installation
+- **backup**: Nightly backups and monthly restore tests. In [`backups/`](../../backups/README.md), since the VM uses it too
+- **common**: Common package installation
 - **coredns**: CoreDNS configuration for hostname resolution
+- **disk_health**: Checks for failing cards and damaged files
 - **docker**: Docker CE installation and user configuration
 - **fixed_ip**: Permanent addresses, cable and Wi-Fi failover, and `/etc/hosts`
 - **fluent_bit**: Fluent Bit on the PostgreSQL Pi
@@ -110,6 +122,8 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **k3s_worker**: K3s worker node configuration
 - **log_limits**: Size limit for the logs of each container on the Pis
 - **node_exporter**: Prometheus Node Exporter installation
+- **patch**: What the monthly patching may do on a Pi
+- **release_binary**: Downloads one program, and checks its checksum
 - **postgres**: PostgreSQL installation with custom data directory
 - **postgres_exporter**: PostgreSQL Exporter for Prometheus monitoring
 - **s3_storage**: SSD mount, and a folder for Garage and each app
@@ -137,6 +151,26 @@ If a router ever uses `10.77.0.x` itself, change `node_ip` in `hosts`, `machines
 
 `deploy_kubernetes.yaml` does this once, the first time it runs after `deploy_fixed_ip.yaml`. etcd remembers the address it was created with, so the playbook stops k3s, copies its data, and tells etcd the new one. Services are down for a few minutes. If it fails, it puts the old data and settings back. It also works if the router has already changed and k3s will not start.
 
+## Kubernetes on the SSD
+
+On the master, `/var/lib/rancher/k3s` is a folder on the SSD. That is the database of Kubernetes, the container images, and the copies of the database. It was on the microSD card before. etcd writes all the time, and stops when the card keeps it waiting for too long, which restarted Kubernetes.
+
+`deploy_kubernetes.yaml` moves it once:
+
+1. It copies most of it while Kubernetes runs, then stops Kubernetes and copies the rest. **The services on the master, `kubectl` and Traefik are away for a few minutes**
+2. It compares every byte of the database, the certificates and the keys
+3. It starts Kubernetes from the SSD. If anything fails, it puts everything back on the card
+
+The old data stays on the card, in `/var/lib/rancher/k3s-on-card`. Delete it after a week or two without problems. It holds secrets that are not encrypted:
+
+```bash
+ssh master 'findmnt /var/lib/rancher/k3s && sudo rm -rf /var/lib/rancher/k3s-on-card'
+```
+
+**Now Kubernetes needs the SSD.** Without it, k3s does not start, so that it never creates an empty cluster on the card. Plug the SSD into a **blue USB 3 port**: see [The SSD Is Missing](../../runbooks/disk-health.md#the-ssd-is-missing).
+
+The same playbook also encrypts the secrets inside the database, once.
+
 ## SSH Security
 
 `deploy_ssh_security.yaml` turns off password logins and installs [fail2ban](https://github.com/fail2ban/fail2ban). Five failed logins in ten minutes block an address from SSH for an hour. Each repeat doubles that, up to a week.
@@ -163,7 +197,7 @@ If your own computer gets blocked at home, connect through Tailscale instead: `s
 - Installs K3s on master node and initializes cluster
 - Retrieves join token for worker nodes
 - Configures worker nodes to join the cluster
-- Updates local kubeconfig for cluster access
+- Saves the admin login in `~/.kube/k3sconfig`, and keeps the server address you chose there
 
 ### PostgreSQL Setup (`deploy_postgres.yaml`)
 

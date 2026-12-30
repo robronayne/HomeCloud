@@ -1,0 +1,168 @@
+# Tests the alerts in ../files/alerts.yaml. CI runs this for each pull request. By hand, from cluster/helm/prometheus:
+#   docker run --rm -v "$PWD:/chart:ro" -w /chart/tests --entrypoint promtool quay.io/prometheus/prometheus:v3.17.0 test rules alerts.yaml
+rule_files:
+  - ../files/alerts.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: healthy disks are quiet, and the heartbeat always beats
+    interval: 1m
+    input_series:
+      - {series: 'node_filesystem_readonly{job="raspberry-pi-nodes", instance="worker1:9100", mountpoint="/"}', values: '0x120'}
+      - {series: 'node_filesystem_readonly{job="raspberry-pi-nodes", instance="worker1:9100", mountpoint="/run/credentials"}', values: '1x120'}
+      - {series: 'homecloud_disk_write_test_success{instance="worker1:9100", mount="/"}', values: '1x120'}
+      - {series: 'homecloud_disk_mounted{instance="worker1:9100", mount="/"}', values: '1x120'}
+      - {series: 'homecloud_disk_filesystem_errors{instance="worker1:9100", mount="/"}', values: '0x120'}
+      - {series: 'homecloud_disk_damaged_files{instance="worker1:9100", kind="system"}', values: '0x120'}
+      - {series: 'homecloud_disk_write_test_last_run_timestamp_seconds{instance="worker1:9100"}', values: '0+60x120'}
+    alert_rule_test:
+      - {eval_time: 90m, alertname: DiskReadOnly, exp_alerts: []}
+      - {eval_time: 90m, alertname: DiskTestFailed, exp_alerts: []}
+      - {eval_time: 90m, alertname: DiskMissing, exp_alerts: []}
+      - {eval_time: 90m, alertname: DiskErrors, exp_alerts: []}
+      - {eval_time: 90m, alertname: FilesDamaged, exp_alerts: []}
+      - {eval_time: 90m, alertname: DiskNotChecked, exp_alerts: []}
+      - eval_time: 90m
+        alertname: Watchdog
+        exp_alerts: [{exp_labels: {severity: none}}]
+
+  - name: a card that went read-only gives one alert, not two
+    interval: 1m
+    input_series:
+      - {series: 'node_filesystem_readonly{job="raspberry-pi-nodes", instance="worker2:9100", mountpoint="/", device="/dev/mmcblk0p2"}', values: '1x10'}
+      - {series: 'homecloud_disk_write_test_success{instance="worker2:9100", mount="/"}', values: '0x10'}
+      - {series: 'homecloud_disk_write_test_success{instance="worker3:9100", mount="/"}', values: '0x10'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DiskReadOnly
+        exp_alerts:
+          - exp_labels: {severity: critical, node: worker2, instance: "worker2:9100", mountpoint: /}
+            exp_annotations:
+              title: worker2 can no longer write to /
+              message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+              resolved: worker2 can write to / again
+      - eval_time: 5m
+        alertname: DiskTestFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, node: worker3, instance: "worker3:9100", mount: /}
+            exp_annotations:
+              title: / on worker3 is failing
+              message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+              resolved: / on worker3 passes its test again
+
+  - name: errors, damage, and a drive that is gone
+    interval: 1m
+    input_series:
+      - {series: 'homecloud_disk_filesystem_errors{instance="master:9100", mount="/"}', values: '3x10'}
+      - {series: 'homecloud_disk_read_errors{instance="master:9100", disk="mmcblk0"}', values: '7x10'}
+      - {series: 'homecloud_disk_smart_bad_sectors{instance="master:9100", disk="sda"}', values: '0x10'}
+      - {series: 'homecloud_disk_smart_healthy{instance="master:9100", disk="sda"}', values: '0x10'}
+      - {series: 'homecloud_disk_damaged_files{instance="postgres:9100", kind="databases"}', values: '2x10'}
+      - {series: 'homecloud_disk_mounted{instance="master:9100", mount="/mnt/ssd"}', values: '0x10'}
+    promql_expr_test:
+      - expr: count by (alertname, node) (ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples:
+          - {labels: '{alertname="DiskErrors", node="master"}', value: 2}
+          - {labels: '{alertname="DiskUnhealthy", node="master"}', value: 1}
+          - {labels: '{alertname="FilesDamaged", node="postgres"}', value: 1}
+          - {labels: '{alertname="DiskMissing", node="master"}', value: 1}
+          - {labels: '{alertname="Watchdog"}', value: 1}
+
+  - name: a check that stopped
+    interval: 4m
+    input_series:
+      - {series: 'homecloud_disk_write_test_last_run_timestamp_seconds{instance="worker1:9100"}', values: '0x4000'}
+      - {series: 'homecloud_disk_files_last_run_timestamp_seconds{instance="worker1:9100"}', values: '0x4000'}
+    promql_expr_test:
+      - expr: count by (check) (ALERTS{alertname="DiskNotChecked", alertstate="firing"})
+        eval_time: 2h
+        exp_samples: [{labels: '{check="write"}', value: 1}]
+      - expr: count by (check) (ALERTS{alertname="DiskNotChecked", alertstate="firing"})
+        eval_time: 10d
+        exp_samples: [{labels: '{check="write"}', value: 1}, {labels: '{check="files"}', value: 1}]
+
+  - name: patching that failed, stopped, or left a Pi out of service
+    interval: 1m
+    input_series:
+      - {series: 'homecloud_patch_success{instance="worker3:9100"}', values: '0x200'}
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="worker3:9100"}', values: '0x200'}
+      - {series: 'argo_cronworkflow_failed{name="patching", namespace="argo"}', values: '0x60 1x140'}
+      - {series: 'kube_node_spec_unschedulable{node="worker3"}', values: '1x200'}
+      - {series: 'kube_node_spec_unschedulable{node="worker1"}', values: '0x20 1x15 0x165'}
+    promql_expr_test:
+      - expr: count by (alertname, node) (ALERTS{alertstate="firing", alertname=~"Pi.*|Patch.*"})
+        eval_time: 50m
+        exp_samples: [{labels: '{alertname="PatchFailed", node="worker3"}', value: 1}]
+      - expr: count by (alertname, node) (ALERTS{alertstate="firing", alertname=~"Pi.*|Patch.*"})
+        eval_time: 2h
+        exp_samples:
+          - {labels: '{alertname="PatchFailed", node="worker3"}', value: 1}
+          - {labels: '{alertname="PatchingStopped"}', value: 1}
+          - {labels: '{alertname="PiOutOfService", node="worker3"}', value: 1}
+
+  - name: backups and restore tests, each with its own advice
+    interval: 4m
+    input_series:
+      - {series: 'homecloud_backup_success{job="raspberry-pi-nodes", instance="master:9100", backup="Kubernetes database backup"}', values: '0x800'}
+      - {series: 'homecloud_backup_last_success_timestamp_seconds{job="raspberry-pi-nodes", instance="master:9100", backup="SSD apps backup"}', values: '0x800'}
+      - {series: 'homecloud_backup_last_success_timestamp_seconds{job="vm", instance="vm:9100", backup="Actual backup"}', values: '0x800'}
+      - {series: 'homecloud_restore_test_success{instance="postgres:9100", test="surf_analytics"}', values: '0x800'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="postgres:9100", test="surf_analytics"}', values: '0x800'}
+    alert_rule_test:
+      - eval_time: 2d
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, job: raspberry-pi-nodes, instance: "master:9100", backup: Kubernetes database backup}
+            exp_annotations:
+              title: Kubernetes database backup failed
+              message: "It tries again tonight. To see why, run on the Pi master:9100: journalctl -u 'homecloud-backup@*'"
+              resolved: Kubernetes database backup works again
+      - eval_time: 2d
+        alertname: BackupLate
+        exp_alerts:
+          - exp_labels: {severity: warning, service: SSD, job: raspberry-pi-nodes}
+            exp_annotations:
+              title: SSD is not being backed up
+              message: "The last full backup was 2d 0h 0m 0s ago. Run on the Pi: systemctl list-timers 'homecloud-backup@*'"
+              resolved: SSD is backed up again
+          - exp_labels: {severity: warning, service: Actual, job: vm}
+            exp_annotations:
+              title: Actual is not being backed up
+              message: The last full backup was 2d 0h 0m 0s ago. Check that the PC and the VM are on.
+              resolved: Actual is backed up again
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing", alertname=~"Restore.*"})
+        eval_time: 2d
+        exp_samples: [{labels: '{alertname="RestoreTestFailed"}', value: 1}]
+
+  - name: the VM no longer hears the cluster
+    interval: 1m
+    input_series:
+      - {series: 'homecloud_heartbeat_last_received_timestamp_seconds{job="vm", instance="vm:9100"}', values: '0+60x30 1800x60'}
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="HeartbeatNotReceived", alertstate="firing"}) or vector(0)
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: count(ALERTS{alertname="HeartbeatNotReceived", alertstate="firing"}) or vector(0)
+        eval_time: 80m
+        exp_samples: [{labels: '{}', value: 1}]
+
+  # The clock of a test starts at 0, so 41 days ago is a negative time. worker1 also failed, and one
+  # alert is enough for that
+  - name: machines and backups that were last updated or tested 39 and 41 days ago
+    interval: 1m
+    input_series:
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="postgres:9100"}', values: '-3369600x130'}
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="vm:9100"}', values: '-3542400x130'}
+      - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="worker1:9100"}', values: '-3542400x130'}
+      - {series: 'homecloud_patch_success{instance="worker1:9100"}', values: '0x130'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="postgres:9100", test="surf_analytics"}', values: '-3369600x130'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="vm:9100", test="Immich"}', values: '-3542400x130'}
+    promql_expr_test:
+      - expr: count by (alertname, node, test) (ALERTS{alertstate="firing", alertname=~"(Patch|RestoreTest)Late"})
+        eval_time: 2h
+        exp_samples:
+          - {labels: '{alertname="PatchLate", node="vm"}', value: 1}
+          - {labels: '{alertname="RestoreTestLate", test="Immich"}', value: 1}

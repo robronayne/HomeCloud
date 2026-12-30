@@ -3,3 +3,4 @@
   systemd:
     name: postgres_exporter
     state: restarted
+    daemon_reload: true

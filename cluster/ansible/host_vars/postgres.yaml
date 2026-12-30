@@ -1,0 +1,33 @@
+---
+# ==============================================================================
+# BACKUPS
+# ==============================================================================
+backup_jobs:
+  # The newest 5 dumps stay on this Pi too, for the restore test
+  - name: surf_analytics
+    script: |
+      TITLE="surf_analytics backup"
+      # The scrapers add rows every hour
+      ALWAYS_CHANGED=yes
+      collect() {
+        local folder=/var/backups/homecloud name old
+        name=surf_analytics-$(date +%F-%H%M).dump
+        mkdir -p "$folder"
+        (cd / && setpriv --reuid postgres --regid postgres --init-groups pg_dump --format=custom surf_analytics) > "$folder/new.tmp" ||
+          fail "Could not dump the database"
+        # Reads the whole dump
+        pg_restore --file=/dev/null "$folder/new.tmp" || fail "The dump is damaged"
+        mv "$folder/new.tmp" "$folder/$name"
+        find "$folder" -name 'surf_analytics-*.dump' | sort | head -n -5 | while read -r old; do rm "$old"; done
+        # Users and their rights are not in the dump
+        (cd / && setpriv --reuid postgres --regid postgres --init-groups pg_dumpall --roles-only) > "$data/roles.sql" ||
+          fail "Could not dump the users"
+        cp "$folder/$name" "$data/surf_analytics.dump"
+      }
+
+restore_tests:
+  - name: surf_analytics
+    script: |
+      TITLE="surf_analytics"
+      DUMP='/var/backups/homecloud/surf_analytics-*.dump'
+      QUERY="SELECT (SELECT count(*) FROM ingested.swell_data) + (SELECT count(*) FROM ingested.wind_data)"

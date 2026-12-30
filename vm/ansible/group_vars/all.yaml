@@ -172,6 +172,52 @@ gitea_config_repo: vm-config
 config_history_time: "03:10"
 
 # ==============================================================================
+# BACKUPS
+# ==============================================================================
+# What the containers do not back up themselves. Photos and documents have their own jobs, in
+# photos/docker and papra. The role is in ../../../backups, and the cluster uses it too.
+backup_time: "01:10"
+backup_metrics_dir: "{{ metrics_dir }}"
+backup_jobs:
+  - name: actual
+    script: |
+      TITLE="Actual backup"
+      collect() { copy_folder "{{ config_root }}/actual/data" data; }
+
+  # The generated passwords, and Gitea's history of every setting. That history holds the .env
+  # files and API keys in plain text, which is why it is sent encrypted and not mirrored to
+  # another Git server
+  - name: settings
+    script: |
+      TITLE="VM settings backup"
+      history="{{ state_dir }}/config-history"
+      collect() {
+        copy_folder "{{ secrets_dir }}" etc-homecloud
+        if [[ -d $history/.git ]]; then
+          git -C "$history" bundle create --quiet "$data/vm-config.bundle" --all || fail "Could not pack the history"
+          git -C "$history" bundle verify --quiet "$data/vm-config.bundle" || fail "The packed history is damaged"
+        fi
+      }
+      # Git packs the same history differently each time, so its newest commit counts instead
+      fingerprint() {
+        {
+          find "$data/etc-homecloud" -type f -print0 | sort -z | xargs -0 cat
+          git -C "$history" rev-parse HEAD 2> /dev/null || true
+          echo "$AGE_RECIPIENT $TARGETS"
+        } | sha256sum | cut -d ' ' -f 1
+      }
+
+# Every month, into a throwaway container of the same image as the real database
+restore_tests:
+  - name: immich
+    script: |
+      TITLE="Immich"
+      DUMP="{{ config_root }}/photos/db-backup/immich-db.sql"
+      # Not with --format, because Ansible would take its braces for its own
+      IMAGE=$(docker inspect immich_postgres | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["Config"]["Image"])')
+      QUERY="SELECT count(*) FROM asset"
+
+# ==============================================================================
 # UPDATES
 # ==============================================================================
 # Every night the VM deploys what changed in vm/ on main, such as the new versions that
@@ -182,7 +228,15 @@ updates_repo: https://github.com/robronayne/HomeCloud.git
 updates_branch: main
 # What it may change. The rest can restart Docker or cut off the network, so that is only
 # done by hand.
-updates_tags: [stacks, gitea, proxy, monitoring, updates]
+updates_tags: [stacks, gitea, proxy, monitoring, heartbeat, backups, patching, updates]
+
+# ==============================================================================
+# PATCHING
+# ==============================================================================
+# Ubuntu, Docker, and everything else from apt. The first of each month, after the Pis.
+# See ../../../runbooks/monthly-patching.md.
+patching_enabled: true
+patching_schedule: "*-*-01 05:00:00"
 
 # ==============================================================================
 # MONITORING
@@ -194,6 +248,11 @@ monitoring_enabled: true
 node_exporter_port: 9100
 cadvisor_port: 8081
 portainer_agent_port: 9001
+# Where Alertmanager sends its sign of life, see "Heartbeat" in ../../README.md. After this many
+# minutes without one, the VM sends a message to your phone. Restarting a Pi takes about 5
+heartbeat_enabled: true
+heartbeat_port: 9095
+heartbeat_silent_minutes: 15
 # Services outside Docker whose logs and state are worth having. New containers need no
 # setup.
 monitoring_units:
@@ -203,4 +262,6 @@ monitoring_units:
   - mnt-media.mount
   - homecloud-config-history.service
   - homecloud-update.service
+  - homecloud-heartbeat.service
+  - homecloud-patch.service
   - fluent-bit.service

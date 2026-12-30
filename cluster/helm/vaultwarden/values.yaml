@@ -69,7 +69,7 @@ backup:
   # Built from cluster/tools
   image:
     repository: robronayne/homecloud-tools
-    tag: 1.0.0
+    tag: 1.1.0
     pullPolicy: IfNotPresent
 
   # Not a secret: it can only encrypt. The private key that opens the backups is only on

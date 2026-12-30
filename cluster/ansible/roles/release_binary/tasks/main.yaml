@@ -1,0 +1,58 @@
+---
+# Installs one program from a release on GitHub, if this version is not there yet.
+#   release_name             the program, and its name in /usr/local/bin
+#   release_version          such as v1.2.3
+#   release_url              the .tar.gz to download
+#   release_sha256           its checksum. A different file is refused
+#   release_version_command  prints the installed version
+#   release_notify           optional, the handler that restarts it
+
+- name: "Look at the installed version of {{ release_name }}"
+  command: "{{ release_version_command }}"
+  register: release_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Two backslashes, because one and a "b" is a backspace here
+- name: "Install {{ release_name }} {{ release_version }}"
+  when: >-
+    (release_installed.stdout | default('') + release_installed.stderr | default(''))
+    is not search('\\bv?' + (release_version | regex_replace('^v', '') | regex_escape) + '\\b')
+  block:
+    - name: Create a folder for the download
+      tempfile:
+        state: directory
+        prefix: homecloud-
+      register: release_folder
+
+    - name: Download it
+      get_url:
+        url: "{{ release_url }}"
+        dest: "{{ release_folder.path }}/release.tar.gz"
+        checksum: "sha256:{{ release_sha256 }}"
+        mode: '0600'
+
+    - name: Unpack it
+      unarchive:
+        src: "{{ release_folder.path }}/release.tar.gz"
+        dest: "{{ release_folder.path }}"
+        remote_src: true
+        extra_opts: [--strip-components=1]
+
+    - name: Put it in place
+      copy:
+        src: "{{ release_folder.path }}/{{ release_name }}"
+        dest: "/usr/local/bin/{{ release_name }}"
+        owner: root
+        group: root
+        mode: '0755'
+        remote_src: true
+      notify: "{{ release_notify }}"
+  always:
+    - name: Remove the download
+      file:
+        path: "{{ release_folder.path }}"
+        state: absent
+      when: release_folder.path is defined
+      changed_when: false

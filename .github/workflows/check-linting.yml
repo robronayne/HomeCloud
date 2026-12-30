@@ -82,11 +82,17 @@ jobs:
         with:
           fetch-depth: 0  # To compare with main
 
-      - name: Check that the backup uses the version that gets built
+      - name: Check that everything uses the version that gets built
         run: |
           version=$(cat cluster/tools/VERSION)
-          if ! grep -A1 'repository: robronayne/homecloud-tools' cluster/helm/vaultwarden/values.yaml | grep -q "tag: $version\b"; then
-            echo "::error::Set the tag of homecloud-tools in cluster/helm/vaultwarden/values.yaml to $version."
+          for file in cluster/helm/vaultwarden/values.yaml cluster/helm/patching/values.yaml; do
+            if ! grep -A1 'repository: robronayne/homecloud-tools' "$file" | grep -q "tag: $version\b"; then
+              echo "::error::Set the tag of homecloud-tools in $file to $version."
+              exit 1
+            fi
+          done
+          if ! grep -q "robronayne/homecloud-tools:$version\b" backups/roles/backup/defaults/main.yaml; then
+            echo "::error::Set the version of homecloud-tools in backups/roles/backup/defaults/main.yaml to $version."
             exit 1
           fi
 
@@ -96,6 +102,60 @@ jobs:
           if ! git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- cluster/tools/Dockerfile &&
             [ "$before" = "$(cat cluster/tools/VERSION)" ]; then
             echo "::error::The tools image changed. Raise the number in cluster/tools/VERSION, or the Pis keep the old one."
+            exit 1
+          fi
+
+  image-updates:
+    name: Image Update Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test the script that decides when a new version is old enough
+        run: python3 .github/scripts/test_image_updates.py
+
+  alerts:
+    name: Alert Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test the alerts
+        run: |
+          docker run --rm -v "$PWD/cluster/helm/prometheus:/chart:ro" -w /chart/tests --entrypoint promtool \
+            quay.io/prometheus/prometheus:v3.17.0 test rules alerts.yaml
+
+  ansible:
+    name: Ansible Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: pipx install --include-deps ansible
+
+      # Reads each playbook and role. It connects to nothing
+      - name: Check the playbooks
+        run: |
+          echo none > /tmp/no-password
+          # The real one is encrypted, and no value is needed here
+          cp cluster/ansible/vars/secrets.yaml.example cluster/ansible/vars/secrets.yaml
+          for folder in cluster/ansible vm/ansible; do
+            (cd "$folder" && for playbook in playbooks/*.yaml; do
+              ANSIBLE_VAULT_PASSWORD_FILE=/tmp/no-password ansible-playbook --syntax-check "$playbook" > /dev/null || exit 1
+            done) || exit 1
+          done
+
+      # Ansible installs k3s on a new Pi, and the monthly patching updates it
+      - name: Check that both have the same version of k3s
+        run: |
+          ansible=$(sed -n 's/^k3s_version: *//p' cluster/ansible/group_vars/all.yaml)
+          patching=$(sed -n 's/^k3sVersion: *//p' cluster/helm/patching/values.yaml)
+          if [ -z "$ansible" ] || [ "$ansible" != "$patching" ]; then
+            echo "::error::k3s is $ansible in cluster/ansible/group_vars/all.yaml, and $patching in cluster/helm/patching/values.yaml."
             exit 1
           fi
 

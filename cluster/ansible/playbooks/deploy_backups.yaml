@@ -1,0 +1,22 @@
+---
+# What the master and the postgres Pi back up every night, see ../../../backups/README.md
+- name: Back up the Kubernetes database, the apps on the SSD, and PostgreSQL
+  hosts: master_node:database_node
+  become: true
+  pre_tasks:
+    # From Vaultwarden, through the cluster-secrets chart. On a new cluster it does not exist
+    # yet: run this playbook again after that chart. Until then the backups fail and say why
+    - name: Read the AWS key from the cluster
+      command: kubectl get secret machine-backup-aws -n monitoring -o json
+      delegate_to: "{{ groups['master_node'][0] }}"
+      register: backup_aws_secret
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+  roles:
+    - role: backup
+      vars:
+        backup_aws_data: "{{ (backup_aws_secret.stdout | default('{}', true) | from_json).data | default({}) }}"
+        backup_aws_access_key: "{{ backup_aws_data.accesskey | default('') | b64decode }}"
+        backup_aws_secret_key: "{{ backup_aws_data.secretkey | default('') | b64decode }}"

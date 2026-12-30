@@ -1,40 +1,42 @@
 ---
-- name: Check system architecture
-  command: uname -m
-  register: arch
-  changed_when: false
-
-- name: Set architecture variable
-  set_fact:
-    node_exporter_arch: "{{ 'arm64' if arch.stdout == 'aarch64' else 'armv7' }}"
-
-- name: Download Node Exporter
-  get_url:
-    url: "https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-{{ node_exporter_arch }}.tar.gz"
-    dest: "/tmp/node_exporter-1.8.2.linux-{{ node_exporter_arch }}.tar.gz"
-
-- name: Extract Node Exporter
-  unarchive:
-    src: "/tmp/node_exporter-1.8.2.linux-{{ node_exporter_arch }}.tar.gz"
-    dest: /tmp/
-    remote_src: yes
-
-- name: Move Node Exporter binary to /usr/local/bin
-  copy:
-    src: "/tmp/node_exporter-1.8.2.linux-{{ node_exporter_arch }}/node_exporter"
-    dest: /usr/local/bin/node_exporter
-    mode: '0755'
-    remote_src: yes
-
-- name: Set permissions for Node Exporter binary
+- name: Create the folder for results that survive a restart
   file:
-    path: /usr/local/bin/node_exporter
+    path: "{{ metrics_dir }}"
+    state: directory
+    owner: root
+    group: root
     mode: '0755'
 
-- name: Create systemd service file for Node Exporter
+# /run is empty after every restart, so systemd creates this one each time
+- name: Create the folder for results that are kept in memory
+  copy:
+    dest: /etc/tmpfiles.d/homecloud-metrics.conf
+    content: |
+      # Managed by Ansible
+      d {{ metrics_memory_dir }} 0755 root root -
+    mode: '0644'
+  register: metrics_tmpfiles
+
+- name: Create it now
+  command: systemd-tmpfiles --create /etc/tmpfiles.d/homecloud-metrics.conf
+  when: metrics_tmpfiles is changed
+
+- name: Install Node Exporter
+  include_role:
+    name: release_binary
+  vars:
+    release_name: node_exporter
+    release_version: "{{ node_exporter_version }}"
+    release_url: "https://github.com/prometheus/node_exporter/releases/download/{{ node_exporter_version }}/node_exporter-{{ node_exporter_version | regex_replace('^v', '') }}.linux-arm64.tar.gz"
+    release_sha256: "{{ node_exporter_sha256 }}"
+    release_version_command: /usr/local/bin/node_exporter --version
+    release_notify: Restart Node Exporter
+
+- name: Create the Node Exporter service
   copy:
     dest: /etc/systemd/system/node_exporter.service
     content: |
+      # Managed by Ansible
       [Unit]
       Description=Node Exporter
       Wants=network-online.target
@@ -42,18 +44,18 @@
 
       [Service]
       User=nobody
-      ExecStart=/usr/local/bin/node_exporter
+      ExecStart=/usr/local/bin/node_exporter --collector.textfile.directory={{ metrics_dir }} --collector.textfile.directory={{ metrics_memory_dir }}
+      Restart=always
+      RestartSec=5
 
       [Install]
       WantedBy=default.target
     mode: '0644'
+  notify: Restart Node Exporter
 
-- name: Reload systemd to recognize Node Exporter service
-  systemd:
-    daemon_reload: yes
-
-- name: Start Node Exporter service
+- name: Start Node Exporter on boot
   systemd:
     name: node_exporter
     state: started
-    enabled: yes
+    enabled: true
+    daemon_reload: true

@@ -16,6 +16,12 @@ Uptime Kuma ──────────────────┴─► ntfy
 | A Pi is down | No answer for 3 minutes. All five Pis | Every hour |
 | Kubernetes is not working on a Pi | 5 minutes, while the Pi itself is on | Every hour |
 | A Pi is too hot | Over 75°C for 2 minutes | Every hour |
+| A disk is failing, missing, or read-only | Within minutes, see [the runbook](../../../runbooks/disk-health.md) | Every hour |
+| A disk is wearing out, or files are damaged | After the check that finds it | Every 3 days |
+| A backup failed, or has not worked for 36 hours | See [Backups](../../../backups/README.md) | Every 3 days |
+| A backup could not be restored | After the monthly test | Every 3 days |
+| The monthly patching failed, or a machine was not updated for 40 days | See [the runbook](../../../runbooks/monthly-patching.md) | Every 3 days |
+| The VM does not hear the [heartbeat](../../../vm/README.md#heartbeat) | For 40 minutes | Every 3 days |
 | A certificate did not renew | Under 21 days left. They normally renew at 30 | Every 3 days |
 | Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | Every hour, or every 3 days for a warning |
 | Falco, Cilium or Kyverno is not running | 20 minutes | Every 3 days |
@@ -36,7 +42,7 @@ Uptime Kuma ──────────────────┴─► ntfy
 
 You also get a message when each one is over. To silence a Pi while you work on it, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow). The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the keys are in the [cluster-secrets values](../cluster-secrets/values.yaml).
 
-**What it cannot tell you:** if the power or internet at home goes out, or every Pi is down, nothing is left to send an alert.
+**What it cannot tell you:** when the whole cluster is down, nothing here is left to send an alert. The [VM does that](../../../vm/README.md#heartbeat), through a topic of its own that you subscribe to once. If the power or internet at home goes out, neither can.
 
 ## Installation
 

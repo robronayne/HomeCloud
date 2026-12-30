@@ -256,6 +256,20 @@ spec:
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
+  name: patching
+  namespace: argo
+spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
+    - name: argo-workflows
+  chart:
+    spec:
+      chart: ./cluster/helm/patching
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
   name: pihole
   namespace: dns
 spec:

@@ -1,9 +1,10 @@
 ---
-- name: Download Helm script
-  get_url:
-    url: https://raw.githubusercontent.com/helm/helm/master/scripts/get-helm-3
-    dest: /tmp/get_helm.sh
-    mode: 0755
-
-- name: Run Helm installation script
-  command: /tmp/get_helm.sh
+- name: Install Helm
+  include_role:
+    name: release_binary
+  vars:
+    release_name: helm
+    release_version: "{{ helm_version }}"
+    release_url: "https://get.helm.sh/helm-{{ helm_version }}-linux-arm64.tar.gz"
+    release_sha256: "{{ helm_sha256 }}"
+    release_version_command: /usr/local/bin/helm version --short

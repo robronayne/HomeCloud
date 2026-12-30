@@ -6,7 +6,7 @@
 
 - name: Configure CoreDNS with custom DNS entries
   hosts: master
-  become: false
+  become: true
   gather_facts: false
   roles:
     - coredns

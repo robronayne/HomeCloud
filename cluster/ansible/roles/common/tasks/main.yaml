@@ -1,33 +1,52 @@
 ---
-- name: Install locales package
+# Nothing here upgrades what is installed already. That is the job of the monthly patching, one
+# Pi at a time. See patch.yaml.
+- name: Install common dependencies
   apt:
-    name: locales
+    name:
+      - locales
+      - curl
+      - wget
+      - vim
+      - htop
+      - net-tools
+      - apt-transport-https
+      - ca-certificates
     state: present
-    update_cache: yes
+    update_cache: true
+    cache_valid_time: 86400
 
-- name: Uncomment en_US.UTF-8 in /etc/locale.gen
+- name: Turn on the en_US.UTF-8 locale
   lineinfile:
     path: /etc/locale.gen
-    regexp: '^#\s*en_US.UTF-8'
+    regexp: '^#?\s*en_US\.UTF-8 UTF-8'
     line: 'en_US.UTF-8 UTF-8'
-    
-- name: Regenerate locales
+  register: locale_list
+
+- name: List the locales that exist
+  command: locale -a
+  register: locales
+  changed_when: false
+  check_mode: false
+
+- name: Generate the locales
   command: locale-gen
-  
-- name: Set LANG and LC_ALL environment variables in /etc/environment
+  when: locale_list is changed or 'en_US.utf8' not in locales.stdout_lines
+
+- name: Set the language for every program
   lineinfile:
     path: /etc/environment
+    regexp: "^{{ item | regex_replace('=.*', '') }}="
     line: "{{ item }}"
-    create: yes
+    create: true
+    mode: '0644'
   loop:
     - 'LANG=en_US.UTF-8'
     - 'LC_ALL=en_US.UTF-8'
     - 'LC_CTYPE=en_US.UTF-8'
     - 'LANGUAGE=en_US:en'
 
-- name: Update system locale
-  command: update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LC_CTYPE=en_US.UTF-8 LANGUAGE=en_US:en
-
+# On newer versions this is a link to /etc/locale.conf, which "follow" keeps
 - name: Set default locale in /etc/default/locale
   copy:
     dest: /etc/default/locale
@@ -36,42 +55,10 @@
       LC_ALL=en_US.UTF-8
       LC_CTYPE=en_US.UTF-8
       LANGUAGE=en_US:en
+    follow: true
     owner: root
     group: root
     mode: '0644'
-
-- name: Disable cloud-init locale warning
-  file:
-    path: /var/lib/cloud/instance/locale-check.skip
-    state: touch
-    owner: root
-    group: root
-    mode: '0644'
-  ignore_errors: yes
-
-- name: Update package lists
-  apt:
-    update_cache: yes
-
-- name: Perform a non-interactive full upgrade
-  apt:
-    upgrade: dist
-    dpkg_options: 'force-confold'
-    autoremove: yes
-    autoclean: yes
-
-- name: Install common dependencies
-  apt:
-    name: "{{ item }}"
-    state: present
-  loop:
-    - curl
-    - wget
-    - vim
-    - htop
-    - net-tools
-    - apt-transport-https
-    - ca-certificates
 
 - name: Set timezone to UTC
   timezone:
@@ -110,11 +97,3 @@
   file:
     path: /etc/motd
     state: absent
-
-- name: Force MOTD refresh
-  command: run-parts --lsbsysinit /etc/update-motd.d/
-
-- name: Restart SSH service
-  systemd:
-    name: ssh
-    state: restarted

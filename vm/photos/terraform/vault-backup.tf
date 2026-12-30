@@ -146,3 +146,35 @@ resource "aws_iam_user_policy" "vault_backup" {
     ]
   })
 }
+
+# -----------------------------------------------------------------------------
+# The same buckets also take the backups of the master, the postgres Pi and the VM, see
+# backups/README.md. Their key cannot touch the passwords, and it can only add too.
+# -----------------------------------------------------------------------------
+resource "aws_iam_user" "machine_backup" {
+  name = "${local.vault_prefix}-machines"
+  tags = local.vault_tags
+}
+
+resource "aws_iam_access_key" "machine_backup" {
+  user = aws_iam_user.machine_backup.name
+}
+
+resource "aws_iam_user_policy" "machine_backup" {
+  name = "${local.vault_prefix}-machines-add-only"
+  user = aws_iam_user.machine_backup.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "s3:PutObject"
+        Resource = [
+          "${aws_s3_bucket.vault_1.arn}/machines/*",
+          "${aws_s3_bucket.vault_2.arn}/machines/*"
+        ]
+      }
+    ]
+  })
+}

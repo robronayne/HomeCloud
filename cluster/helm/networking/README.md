@@ -37,23 +37,8 @@ The Pis need their fixed addresses first, from `deploy_fixed_ip.yaml` and `deplo
 
 ### 1. Prepare Your Tailnet
 
-In the [Tailscale admin console](https://login.tailscale.com/admin):
-
-1. **Access controls → JSON editor**: paste these after the first `{`, keeping what is already there. They let the pod share its addresses without asking you each time:
-
-   ```json
-   "tagOwners": {"tag:homecloud": ["autogroup:admin"]},
-   "autoApprovers": {
-     "routes": {
-       "10.43.0.10/32": ["tag:homecloud"],
-       "10.43.0.80/32": ["tag:homecloud"],
-       "10.77.0.0/24": ["tag:homecloud"]
-     }
-   },
-   ```
-
-2. **DNS → Add nameserver → Custom**: enter `10.43.0.10`, turn on **Restrict to domain**, and enter `homecloud.internal`
-3. **Settings → Keys → Generate auth key**: turn on **Tags** and choose `tag:homecloud`. Leave **Reusable** off. The tag also keeps the pod's login from expiring
+1. Apply the [Tailscale settings](../../../tailscale/README.md#the-first-time). They let the pod share its addresses without asking you each time, and send every `homecloud.internal` name to the cluster's DNS
+2. In the admin console under [Settings → Keys](https://login.tailscale.com/admin/settings/keys), choose **Generate auth key**. Turn on **Tags** and choose `tag:homecloud`. Leave **Reusable** off. The tag also keeps the pod's login from expiring
 
 ### 2. Deploy
 

@@ -1,0 +1,131 @@
+// Opens a pull request when something that Flux does not update has a new version. What each one
+// needs besides merging is in runbooks/manual-updates.md, and the pull request says so too.
+// Needs the Renovate app: https://github.com/apps/renovate
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended', ':disableRateLimiting'],
+  timezone: 'America/Los_Angeles',
+  schedule: ['before 9am on saturday'],
+  prConcurrentLimit: 6,
+  // Others find out first if a version is broken or was tampered with. The same as for the images
+  minimumReleaseAge: '3 days',
+  // Some registries do not say when. Those would otherwise wait forever
+  minimumReleaseAgeBehaviour: 'timestamp-optional',
+  // Each of these can break something, so none is merged by itself
+  automerge: false,
+  semanticCommits: 'enabled',
+
+  // Not docker-compose and helm-values: Flux updates those images, or they are locked on purpose
+  enabledManagers: ['custom.regex', 'dockerfile', 'flux', 'github-actions', 'gomod', 'helmv3', 'pip_requirements', 'terraform'],
+  postUpdateOptions: ['gomodTidy'],
+
+  customManagers: [
+    {
+      // "# renovate: datasource=... depName=..." above a version, and its checksum if there is one
+      customType: 'regex',
+      managerFilePatterns: ['/^cluster/ansible/group_vars/all\\.yaml$/', '/^cluster/helm/patching/values\\.yaml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>\\S+)\\n\\s*\\w+: (?<currentValue>\\S+)\\n\\s*\\w+: (?<currentDigest>[a-f0-9]{64})',
+        '# renovate: datasource=(?<datasource>github-releases) depName=(?<depName>\\S+)\\n\\s*\\w+: (?<currentValue>\\S+)',
+      ],
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^cluster/helm/cluster-secrets/values\\.yaml$/'],
+      matchStrings: ['releases/download/cli-v(?<currentValue>[\\d.]+)/bw-oss-linux-arm64-'],
+      datasourceTemplate: 'github-releases',
+      depNameTemplate: 'bitwarden/clients',
+      extractVersionTemplate: '^cli-v(?<version>.*)$',
+    },
+    // These two are installed by hand, with the command in a README
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^cluster/helm/(cluster-secrets|networking)/README\\.md$/'],
+      matchStrings: ['external-secrets/(?<depName>[\\w-]+) --version (?<currentValue>v?[\\d.]+)'],
+      datasourceTemplate: 'helm',
+      registryUrlTemplate: 'https://charts.external-secrets.io',
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^cluster/helm/(cluster-secrets|networking)/README\\.md$/'],
+      matchStrings: ['jetstack/(?<depName>[\\w-]+) --version (?<currentValue>v?[\\d.]+)'],
+      datasourceTemplate: 'helm',
+      registryUrlTemplate: 'https://charts.jetstack.io',
+    },
+    {
+      // promtool, for the tests of the alerts
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/check-linting\\.yml$/', '/^cluster/helm/prometheus/tests/alerts\\.yaml$/'],
+      matchStrings: ['(?<depName>quay\\.io/prometheus/prometheus):(?<currentValue>v[\\d.]+)'],
+      datasourceTemplate: 'docker',
+    },
+  ],
+
+  packageRules: [
+    {
+      matchPackageNames: ['k3s-io/k3s'],
+      groupName: 'k3s',
+      versioning: 'regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$',
+      // Kubernetes only supports one minor version at a time
+      separateMultipleMinor: true,
+      prBodyNotes: ['The next monthly patching installs this on every Pi. Merge one minor version (the second number) each month at most, and read its [urgent upgrade notes](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) first.'],
+    },
+    {
+      // Version 4 changes how charts are upgraded. Flux has its own Helm, so this can wait
+      matchPackageNames: ['helm/helm'],
+      allowedVersions: '<4',
+      prBodyNotes: ['Renovate cannot see the checksum. Set `helm_sha256` to the one in `https://get.helm.sh/helm-<version>-linux-arm64.tar.gz.sha256sum`, or Ansible refuses the download.'],
+    },
+    {
+      matchPackageNames: ['prometheus/node_exporter', 'prometheus-community/postgres_exporter'],
+      groupName: 'exporters on the Pis',
+      prBodyNotes: ['After merging, run `ansible-playbook playbooks/deploy_node_exporter.yaml playbooks/deploy_postgres_exporter.yaml` in `cluster/ansible`.'],
+    },
+    {
+      matchPackageNames: ['bitwarden/clients'],
+      prBodyNotes: ['Set the second version in `cli.url`, the `sha256`, and `appVersion` in `Chart.yaml` too. See "The Bitwarden CLI" in [the runbook](../blob/main/runbooks/manual-updates.md#the-bitwarden-cli).'],
+    },
+    {
+      matchPackageNames: ['external-secrets', 'cert-manager', 'trust-manager'],
+      matchManagers: ['custom.regex'],
+      prBodyNotes: ['Merging this only changes the README. Run the `helm upgrade` in it by hand.'],
+    },
+    {
+      matchPackageNames: ['cilium'],
+      separateMultipleMinor: true,
+      prBodyNotes: ['One minor version at a time. Afterwards, `kubectl get vpnegress -A` must show `Safe`, with a `TESTED` after the update. **Never skip this.** See [Updating](../blob/main/cluster/helm/cilium/README.md#updating).'],
+    },
+    {
+      // Flux only deploys Kyverno when the version of our own chart changes
+      matchPackageNames: ['kyverno'],
+      bumpVersion: 'patch',
+    },
+    {
+      matchFileNames: ['cluster/tools/Dockerfile'],
+      prBodyNotes: ['Raise `cluster/tools/VERSION` and the tags that use it, see [its README](../blob/main/cluster/tools/README.md#changing-it).'],
+    },
+    {
+      matchFileNames: ['cluster/operator/**'],
+      groupName: 'homecloud-operator',
+      prBodyNotes: ['Run `make generate && make test` in `cluster/operator`, and raise `appVersion` in `cluster/helm/homecloud-operator/Chart.yaml`.'],
+    },
+    {
+      // Merging only changes the file. The next "terraform apply" uses it
+      matchManagers: ['terraform'],
+      groupName: 'Terraform',
+    },
+    {
+      matchManagers: ['github-actions'],
+      groupName: 'GitHub Actions',
+    },
+    {
+      matchFileNames: ['cluster/web-scraping/**'],
+      groupName: 'web scraper',
+    },
+    {
+      // Like the image that Flux uses
+      matchPackageNames: ['python'],
+      allowedVersions: '<3.14',
+    },
+  ],
+}

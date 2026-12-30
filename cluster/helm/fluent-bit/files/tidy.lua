@@ -106,8 +106,16 @@ end
 function tidy_host(tag, timestamp, record)
   local text = clean(record.MESSAGE or record.log or "")
   if is_noise(text) then return -1, 0, 0 end
-  local service = record.service or (record._SYSTEMD_UNIT or "unknown"):gsub("%.service$", "")
   local priority = tonumber(record.PRIORITY) or 6
+  local service
+  if record._TRANSPORT == "kernel" then
+    -- Mostly about the network of each pod that starts. Trouble with a disk is a warning or worse,
+    -- except when a USB drive goes away. The alert is in the rules of the loki chart
+    if priority > 4 and not text:find("USB disconnect", 1, true) then return -1, 0, 0 end
+    service = "kernel"
+  else
+    service = record.service or (record._SYSTEMD_UNIT or "unknown"):gsub("%.service$", "")
+  end
   local fallback = priority <= 3 and "ERROR" or priority == 4 and "WARNING" or "INFO"
   return 2, timestamp, {
     message = text,

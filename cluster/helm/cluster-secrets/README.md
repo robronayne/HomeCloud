@@ -40,6 +40,7 @@ Add these as **Login** items, owned by the organization and in that collection. 
 | `filebrowser-login` | `admin` | FileBrowser password, at least 12 characters |
 | `syncthing-login` | Syncthing web page name | Syncthing web page password |
 | `aws-vaultwarden-backup` | AWS access key ID | AWS secret access key. Both from [Terraform](../vaultwarden/README.md#setting-up-the-backups) |
+| `aws-machines-backup` | AWS access key ID | AWS secret access key. Both from [Terraform](../../../backups/README.md#setting-it-up) |
 
 ### 3. Store the Cluster Account's Login
 
@@ -84,7 +85,7 @@ Whatever uses it is then restarted for you, as listed under `credential` in [`va
 kubectl get expiringcredentials -A
 ```
 
-`dockerhub-login`, `aws-vaultwarden-backup` and `tailscale-auth-key` need no restart. The next job uses the first two, and the last is only used to join the first time.
+`dockerhub-login`, `aws-vaultwarden-backup` and `tailscale-auth-key` need no restart. The next job uses the first two, and the last is only used to join the first time. `aws-machines-backup` reaches the machines the next time you run [their playbooks](../../../backups/README.md#setting-it-up).
 
 ## Adding a Secret
 
@@ -92,7 +93,7 @@ kubectl get expiringcredentials -A
 2. Add an entry under `secrets` in [`values.yaml`](./values.yaml)
 3. Run `helm upgrade cluster-secrets ./helm/cluster-secrets -n vault`
 
-Under `credential`, list what to restart when it changes. If it expires, add `vaultItem` and `lifetime` there to get an alert 30 days ahead. For an item that Kubernetes does not need, such as the VM's key, use `credentials` instead. The dates of the [runbooks](../../../runbooks/README.md) are there too. See [ExpiringCredential](../homecloud-operator/README.md#expiringcredential).
+Under `credential`, list what to restart when it changes. If it stops working on a date, add `vaultItem` and `lifetime` there to get an alert 30 days ahead. A password that is only old needs no reminder. For an item that Kubernetes does not need, such as the VM's key, use `credentials` instead. The dates of the [runbooks](../../../runbooks/README.md) are there too. See [ExpiringCredential](../homecloud-operator/README.md#expiringcredential).
 
 **Changing only the item is not enough for the VM.** The reminder goes away, but the VM uses the old key until you [replace it there](../../../runbooks/vpn-keys.md#vm) too.
 

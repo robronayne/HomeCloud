@@ -1,4 +1,6 @@
 ---
+# Safe to run again and again: a second run changes nothing. It installs what is missing and puts
+# settings back, but upgrades no packages. That is what the monthly patching does.
 - name: Common dependencies
   import_playbook: deploy_common.yaml
 
@@ -13,6 +15,10 @@
 
 - name: Deploy Docker
   import_playbook: deploy_docker.yaml
+
+# Before Kubernetes, which keeps its data there
+- name: Deploy S3 Storage
+  import_playbook: deploy_s3_storage.yaml
 
 - name: Deploy Kubernetes
   import_playbook: deploy_kubernetes.yaml
@@ -29,11 +35,17 @@
 - name: Deploy Node Exporter
   import_playbook: deploy_node_exporter.yaml
 
-- name: Deploy S3 Storage
-  import_playbook: deploy_s3_storage.yaml
-
 - name: Deploy Postgres
   import_playbook: deploy_postgres.yaml
 
 - name: Deploy PostgreSQL Exporter
   import_playbook: deploy_postgres_exporter.yaml
+
+- name: Watch the disks
+  import_playbook: deploy_disk_health.yaml
+
+- name: Back up what is on the Pis
+  import_playbook: deploy_backups.yaml
+
+- name: Prepare the monthly patching
+  import_playbook: deploy_patch.yaml

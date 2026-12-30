@@ -29,14 +29,16 @@ HomeCloud/
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
 │   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows,
-│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, portainer
+│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, portainer, patching
 │   ├── flux/                 # Deploys the charts from main, and updates images
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── operator/             # Go code of the cluster's own operator
-│   ├── tools/                # Image with the tools for the Vaultwarden backup
+│   ├── tools/                # Image with the tools for the backups and the patching
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
 │
+├── backups/                  # Ansible role that backs up the Pis and the VM, and tests the backups
+├── tailscale/                # Who can reach what on the tailnet, in Terraform
 ├── runbooks/                 # What to do when an alert asks for it, and yearly chores
 ├── .github/workflows/        # Lint checks and image builds
 ├── HomeCloud.png
@@ -154,21 +156,36 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 |------|------|-------|
 | Photos, and documents in Papra | Nightly | AWS Glacier Deep Archive, two regions |
 | Passwords in Vaultwarden | Nightly | Garage, and AWS S3 in two regions, [encrypted](cluster/helm/vaultwarden/README.md#backups) |
-| Settings of the VM's services | Nightly | [Gitea](vm/README.md#backups), on the same PC |
-| FileBrowser and Syncthing | [By hand](cluster/helm/README.md#backing-up-the-apps) | Your computer |
-| Actual Budget, `surf_analytics` | Not yet | |
+| Settings of the VM's services | Nightly | [Gitea](vm/README.md#backups) on the same PC, and [AWS S3](backups/README.md) |
+| Actual Budget, FileBrowser, Syncthing, `surf_analytics` | Nightly | [AWS S3](backups/README.md) in two regions, encrypted |
+| The database of Kubernetes | Nightly | The same |
+| Movies, TV, books, metrics and logs | Not backed up. They can be replaced | |
+
+Once a month, the dumps of `surf_analytics` and Immich are [restored into an empty database](backups/README.md#restore-tests) to prove that they work.
 
 If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everything you do once or twice a year is in the [runbooks](runbooks/README.md).
 
+## Automations
+
+| What | When | If it fails |
+|---|---|---|
+| [Updates of the services](cluster/flux/README.md#image-updates) | 3 days after a release | Email from GitHub, or an alert |
+| [Updates of the Pis, the VM and k3s](runbooks/monthly-patching.md) | The first of each month | It stops at the first machine, and sends an alert |
+| [Pull requests for everything else](runbooks/manual-updates.md) | Saturday morning, from Renovate | |
+| [Backups](#backups) and restore tests | Nightly, and monthly | Alert |
+| [Disk checks](runbooks/disk-health.md) | Every 15 minutes, week and month | Alert |
+| [Heartbeat](vm/README.md#heartbeat) | Every 5 minutes, from the cluster to the VM | The VM tells your phone that the cluster is down |
+
 ## Networking
 
-Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes.
+Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes. Who can reach what is in [`tailscale/`](tailscale/README.md).
 
 See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unplugging the Pis](cluster/ansible/README.md#moving-or-unplugging-the-pis). The WSL VM is its own device on the tailnet, and its services have names too, such as `http://emby.homecloud.internal`. See [Names and Remote Access](vm/README.md#names-and-remote-access).
 
 ## CI
 
-- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, and checks that a changed image has a new version.
+- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, the alerts and the playbooks, and checks that a changed image has a new version.
+- `image-updates.yml`: puts new versions of the services on `main` once they are [3 days old](cluster/flux/README.md#image-updates).
 - `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
-- `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the Vaultwarden backup when its version is new on `main`.
+- `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the backups and the patching when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

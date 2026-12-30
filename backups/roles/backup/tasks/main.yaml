@@ -1,0 +1,130 @@
+---
+- name: Install what the backups need
+  apt:
+    name: "{{ backup_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+- name: Create the folders
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /etc/homecloud-backup, mode: '0700'}
+    - {path: /etc/homecloud-backup/jobs, mode: '0700'}
+    - {path: /etc/homecloud-backup/restore-tests, mode: '0700'}
+    - {path: "{{ backup_state_dir }}", mode: '0700'}
+    # Others may pass through, but not look. A copy of a database is made as its owner
+    - {path: "{{ backup_work_dir }}", mode: '0711'}
+    - {path: "{{ backup_metrics_dir }}", mode: '0755'}
+
+- name: Write the settings
+  copy:
+    dest: /etc/homecloud-backup/settings
+    mode: '0600'
+    content: |
+      # Managed by Ansible
+      AGE_RECIPIENT={{ backup_public_key }}
+      TARGETS="{% for target in backup_targets %}{{ target.region }}={{ target.bucket }}{{ '' if loop.last else ' ' }}{% endfor %}"
+      PREFIX={{ backup_prefix }}
+      METRICS_DIR={{ backup_metrics_dir }}
+      STATE_DIR={{ backup_state_dir }}
+      WORK_DIR={{ backup_work_dir }}
+      MAX_MB={{ backup_max_mb }}
+      TOOLS_IMAGE={{ backup_tools_image }}
+
+- name: Write the AWS key
+  copy:
+    dest: /etc/homecloud-backup/aws
+    mode: '0600'
+    content: |
+      AWS_ACCESS_KEY_ID={{ backup_aws_access_key }}
+      AWS_SECRET_ACCESS_KEY={{ backup_aws_secret_key }}
+  no_log: true
+  when: backup_aws_access_key | length > 0 and backup_aws_secret_key | length > 0
+
+- name: Write the jobs
+  copy:
+    dest: "/etc/homecloud-backup/{{ item.0 }}/{{ item.1.name }}"
+    mode: '0600'
+    content: "# Managed by Ansible\n{{ item.1.script }}"
+  loop: "{{ ['jobs'] | product(backup_jobs) | list + ['restore-tests'] | product(restore_tests) | list }}"
+  loop_control:
+    label: "{{ item.0 }}/{{ item.1.name }}"
+
+- name: Install the scripts
+  copy:
+    src: "{{ item }}.sh"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: '0750'
+  loop:
+    - homecloud-backup
+    - homecloud-restore-test
+
+- name: Install the services
+  copy:
+    dest: "/etc/systemd/system/{{ item.name }}@.service"
+    mode: '0644'
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description={{ item.what }} %i
+      Wants=network-online.target
+      After=network-online.target docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/{{ item.name }} %i
+      TimeoutStartSec=3h
+      # Whatever else runs on this machine goes first
+      Nice=10
+      IOSchedulingClass=idle
+  loop:
+    - {name: homecloud-backup, what: Back up}
+    - {name: homecloud-restore-test, what: Test the restore of}
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Reload systemd for the backups
+
+# After a power cut, or when the PC was off, it catches up
+- name: Install the timers
+  copy:
+    dest: "/etc/systemd/system/{{ item.name }}@.timer"
+    mode: '0644'
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description={{ item.what }} %i
+
+      [Timer]
+      OnCalendar={{ item.when }}:00 {{ backup_time_zone }}
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  loop:
+    - {name: homecloud-backup, what: Every night back up, when: "*-*-* {{ backup_time }}"}
+    - {name: homecloud-restore-test, what: Every month test the restore of, when: "{{ restore_test_time }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Reload systemd for the backups
+
+- name: Apply the units
+  meta: flush_handlers
+
+- name: Turn on the timers
+  systemd:
+    name: "{{ item.0 }}@{{ item.1.name }}.timer"
+    enabled: true
+    state: started
+  loop: "{{ ['homecloud-backup'] | product(backup_jobs) | list + ['homecloud-restore-test'] | product(restore_tests) | list }}"
+  loop_control:
+    label: "{{ item.0 }}@{{ item.1.name }}"
+  # A dry run did not install them
+  when: not ansible_check_mode

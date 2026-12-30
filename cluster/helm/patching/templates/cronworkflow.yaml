@@ -1,0 +1,144 @@
+{{- $name := include "patching.fullname" . }}
+{{- $machines := list }}
+{{- range concat .Values.workers (list .Values.master .Values.database) }}
+{{- $machines = append $machines .name }}
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "patching.labels" . | nindent 4 }}
+spec:
+  schedules:
+    - {{ .Values.schedule | quote }}
+  timezone: {{ .Values.timeZone | quote }}
+  suspend: {{ not .Values.enabled }}
+  concurrencyPolicy: Forbid
+  # After a power cut at that time, still start within 2 hours
+  startingDeadlineSeconds: 7200
+  workflowSpec:
+    entrypoint: patching
+    # Also when a step fails. The alerts about the Pi that it stopped at then come through
+    onExit: close
+    serviceAccountName: {{ $name }}
+    automountServiceAccountToken: true
+    activeDeadlineSeconds: 21600
+    podMetadata:
+      labels:
+        app.kubernetes.io/name: {{ include "patching.name" . }}
+    ttlStrategy:
+      secondsAfterCompletion: 1209600  # Two weeks, to read what happened
+    # The pods that are done, so that their logs stay readable
+    podGC:
+      strategy: OnWorkflowSuccess
+      deleteDelayDuration: 24h
+    securityContext:
+      {{- toYaml .Values.securityContext.pod | nindent 6 }}
+    volumes:
+      - name: scripts
+        configMap:
+          name: {{ $name }}
+      - name: ssh
+        secret:
+          secretName: {{ .Values.sshSecretName }}
+          defaultMode: 0400
+      - name: tmp
+        emptyDir: {}
+    templates:
+      - name: patching
+        steps:
+          - - name: check
+              template: step
+              arguments:
+                parameters: [{name: args, value: '["check"]'}]
+          - - name: open
+              template: step
+              arguments:
+                parameters: [{name: args, value: '["open"]'}]
+          - - name: k3s-{{ .Values.master.name }}
+              template: step
+              arguments:
+                parameters:
+                  - {name: args, value: '["k3s", {{ .Values.master.address | toJson }}]'}
+                  - {name: avoid, value: {{ .Values.master.name }}}
+          {{- range concat .Values.workers (list .Values.master) }}
+          - - name: {{ .name }}
+              template: step
+              arguments:
+                parameters:
+                  - {name: args, value: '["node", {{ .name | toJson }}, {{ .address | toJson }}]'}
+                  - {name: avoid, value: {{ .name }}}
+          {{- end }}
+          - - name: {{ .Values.database.name }}
+              template: step
+              arguments:
+                parameters: [{name: args, value: '["database", {{ .Values.database.address | toJson }}]'}]
+          - - name: verify
+              template: step
+              arguments:
+                parameters: [{name: args, value: '["verify"]'}]
+
+      - name: close
+        steps:
+          - - name: close
+              template: step
+              arguments:
+                parameters: [{name: args, value: '["close"]'}]
+
+      - name: step
+        inputs:
+          parameters:
+            - name: args
+            # The Pi that this pod must not be on, because it restarts
+            - name: avoid
+              value: none
+        # A step that failed left a Pi halfway, which is for a person to look at. This is only for
+        # a pod that was lost, such as in a power cut
+        retryStrategy:
+          limit: 2
+          retryPolicy: OnError
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: NotIn
+                      values: ["{{ "{{inputs.parameters.avoid}}" }}"]
+        container:
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [bash, -c]
+          args:
+            - |
+              jq -r '.[]' <<< '{{ "{{inputs.parameters.args}}" }}' > /tmp/args
+              mapfile -t args < /tmp/args
+              exec bash /scripts/patch.sh "${args[@]}"
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: K3S_VERSION
+              value: {{ .Values.k3sVersion | quote }}
+            - name: PROMETHEUS_URL
+              value: {{ .Values.prometheusUrl | quote }}
+            - name: HEARTBEAT_URL
+              value: {{ .Values.heartbeatUrl | quote }}
+            - name: BACKUPS
+              value: {{ join "\n" .Values.backups | quote }}
+            - name: MACHINES
+              value: {{ join " " $machines | quote }}
+            - name: WINDOW_DURATION
+              value: {{ .Values.window | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: ssh
+              mountPath: /ssh
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp

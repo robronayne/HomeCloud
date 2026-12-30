@@ -2,6 +2,8 @@
 
 For the alert **The half-year proof that the backups can be restored is about to expire**. A backup that nobody has restored is a guess.
 
+The databases of `surf_analytics` and Immich are [tested every month](../backups/README.md#restore-tests) by themselves. This is for the rest, and for the way back from AWS, which needs your key and so cannot be automatic.
+
 Each part goes to a copy. **Nothing here changes a running service.** All of it takes about 45 minutes, plus up to two days of waiting for the photo, so start with [that one](#4-a-photo-from-glacier).
 
 Write the times in the [table](#how-long-it-took) at the end.
@@ -32,24 +34,24 @@ It should print `ok`, and about as many series as Sonarr shows. For a real resto
 
 ## 3. The Cluster Itself
 
-k3s saves its database twice a day, but only on the master's own card. This starts the newest copy inside Docker on your Mac, with no network, so that it cannot reach the real cluster. **The copy holds every secret in the clear**, so delete it at the end.
+k3s saves its database twice a day on the SSD, and the newest copy goes to AWS every night. This gets it from there, and starts it inside Docker on your Mac, with no network, so that it cannot reach the real cluster. **The copy holds every secret**, so delete it at the end.
 
 ```bash
 mkdir -p ~/k3s-drill && chmod 700 ~/k3s-drill && cd ~/k3s-drill
-S=/var/lib/rancher/k3s/server
-ssh master "sudo sh -c 'cat \$(ls -t $S/db/snapshots/* | head -1)'" > snapshot
-ssh master "sudo cat $S/token" > token
+aws s3 cp --region us-west-1 s3://homecloud-prod-vault-1-700ceef7/machines/master/kubernetes.tar.age .
+age -d -i ~/.homecloud/vaultwarden-backup-key.txt kubernetes.tar.age | tar -x
 IMAGE=rancher/k3s:$(kubectl get node master -o jsonpath='{.status.nodeInfo.kubeletVersion}' | tr + -)
 docker run -d --name k3s-drill --privileged --network none -v "$PWD:/in:ro" --entrypoint sh "$IMAGE" -c '
   ip addr add 10.9.9.9/32 dev lo; ip route add default dev lo
-  k3s server --cluster-reset --cluster-reset-restore-path=/in/snapshot --token "$(cat /in/token)"
-  exec k3s server --disable-agent --node-ip 10.9.9.9 --token "$(cat /in/token)"'
+  k3s server --secrets-encryption --cluster-reset --cluster-reset-restore-path=/in/etcd-snapshot --token "$(cat /in/token)"
+  exec k3s server --secrets-encryption --disable-agent --node-ip 10.9.9.9 --token "$(cat /in/token)"'
 ```
 
-After about a minute, this should list the same deployments as the real cluster:
+After about a minute, the first should list the same deployments as the real cluster. The second should print a number and no error, which proves that the encrypted secrets can be opened:
 
 ```bash
 docker exec k3s-drill kubectl get deployments -A
+docker exec k3s-drill kubectl get secrets -A -o name | wc -l
 ```
 
 If it does not, `docker logs k3s-drill` says why. Then clean up:
@@ -58,7 +60,7 @@ If it does not, `docker logs k3s-drill` says why. Then clean up:
 docker rm -fv k3s-drill; cd && rm -r ~/k3s-drill
 ```
 
-**For real**, on a new master with the same k3s version, a saved snapshot and its token do the same: stop k3s, run `k3s server --cluster-reset --cluster-reset-restore-path=<file> --token <token>`, and start it again. Without a copy that left the master, rebuild with the [Helm README](../cluster/helm/README.md#fresh-install) instead.
+**For real**, see [The SSD Is Dead](./replace-card.md#the-ssd-is-dead).
 
 ## 4. A Photo From Glacier
 

@@ -4,7 +4,10 @@
 
 - name: Install PostgreSQL
   apt:
-    name: postgresql
+    name:
+      - postgresql
+      # Ansible needs it to run a task as the user postgres
+      - acl
     state: present
 
 - name: Find PostgreSQL version directory
@@ -16,78 +19,57 @@
 # MOUNT LARGEST PARTITION       #
 #################################
 
-- name: Find the largest available drive
-  command: lsblk -b -o NAME,TYPE,SIZE,FSAVAIL,FSTYPE,MOUNTPOINT --json
-  register: lsblk_output
+# A drive that is mounted already is the right one, so nothing below looks at others then
+- name: Check if the drive is mounted
+  command: mountpoint -q /mnt/postgres_data
+  register: data_mounted
   changed_when: false
+  failed_when: false
+  check_mode: false
 
-- name: Parse available partitions
-  set_fact:
-    largest_partition: "{{ (lsblk_output.stdout | from_json).blockdevices 
-                          | selectattr('children', 'defined')
-                          | map(attribute='children') 
-                          | flatten 
-                          | selectattr('fsavail', 'defined') 
-                          | selectattr('fsavail', 'ne', 'null') 
-                          | sort(attribute='fsavail', reverse=True) 
-                          | first | default({}, true) }}"
-
-- name: Ensure mount directory exists
-  file:
-    path: /mnt/postgres_data
-    state: directory
-    mode: '0755'
-
-- name: Format the drive (if not already formatted)
-  command: "mkfs.ext4 -F /dev/{{ largest_partition.name }}"
-  when: largest_partition.fstype == ""
-
-# Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
-# "nofail" lets the Pi start and stay reachable even if the drive is missing, and
-# "x-systemd.before" makes PostgreSQL wait for the drive. No disk check (the last 0),
-# because this can be the partition the Pi itself runs from.
-- name: Read the UUID of the drive
-  command: blkid -s UUID -o value /dev/{{ largest_partition.name }}
-  register: drive_uuid
+- name: Look for the drive in fstab
+  command: grep -E '\s/mnt/postgres_data\s' /etc/fstab
+  register: data_fstab
   changed_when: false
+  failed_when: false
+  check_mode: false
 
-- name: Set the fstab entry for the drive
-  set_fact:
-    drive_fstab: "UUID={{ drive_uuid.stdout }}  /mnt/postgres_data  ext4  defaults,noatime,nofail,x-systemd.before=postgresql@{{ postgresql_version_dir.stdout }}-main.service  0 0"
+- name: Mount the drive that is in fstab
+  command: mount /mnt/postgres_data
+  when: data_mounted.rc != 0 and data_fstab.rc == 0
 
-- name: Remove other fstab entries for /mnt/postgres_data
-  lineinfile:
-    path: /etc/fstab
-    regexp: '^(?!{{ drive_fstab | regex_escape }}$).*\s/mnt/postgres_data\s'
-    state: absent
-
-- name: Add the drive to fstab
-  lineinfile:
-    path: /etc/fstab
-    line: "{{ drive_fstab }}"
-
-- name: Mount the drive
-  shell: systemctl daemon-reload; mountpoint -q /mnt/postgres_data || (mount /mnt/postgres_data && echo mounted)
-  register: drive_mount
-  changed_when: "'mounted' in drive_mount.stdout"
+- name: Choose and mount a drive
+  include_tasks: new_drive.yaml
+  when: data_mounted.rc != 0 and data_fstab.rc != 0
 
 #################################
 # MOVE DATA TO NEW LOCATION     #
 #################################
+
+- name: Look for data in the new location
+  stat:
+    path: /mnt/postgres_data/postgresql
+  register: moved_data
+
+- name: Stop PostgreSQL before its data moves
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    state: stopped
+  when: not moved_data.stat.exists
 
 - name: Move existing PostgreSQL data directory to the new location
   command: "mv /var/lib/postgresql /mnt/postgres_data/"
   args:
     creates: "/mnt/postgres_data/postgresql"
 
-- name: Update PostgreSQL data directory permissions
+# Only the folder. PostgreSQL sets the permissions of its own files
+- name: Let only PostgreSQL open the data
   file:
     path: /mnt/postgres_data/postgresql
     state: directory
     owner: postgres
     group: postgres
     mode: '0700'
-    recurse: yes
 
 - name: Update PostgreSQL configuration to use new data directory
   lineinfile:
@@ -95,6 +77,7 @@
     regexp: '^data_directory ='
     line: "data_directory = '/mnt/postgres_data/postgresql/{{ postgresql_version_dir.stdout }}/main'"
     state: present
+  notify: Restart PostgreSQL
 
 #################################
 # ALLOWED CONNECTIONS           #
@@ -107,6 +90,7 @@
     path: "/etc/postgresql/{{ postgresql_version_dir.stdout }}/main/postgresql.conf"
     regexp: '^#?listen_addresses'
     line: "listen_addresses = '*'"
+  notify: Restart PostgreSQL
 
 - name: Allow local socket connections for postgres user (peer auth)
   lineinfile:
@@ -114,6 +98,7 @@
     line: "local   all             postgres                                peer"
     insertafter: "^# TYPE"
     state: present
+  notify: Reload PostgreSQL
 
 - name: Allow local socket connections for other users (password auth)
   lineinfile:
@@ -121,88 +106,104 @@
     line: "local   all             all                                     scram-sha-256"
     insertafter: "^local.*postgres.*peer"
     state: present
+  notify: Reload PostgreSQL
 
 - name: Allow localhost connections in pg_hba.conf
   lineinfile:
     path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
     line: "host    all             all             127.0.0.1/32        scram-sha-256"
     state: present
+  notify: Reload PostgreSQL
 
 - name: Allow connections from the local network in pg_hba.conf
   lineinfile:
     path: /etc/postgresql/{{ postgresql_version_dir.stdout }}/main/pg_hba.conf
     line: "host    all             all             samenet                 scram-sha-256"
     state: present
+  notify: Reload PostgreSQL
 
 #################################
 # SYSTEMD SERVICE               #
 #################################
 
-- name: Restart PostgreSQL service to apply configuration changes
+- name: Start PostgreSQL on boot
   systemd:
     name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
-    enabled: yes
-    state: restarted
-
-- name: Confirm PostgreSQL service is running
-  systemd:
-    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    enabled: true
     state: started
+
+- name: Apply the settings now
+  meta: flush_handlers
 
 #################################
 # DATABASE SETUP                #
 #################################
 
-- name: Copy SQL files to remote host
-  synchronize:
-    src: "{{ playbook_dir }}/../../postgres/"
-    dest: /tmp/postgres_setup/
-    mode: push
+# Each file creates only what is missing. PostgreSQL then says "already exists", which is how a
+# run that changed nothing is told from one that did.
+- name: Look for the database
+  become_user: postgres
+  command: psql -Atc "SELECT 1 FROM pg_database WHERE datname = 'surf_analytics'"
+  register: database_exists
+  changed_when: false
+  check_mode: false
 
 - name: Create database (surf_analytics)
   become_user: postgres
-  shell: |
-    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'surf_analytics'" | grep -q 1 || psql -c "CREATE DATABASE surf_analytics"
-  args:
-    executable: /bin/bash
-  changed_when: false
+  command: createdb surf_analytics
+  when: database_exists.stdout != '1'
 
 - name: Create schemas
   become_user: postgres
-  shell: |
-    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/schemas/{{ item }}
+  command: psql -d surf_analytics -v ON_ERROR_STOP=1
   args:
-    executable: /bin/bash
+    stdin: "{{ lookup('file', postgres_sql_dir + '/databases/surf_analytics/schemas/' + item) }}"
   loop:
     - reference.sql
     - ingested.sql
-  changed_when: false
+  register: schemas
+  changed_when: "'already exists' not in schemas.stderr"
 
+- name: List the users
+  become_user: postgres
+  command: psql -Atc "SELECT rolname FROM pg_roles"
+  register: database_users
+  changed_when: false
+  check_mode: false
+
+# Through stdin, so the password is never on a command line
 - name: Create users (with templated passwords)
   become_user: postgres
-  shell: |
-    psql -d surf_analytics -c "
-    DO \$\$
-    BEGIN
-        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.name }}') THEN
-            CREATE USER {{ item.name }} WITH {{ item.options }} PASSWORD '{{ item.password }}';
-        END IF;
-    END
-    \$\$;"
+  command: psql -d surf_analytics -v ON_ERROR_STOP=1
   args:
-    executable: /bin/bash
+    stdin: "CREATE USER {{ item.name }} WITH {{ item.options }} PASSWORD '{{ item.password }}';"
   loop:
     - { name: 'platform_admin', options: 'LOGIN SUPERUSER', password: '{{ platform_admin_password }}' }
     - { name: 'argo_runner', options: 'LOGIN', password: '{{ argo_runner_password }}' }
   no_log: true
-  changed_when: false
+  when: item.name not in database_users.stdout_lines
 
-- name: Create roles
+- name: Create reference tables (order matters - buoy_info and spot_info first)
   become_user: postgres
-  shell: |
-    psql -d surf_analytics -f /tmp/postgres_setup/roles/service_accounts/{{ item }}
+  command: psql -d surf_analytics -v ON_ERROR_STOP=1
   args:
-    executable: /bin/bash
+    stdin: "{{ lookup('file', postgres_sql_dir + '/databases/surf_analytics/tables/' + item) }}"
+  loop:
+    - reference.buoy_info.sql
+    - reference.spot_info.sql
+    - reference.spot_buoy_link.sql
+    - ingested.swell_data.sql
+    - ingested.wind_data.sql
+  register: tables
+  changed_when: "'already exists' not in tables.stderr or tables.stdout is search('INSERT 0 [1-9]')"
+
+# After the tables, because "all tables" means the ones that exist. Granting twice is harmless,
+# and PostgreSQL does not say whether it changed anything
+- name: Create roles, and what they may do
+  become_user: postgres
+  command: psql -d surf_analytics -v ON_ERROR_STOP=1
+  args:
+    stdin: "{{ lookup('file', postgres_sql_dir + '/roles/service_accounts/' + item) }}"
   loop:
     - argo_read.sql
     - argo_write.sql
@@ -210,36 +211,5 @@
 
 - name: Grant roles to argo_runner
   become_user: postgres
-  shell: |
-    psql -d surf_analytics -c "GRANT argo_read TO argo_runner; GRANT argo_write TO argo_runner;"
-  args:
-    executable: /bin/bash
+  command: psql -d surf_analytics -v ON_ERROR_STOP=1 -c "GRANT argo_read, argo_write TO argo_runner"
   changed_when: false
-
-- name: Create reference tables (order matters - buoy_info and spot_info first)
-  become_user: postgres
-  shell: |
-    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
-  args:
-    executable: /bin/bash
-  loop:
-    - reference.buoy_info.sql
-    - reference.spot_info.sql
-    - reference.spot_buoy_link.sql
-  changed_when: false
-
-- name: Create ingested tables
-  become_user: postgres
-  shell: |
-    psql -d surf_analytics -f /tmp/postgres_setup/databases/surf_analytics/tables/{{ item }}
-  args:
-    executable: /bin/bash
-  loop:
-    - ingested.swell_data.sql
-    - ingested.wind_data.sql
-  changed_when: false
-
-- name: Clean up temporary SQL files
-  file:
-    path: /tmp/postgres_setup
-    state: absent

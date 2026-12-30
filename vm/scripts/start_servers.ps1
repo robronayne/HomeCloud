@@ -26,6 +26,13 @@ function Stop-WithError {
 }
 
 # ------------------------------------------------------------------------------
+# WSL
+# ------------------------------------------------------------------------------
+# Brings a new Linux kernel. Updating stops every VM and lets go of the media drive, so it comes
+# before both, and at most once a month. Without internet, or if it takes too long, the VM starts as it is
+Update-Wsl $Distro
+
+# ------------------------------------------------------------------------------
 # Media drive
 # ------------------------------------------------------------------------------
 # A USB drive can take a while to appear after the PC starts

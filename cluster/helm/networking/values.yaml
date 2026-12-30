@@ -30,6 +30,7 @@ vm:
     node-exporter: 9100   # Metrics of the VM
     cadvisor: 8081        # Metrics of each container
     portainer: 9001       # Portainer agent
+    heartbeat: 9095       # Where Alertmanager shows that the cluster is alive
 
 # ==============================================================================
 # METADATA

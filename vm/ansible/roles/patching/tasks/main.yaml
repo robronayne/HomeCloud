@@ -1,0 +1,63 @@
+---
+# Updates the VM itself, on the first of each month. The Pis do the same two hours earlier.
+# See runbooks/monthly-patching.md.
+- name: Install the patch script
+  copy:
+    src: homecloud-patch.sh
+    dest: /usr/local/sbin/homecloud-patch
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Create the folder for the metrics
+  file:
+    path: "{{ metrics_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install the patch service
+  copy:
+    dest: /etc/systemd/system/homecloud-patch.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Update everything on this VM
+      Wants=network-online.target
+      # The nightly update goes first if both are due
+      After=network-online.target docker.service homecloud-update.service
+
+      [Service]
+      Type=oneshot
+      Environment=METRICS_DIR={{ metrics_dir }}
+      ExecStart=/usr/local/sbin/homecloud-patch
+      TimeoutStartSec=2h
+  notify: Reload systemd for the patching
+
+# When the PC was off, it catches up at the next start
+- name: Install the patch timer
+  copy:
+    dest: /etc/systemd/system/homecloud-patch.timer
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Update everything on this VM every month
+
+      [Timer]
+      OnCalendar={{ patching_schedule }}
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd for the patching
+
+- name: Apply the patch units
+  meta: flush_handlers
+
+- name: Enable the patch timer
+  systemd:
+    name: homecloud-patch.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode

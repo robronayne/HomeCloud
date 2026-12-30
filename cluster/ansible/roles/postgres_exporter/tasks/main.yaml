@@ -1,54 +1,42 @@
 ---
 # Install and configure PostgreSQL Exporter for Prometheus metrics
 
-- name: Set postgres user password for exporter authentication
-  become_user: postgres
-  shell: |
-    psql -c "ALTER USER postgres WITH PASSWORD '{{ postgres_exporter_password }}';"
-  args:
-    executable: /bin/bash
+- name: Check if the password of the exporter works
+  command: psql -h 127.0.0.1 -U {{ postgres_exporter_user }} -d postgres -Atc "SELECT 1"
+  environment:
+    PGPASSWORD: "{{ postgres_exporter_password }}"
+  register: exporter_login
+  changed_when: false
+  failed_when: false
+  check_mode: false
   no_log: true
-  changed_when: false
 
-- name: Check system architecture
-  command: uname -m
-  register: arch
-  changed_when: false
+# Through stdin, so the password is never on a command line
+- name: Set the password of the exporter
+  become_user: postgres
+  command: psql -v ON_ERROR_STOP=1
+  args:
+    stdin: "ALTER USER {{ postgres_exporter_user }} WITH PASSWORD '{{ postgres_exporter_password }}';"
+  no_log: true
+  when: exporter_login.rc != 0
 
-- name: Set architecture variable
-  set_fact:
-    exporter_arch: "{{ 'arm64' if arch.stdout == 'aarch64' else 'armv7' }}"
-
-- name: Download PostgreSQL Exporter
-  get_url:
-    url: "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.15.0/postgres_exporter-0.15.0.linux-{{ exporter_arch }}.tar.gz"
-    dest: "/tmp/postgres_exporter-0.15.0.linux-{{ exporter_arch }}.tar.gz"
-
-- name: Create extraction directory
-  file:
-    path: /tmp/postgres_exporter
-    state: directory
-
-- name: Extract PostgreSQL Exporter
-  unarchive:
-    src: "/tmp/postgres_exporter-0.15.0.linux-{{ exporter_arch }}.tar.gz"
-    dest: /tmp/postgres_exporter
-    remote_src: yes
-    extra_opts: [--strip-components=1]
-
-- name: Move PostgreSQL Exporter binary to /usr/local/bin
-  copy:
-    src: /tmp/postgres_exporter/postgres_exporter
-    dest: /usr/local/bin/postgres_exporter
-    mode: '0755'
-    remote_src: yes
+- name: Install PostgreSQL Exporter
+  include_role:
+    name: release_binary
+  vars:
+    release_name: postgres_exporter
+    release_version: "{{ postgres_exporter_version }}"
+    release_url: "https://github.com/prometheus-community/postgres_exporter/releases/download/{{ postgres_exporter_version }}/postgres_exporter-{{ postgres_exporter_version | regex_replace('^v', '') }}.linux-arm64.tar.gz"
+    release_sha256: "{{ postgres_exporter_sha256 }}"
+    release_version_command: /usr/local/bin/postgres_exporter --version
+    release_notify: Restart PostgreSQL Exporter
 
 - name: Create postgres_exporter user
   user:
     name: postgres_exporter
-    system: yes
+    system: true
     shell: /usr/sbin/nologin
-    create_home: no
+    create_home: false
 
 - name: Create environment file for PostgreSQL Exporter
   template:
@@ -56,13 +44,14 @@
     dest: /etc/default/postgres_exporter
     mode: '0600'
     owner: postgres_exporter
+  no_log: true
+  notify: Restart PostgreSQL Exporter
 
-# This version asks for columns that PostgreSQL 17 moved, and each failed attempt adds
-# an error to the PostgreSQL log. No dashboard uses those metrics.
 - name: Create systemd service file for PostgreSQL Exporter
   copy:
     dest: /etc/systemd/system/postgres_exporter.service
     content: |
+      # Managed by Ansible
       [Unit]
       Description=PostgreSQL Exporter
       Wants=network-online.target
@@ -71,28 +60,18 @@
       [Service]
       User=postgres_exporter
       EnvironmentFile=/etc/default/postgres_exporter
-      ExecStart=/usr/local/bin/postgres_exporter --no-collector.stat_bgwriter
+      ExecStart=/usr/local/bin/postgres_exporter
       Restart=always
+      RestartSec=5
 
       [Install]
       WantedBy=multi-user.target
     mode: '0644'
   notify: Restart PostgreSQL Exporter
 
-- name: Reload systemd to recognize PostgreSQL Exporter service
-  systemd:
-    daemon_reload: yes
-
-- name: Start PostgreSQL Exporter service
+- name: Start PostgreSQL Exporter on boot
   systemd:
     name: postgres_exporter
     state: started
-    enabled: yes
-
-- name: Clean up temporary files
-  file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - "/tmp/postgres_exporter-0.15.0.linux-{{ exporter_arch }}.tar.gz"
-    - /tmp/postgres_exporter
+    enabled: true
+    daemon_reload: true

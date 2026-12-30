@@ -21,4 +21,4 @@ Open it and choose a password. It asks only once, so do it right after deploying
 
 ## Backups
 
-**Nothing backs up the budgets yet.** They are in `/srv/homecloud/actual`, on the VM's own disk, and not in Gitea. Each device that opened a budget has a copy too. For a file of your own, use **Settings → Export data** in Actual.
+The budgets are in `/srv/homecloud/actual`, on the VM's own disk, and go to AWS every night, [encrypted](../../backups/README.md). To get them back, see [Restoring](../../backups/README.md#actual). Each device that opened a budget has a copy too. For a file of your own, use **Settings → Export data** in Actual.

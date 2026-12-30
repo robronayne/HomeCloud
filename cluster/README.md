@@ -6,7 +6,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Host | Role |
 |------|------|
-| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for Garage and the apps. Runs those pods too |
+| `master` | k3s control plane. SSD mounted at `/mnt/ssd` for the data of k3s, Garage and the apps. Runs those pods too |
 | `worker1`–`worker3` | k3s workers. Run most pods, and keep their data on the microSD cards |
 | `postgres` | PostgreSQL (not in Kubernetes), Node Exporter, PostgreSQL Exporter, Fluent Bit |
 
@@ -37,6 +37,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | HomeCloud Operator | `homecloud` | Helm | Service entries, key reminders, maintenance windows, volume limits, and the VPN lockdown |
 | Flux | `flux-system` | `flux/` | Deploys the Helm charts from `main`, and updates their images |
 | Argo Workflows | `argo` | Helm | Hourly CronWorkflows that run the swell and wind scrapers |
+| Patching | `argo` | Helm, Ansible | Updates the Pis every month, one at a time |
 
 ## Directory Structure
 
@@ -76,6 +77,7 @@ cluster/
 │   ├── filebrowser/            # Uploads and downloads files from a web page
 │   ├── syncthing/              # Keeps folders in sync between devices
 │   ├── portainer/              # Web page for managing Kubernetes
+│   ├── patching/               # Updates the Pis every month
 │   └── README.md
 ├── flux/                       # Deploys the charts from main, and updates images
 ├── postgres/                   # SQL for the PostgreSQL databases
@@ -83,7 +85,7 @@ cluster/
 │   ├── roles/                  # argo_read, argo_write
 │   └── users/                  # platform_admin, argo_runner
 ├── operator/                   # Go code of homecloud-operator
-├── tools/                      # Image with the tools for the Vaultwarden backup
+├── tools/                      # Image with the tools for the backups and the patching
 └── web-scraping/               # Scraper image run by Argo
     ├── jobs/                   # swell_scraper_hourly.py, wind_scraper_hourly.py, tests
     ├── web-scraper.Dockerfile

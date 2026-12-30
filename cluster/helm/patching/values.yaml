@@ -1,0 +1,95 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  # Where Argo runs workflows, and where the patch Ansible role puts the SSH key
+  namespace: argo
+  labels:
+    app.kubernetes.io/component: patching
+    app.kubernetes.io/part-of: automation
+
+# ==============================================================================
+# SCHEDULE
+# ==============================================================================
+# The first of each month, whatever day that is. At 3:00 because each service is away for a few
+# minutes, and Pi-hole with it
+schedule: "0 3 1 * *"
+timeZone: America/Los_Angeles
+# false stops the monthly patching. By hand, it can still be started
+enabled: true
+
+# ==============================================================================
+# WHAT TO INSTALL
+# ==============================================================================
+# The version of k3s to have after the next patching. Renovate raises it in a pull request, here
+# and in ../../ansible/group_vars/all.yaml, and CI checks that the two agree. Merging it is what
+# approves it. One minor version at a time, and never back.
+# renovate: datasource=github-releases depName=k3s-io/k3s
+k3sVersion: v1.37.4+k3s1
+
+# ==============================================================================
+# MACHINES
+# ==============================================================================
+# The fixed addresses from ../../ansible/hosts. In this order, with the master and then the
+# database after the workers. worker3 is the first to find out if something is wrong
+workers:
+  - {name: worker3, address: 10.77.0.13}
+  - {name: worker1, address: 10.77.0.11}
+  - {name: worker2, address: 10.77.0.12}
+master: {name: master, address: 10.77.0.10}
+database: {name: postgres, address: 10.77.0.20}
+
+# ==============================================================================
+# CHECKS
+# ==============================================================================
+# Nothing starts while there is a critical alert, or while one of these backups is older than 36
+# hours. The names are those in the metric homecloud_backup_last_success_timestamp_seconds
+prometheusUrl: http://prometheus.monitoring.svc.cluster.local:9090
+backups:
+  - Kubernetes database backup
+  - SSD apps backup
+  - surf_analytics backup
+  - Vaultwarden backup
+# The VM reports a silent cluster after 15 minutes. The same address as in the prometheus chart
+heartbeatUrl: http://vm.networking.svc.cluster.local:9095/heartbeat
+# How long the alerts about the Pis are silent, at most
+window: 3h
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+# Built from cluster/tools
+image:
+  repository: robronayne/homecloud-tools
+  tag: 1.1.0
+  pullPolicy: IfNotPresent
+
+# Created by the patch Ansible role. Each Pi accepts this key for one command only
+sshSecretName: homecloud-patch
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "256Mi"
+  requests:
+    cpu: "25m"
+    memory: "64Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL

@@ -1,0 +1,6 @@
+---
+- name: Let the monthly workflow update the Pis
+  hosts: rpi_cluster
+  become: true
+  roles:
+    - patch

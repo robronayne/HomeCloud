@@ -74,3 +74,32 @@ function Mount-Media {
     }
     return $false
 }
+
+function Update-Wsl {
+    # Never stops the start of the VM: a problem here is only written to the log
+    param([string]$Distro, [int]$TimeoutSeconds = 300)
+    $stamp = Join-Path $env:ProgramData "homecloud\wsl-updated"
+    if (-not (Test-Elevated)) { return }
+    if ((Test-Path $stamp) -and (Get-Item $stamp).LastWriteTime -gt (Get-Date).AddDays(-28)) { return }
+    $running = (& wsl.exe --list --running --quiet) | ForEach-Object { $_.Trim() }
+    if ($running -contains $Distro) { return }
+    Write-Host "Looking for a new version of WSL..."
+    try {
+        $process = Start-Process -FilePath "wsl.exe" -ArgumentList "--update", "--web-download" -WindowStyle Hidden -PassThru
+        # Without this line, ExitCode stays empty
+        $null = $process.Handle
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $process.Kill()
+            Write-Host "Updating WSL took too long. It tries again at the next start."
+            return
+        }
+        if ($process.ExitCode -ne 0) {
+            Write-Host "Updating WSL failed with code $($process.ExitCode). It tries again at the next start."
+            return
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path $stamp) | Out-Null
+        Set-Content -Path $stamp -Value (Get-Date -Format o)
+    } catch {
+        Write-Host "Updating WSL failed: $($_.Exception.Message)"
+    }
+}

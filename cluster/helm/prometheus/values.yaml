@@ -275,6 +275,9 @@ alertmanager:
   ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud
   # Created by the ntfy chart
   tokenSecretName: ntfy-login
+  # The VM sends a message when this sign of life stops, since the cluster cannot. See "Heartbeat"
+  # in ../../../vm/README.md. Empty turns it off
+  heartbeatUrl: http://vm.networking.svc.cluster.local:9095/heartbeat
   resources:
     limits:
       cpu: "100m"
@@ -312,6 +315,7 @@ kubeStateMetrics:
     - kube_job_failed
     - kube_job_status_start_time
     - kube_node_info
+    - kube_node_spec_unschedulable
     - kube_node_status_condition
     - kube_persistentvolumeclaim_resource_requests_storage_bytes
     - kube_pod_container_status_last_terminated_reason

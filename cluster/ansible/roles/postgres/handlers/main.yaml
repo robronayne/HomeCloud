@@ -1,0 +1,10 @@
+---
+- name: Reload PostgreSQL
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    state: reloaded
+
+- name: Restart PostgreSQL
+  systemd:
+    name: "postgresql@{{ postgresql_version_dir.stdout }}-main"
+    state: restarted

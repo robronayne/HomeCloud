@@ -28,8 +28,6 @@ data:
     }
     import /etc/coredns/custom/*.server
   NodeHosts: |
-    {{ hostvars['master']['node_ip'] }} master
-    {{ hostvars['worker1']['node_ip'] }} worker1
-    {{ hostvars['worker2']['node_ip'] }} worker2
-    {{ hostvars['worker3']['node_ip'] }} worker3
-    {{ hostvars['postgres']['node_ip'] }} postgres
+{% for host in groups['rpi_cluster'] %}
+    {{ hostvars[host]['node_ip'] }} {{ host }}
+{% endfor %}

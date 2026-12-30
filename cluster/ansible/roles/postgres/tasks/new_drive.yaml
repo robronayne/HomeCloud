@@ -1,0 +1,53 @@
+---
+# Only runs when no drive is set up for /mnt/postgres_data yet
+
+- name: Find the largest available drive
+  command: lsblk -b -o NAME,TYPE,SIZE,FSAVAIL,FSTYPE,MOUNTPOINT --json
+  register: lsblk_output
+  changed_when: false
+
+- name: Parse available partitions
+  set_fact:
+    largest_partition: "{{ (lsblk_output.stdout | from_json).blockdevices 
+                          | selectattr('children', 'defined')
+                          | map(attribute='children') 
+                          | flatten 
+                          | selectattr('fsavail', 'defined') 
+                          | rejectattr('fsavail', 'none')
+                          | sort(attribute='fsavail', reverse=True) 
+                          | first | default({}, true) }}"
+
+- name: Ensure mount directory exists
+  file:
+    path: /mnt/postgres_data
+    state: directory
+    mode: '0755'
+
+# Ends with 2 if there is nothing on it. Any other error, such as a drive that cannot be read,
+# must not look like an empty drive, or the next step would erase it
+- name: Look at what is on the partition
+  command: blkid -p -s TYPE -o value /dev/{{ largest_partition.name }}
+  register: partition_fstype
+  changed_when: false
+  failed_when: partition_fstype.rc not in [0, 2] or partition_fstype.stdout not in ['', 'ext4']
+
+- name: Format the drive if it is empty
+  command: "mkfs.ext4 /dev/{{ largest_partition.name }}"
+  when: partition_fstype.rc == 2
+
+# Names like /dev/sda1 can change between boots, so the drive is mounted by its UUID.
+# "nofail" lets the Pi start and stay reachable even if the drive is missing, and
+# "x-systemd.before" makes PostgreSQL wait for the drive. No disk check (the last 0),
+# because this can be the partition the Pi itself runs from.
+- name: Read the UUID of the drive
+  command: blkid -s UUID -o value /dev/{{ largest_partition.name }}
+  register: drive_uuid
+  changed_when: false
+
+- name: Add the drive to fstab
+  lineinfile:
+    path: /etc/fstab
+    line: "UUID={{ drive_uuid.stdout }}  /mnt/postgres_data  ext4  defaults,noatime,nofail,x-systemd.before=postgresql@{{ postgresql_version_dir.stdout }}-main.service  0 0"
+
+- name: Mount the drive
+  shell: systemctl daemon-reload && mount /mnt/postgres_data
