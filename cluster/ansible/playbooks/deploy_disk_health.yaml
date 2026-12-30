@@ -1,0 +1,6 @@
+---
+- name: Watch the microSD cards and the SSD
+  hosts: rpi_cluster
+  become: true
+  roles:
+    - disk_health

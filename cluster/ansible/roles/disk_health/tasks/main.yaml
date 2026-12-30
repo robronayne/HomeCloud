@@ -1,0 +1,105 @@
+---
+# Finds a failing microSD card or SSD before it takes a Pi with it. The alerts are in
+# ../../../../helm/prometheus/files/alerts.yaml, and what to do in runbooks/disk-health.md.
+
+- name: Install what the checks need
+  apt:
+    name:
+      - debsums
+      - smartmontools
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+- name: Create the folder for what the checks remember
+  file:
+    path: /var/lib/homecloud/disk-check
+    state: directory
+    mode: '0700'
+
+- name: Install the check
+  copy:
+    src: homecloud-disk-check.py
+    dest: /usr/local/sbin/homecloud-disk-check
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Install its service
+  copy:
+    dest: /etc/systemd/system/homecloud-disk-check@.service
+    mode: '0644'
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Check the disks of this Pi (%i)
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/homecloud-disk-check %i
+      TimeoutStartSec=24h
+      # Everything else on this Pi goes first
+      Nice=19
+      IOSchedulingClass=idle
+  notify: Reload systemd for the disk checks
+
+# The long ones run at another time on each Pi, so that they are never slow together
+- name: Install the timers
+  copy:
+    dest: "/etc/systemd/system/homecloud-disk-check@{{ item.name }}.timer"
+    mode: '0644'
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description={{ item.what }}
+
+      [Timer]
+      {{ item.when }}
+
+      [Install]
+      WantedBy=timers.target
+  loop:
+    - name: write
+      what: Every 15 minutes, write a small file and read it back
+      when: "OnBootSec=2min\nOnUnitActiveSec=15min"
+    - name: files
+      what: Every week, look for damaged files
+      when: "OnCalendar={{ disk_health_days[disk_health_turn | int] }} *-*-* 21:00:00 America/Los_Angeles\nPersistent=true"
+    - name: read
+      what: Every month, read each disk from start to end
+      when: "OnCalendar=*-*-{{ '%02d' % (disk_health_turn | int + 20) }} 22:00:00 America/Los_Angeles\nPersistent=true"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    disk_health_days: [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+    disk_health_turn: "{{ groups['rpi_cluster'].index(inventory_hostname) % 7 }}"
+  notify: Reload systemd for the disk checks
+
+- name: Apply the units
+  meta: flush_handlers
+
+- name: Turn on the timers
+  systemd:
+    name: "homecloud-disk-check@{{ item }}.timer"
+    enabled: true
+    state: started
+  loop: [write, files, read]
+  when: not ansible_check_mode
+
+# ------------------------------------------------------------------------------
+# WHAT LINUX DOES AFTER AN ERROR
+# ------------------------------------------------------------------------------
+# Read-only at once, which keeps an error from spreading and sets off an alert. The default is to
+# carry on. The file system is also checked, and repaired, at every start: the "1" below. That
+# takes a few seconds, and the monthly patching restarts each Pi anyway
+- name: Read the settings of the card
+  shell: tune2fs -l "$(findmnt -no SOURCE /)"
+  register: card_settings
+  changed_when: false
+  check_mode: false
+
+- name: Make the card read-only after an error, and check it at every start
+  shell: tune2fs -e remount-ro -c 1 "$(findmnt -no SOURCE /)"
+  when: >-
+    card_settings.stdout is not search('Errors behavior:\s+Remount read-only')
+    or card_settings.stdout is not search('Maximum mount count:\s+1\s')
