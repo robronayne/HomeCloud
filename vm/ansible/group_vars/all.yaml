@@ -57,8 +57,12 @@ media_required_dirs:
 # 10.77.0.x is the Pis, 10.78.x.x is containers here.
 docker_address_pool: 10.78.0.0/16
 docker_address_pool_size: 24
-docker_log_max_size: 10m
-docker_log_max_files: 3
+# Up to 250 MB of logs for each container. Readarr wrote the most when it was set up, a rate
+# of about 103 MB in 7 days, and the four older files alone hold 200 MB.
+# Loki has a copy of them all for 14 days. Containers that exist already only pick up a
+# change here once they are recreated, see "Monitoring" in the README of the VM.
+docker_log_max_size: 50m
+docker_log_max_files: 5
 # Networks that more than one stack joins
 docker_shared_networks:
   - downloads_network

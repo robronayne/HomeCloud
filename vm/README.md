@@ -350,6 +350,11 @@ Caddy :80 ◄── Uptime Kuma
 ```
 
 - **New containers** need no setup for logs, metrics and Portainer. Add them to Glance and Uptime Kuma [by hand](#adding-a-service).
+- **Logs on the VM itself** are limited to 250 MB for each container, and to 14 days and 2 GB for the system. If you change `docker_log_max_size` or `docker_log_max_files` in [`all.yaml`](./ansible/group_vars/all.yaml), deploy, then recreate the containers on the VM. This stops each service for a moment:
+
+  ```bash
+  for stack in /opt/homecloud/stacks/*/; do (cd "$stack" && docker compose up -d --force-recreate); done
+  ```
 - **Node Exporter and Fluent Bit** run outside Docker, so they keep working when Docker does not.
 - **The cluster connects through its Tailscale pod**, which passes on only the ports in `vm.ports` in the [networking chart](../cluster/helm/networking/README.md#reaching-the-vm-from-the-cluster).
 

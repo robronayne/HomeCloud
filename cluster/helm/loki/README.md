@@ -77,11 +77,24 @@ The scrapers' original files, in the `argo-logs` bucket, are deleted after 14 da
 | Loki | 14 days, and 10 GB in total |
 | One service that floods its log | 512 KB a second. The rest waits in Fluent Bit |
 | Scraper files in Garage | 14 days |
-| Each container on the Pis | 50 MB on the microSD card, then the oldest is replaced. The default of Kubernetes |
+| Each container on the Pis | 150 MB on the microSD card, then the oldest is replaced. Older files are compressed. Set by [`deploy_log_limits.yaml`](../../ansible/playbooks/deploy_log_limits.yaml) |
 | k3s, SSH, and the system on the Pis | In memory only, gone after a restart |
-| Each container on the VM | 30 MB |
-| The system log of the VM | 200 MB |
-| Pi-hole | 5 days of queries in its log, 30 days in its database |
+| Each container on the VM | 250 MB, then the oldest is replaced |
+| The system log of the VM | 14 days, and 2 GB |
+| Pi-hole | 8 days of queries in its log, 30 days in its database |
+
+Loki has every service for 14 days. The copies on the machines themselves are for when Loki is down. Each limit holds at least 7 days at the rates measured in December 2026:
+
+| Service | 7 days, before compression |
+|---|---|
+| Readarr, while its setup was failing | 103 MB |
+| Traefik | 54 MB |
+| Garage | 19 MB |
+| The main Flux controllers, External Secrets, Radarr, Argo Workflows | 2 to 9 MB |
+| Every other container | Under 5 MB |
+| Everything in Loki | 155 MB |
+
+A new pod or container starts with an empty log on its machine, but Loki still has the old one.
 
 You get an [alert](../ntfy/README.md) if something floods the logs, if old logs are not being deleted, or if any disk is over 85% full.
 
