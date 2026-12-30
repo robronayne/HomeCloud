@@ -79,8 +79,9 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        # Install AWS CLI and dcron. The network can be slow to start with the VM
-        until apk add --no-cache aws-cli dcron; do
+        # Without tzdata, TZ is ignored and 2am is 2am in UTC. The network can be slow to
+        # start with the VM
+        until apk add --no-cache aws-cli dcron tzdata; do
           echo "ERROR Could not install the AWS CLI. Trying again in 30 seconds."
           sleep 30
         done
