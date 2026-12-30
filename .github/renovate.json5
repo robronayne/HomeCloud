@@ -110,6 +110,11 @@
       prBodyNotes: ['Run `make generate && make test` in `cluster/operator`, and raise `appVersion` in `cluster/helm/homecloud-operator/Chart.yaml`.'],
     },
     {
+      // Merging only changes the file. The next "terraform apply" uses it
+      matchManagers: ['terraform'],
+      groupName: 'Terraform',
+    },
+    {
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
     },

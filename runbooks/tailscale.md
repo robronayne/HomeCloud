@@ -8,7 +8,7 @@ For the alert **The Tailscale sign-in of the Windows device is about to expire**
 | A device you trust should stay signed in | [Turn Expiry Off](#turn-expiry-off) |
 | The cluster or the VM joins from scratch | [A New Auth Key](#a-new-auth-key) |
 
-A device stays signed in for 180 days. The cluster and the VM have the tag `tag:homecloud`, so theirs never expires. Expiry can be off for others too. For the dates, open [Machines](https://login.tailscale.com/admin/machines).
+A device stays signed in for 180 days. The cluster and the VM have the tag `tag:homecloud`, so theirs never expires. The 180 days are set in [`tailscale/`](../tailscale/README.md). Expiry can be off for others too. For the dates, open [Machines](https://login.tailscale.com/admin/machines).
 
 ## Sign In Again
 

@@ -335,7 +335,7 @@ The VM joins the same tailnet as the Pi cluster, as its own device named `vm`. T
 
 - **Type `http://`, not `https://`.** These services have no certificate and do not need one: Tailscale encrypts the traffic. Only Actual and Papra use [`https`](actual/README.md#why-this-one-uses-https), with the cluster's certificate.
 - **The tag.** The VM asks for `tag:homecloud`, the same as the cluster's Tailscale pod, so its login never expires.
-- **Routes and DNS.** The VM accepts the cluster's routes and DNS, so it can reach the Pis and resolve their names too.
+- **Routes and DNS.** The VM accepts the cluster's routes and DNS, so it can send its logs there. The [Tailscale rules](../tailscale/README.md#who-can-reach-what) keep it away from the Pis themselves.
 - **Without the cluster**, the names stop resolving. `http://vm:8096` still works through Tailscale's own naming, and so does `localhost` on the PC.
 
 ### Home Network
@@ -351,13 +351,7 @@ A TV has no Tailscale, so Emby is also at `http://<the PC's address>:8096` for d
 
 Any computer signed in to the tailnet can deploy to the VM, such as your Mac. SSH uses the Tailscale login, so there are no keys to set up.
 
-**Once**, in the [Tailscale admin console](https://login.tailscale.com/admin/acls) under **Access controls → JSON editor**, add this rule at the start of the `"ssh": [` list:
-
-```json
-{"action": "accept", "src": ["autogroup:member"], "dst": ["tag:homecloud"], "users": ["homecloud"]},
-```
-
-If there is no `"ssh"` list, add `"ssh": [ ... ],` with the rule inside, after the first `{`.
+**Once**, apply the [Tailscale settings](../tailscale/README.md). They allow SSH to the VM from your own devices, as the user `homecloud`.
 
 **Then**, with Ansible installed and this repository checked out:
 

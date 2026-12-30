@@ -1,0 +1,62 @@
+// Who can reach what on the tailnet. main.tf puts your login where it says owner.
+// Anything that is not allowed here is blocked.
+{
+	// The cluster's Tailscale pod and the VM have this tag, so their logins never expire
+	"tagOwners": {
+		"tag:homecloud": ["${owner}"],
+	},
+
+	// Lets the pod share these addresses without asking you. The same as "routes" in
+	// cluster/helm/networking/values.yaml
+	"autoApprovers": {
+		"routes": {
+			"10.43.0.10/32": ["tag:homecloud"], // DNS of the cluster
+			"10.43.0.80/32": ["tag:homecloud"], // Traefik, with the page of every service
+			"10.77.0.0/24":  ["tag:homecloud"], // The Pis
+		},
+	},
+
+	"acls": [
+		// Your own devices reach everything
+		{"action": "accept", "src": ["${owner}"], "dst": ["*:*"]},
+
+		// The cluster watches the VM, and the VM sends its logs to the cluster
+		{"action": "accept", "src": ["tag:homecloud"], "dst": [
+			"tag:homecloud:*",
+			"10.43.0.10/32:53",
+			"10.43.0.80/32:80,443",
+		]},
+
+		// Everybody else who joins, or who you share a device with, reaches the pages of the
+		// services, and Emby for its app. Not SSH, the Kubernetes API, PostgreSQL or Portainer's agent
+		{"action": "accept", "src": ["autogroup:member", "autogroup:shared"], "dst": [
+			"10.43.0.10/32:53",
+			"10.43.0.80/32:80,443",
+			"tag:homecloud:80,443,8096",
+		]},
+	],
+
+	"ssh": [
+		// To manage the VM, see vm/README.md. The Pis use their own SSH keys
+		{"action": "accept", "src": ["${owner}"], "dst": ["tag:homecloud"], "users": ["homecloud"]},
+		// The default rule of Tailscale: everybody to their own devices
+		{"action": "check", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"]},
+	],
+
+	// Tailscale refuses the policy if one of these is not true
+	"tests": [
+		{
+			"src": "${owner}",
+			"accept": ["tag:homecloud:22", "10.77.0.10:22", "10.77.0.10:6443", "10.77.0.20:5432", "10.43.0.80:443", "10.43.0.10:53"],
+		},
+		{
+			"src": "tag:homecloud",
+			"accept": ["tag:homecloud:80", "tag:homecloud:9100", "tag:homecloud:9095", "10.43.0.10:53", "10.43.0.80:443"],
+			"deny": ["10.77.0.10:22", "10.77.0.10:6443", "10.77.0.20:5432"],
+		},
+	],
+
+	"sshTests": [
+		{"src": "${owner}", "dst": ["tag:homecloud"], "accept": ["homecloud"], "deny": ["root"]},
+	],
+}

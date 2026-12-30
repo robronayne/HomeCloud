@@ -1,0 +1,3 @@
+# Copy this to terraform.tfvars, which Git ignores
+# What the admin console shows at the top right
+owner = "you@example.com"
