@@ -1,0 +1,17 @@
+apiVersion: v2
+name: homecloud-operator
+description: Keeps credentials, services, volumes, and the VPN lockdown the way their custom resources say
+type: application
+version: 0.1.0
+# The version of the image too. Raise it with every change in cluster/operator, or the change
+# is not built.
+appVersion: "0.1.0"
+keywords:
+  - operator
+  - crd
+  - homecloud
+maintainers:
+  - name: HomeCloud
+home: https://github.com/robronayne/HomeCloud
+sources:
+  - https://github.com/robronayne/HomeCloud/tree/main/cluster/operator

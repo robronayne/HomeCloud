@@ -3,7 +3,7 @@
 # IDENTITY
 # ==============================================================================
 # The VM is vm.homecloud.internal, and each service is <name>.homecloud.internal.
-# Keep these in step with "vm" in ../../cluster/helm/networking/values.yaml.
+# Keep these in step with "vm" in ../../../cluster/helm/networking/values.yaml.
 vm_hostname: vm
 domain: homecloud.internal
 
@@ -125,28 +125,12 @@ stacks:
 # ==============================================================================
 # NAMES
 # ==============================================================================
-# Each of these becomes http://<name>.homecloud.internal, sent to the port the
-# service already publishes. Adding a service means adding a line here and to
-# vm.services in the cluster's networking chart. One that browsers only run over https,
-# such as Actual, goes in vm.httpsServices there instead.
-#
-# login is where the page sends a password. The proxy logs those requests, for the alert
-# about wrong passwords. Services without it write wrong passwords in their own log, see
-# cluster/helm/loki/files/rules.yaml.
+# Each service in the vm-services chart becomes http://<name>.homecloud.internal, sent to the
+# port the service already publishes. The cluster reads the same list, for the names, the uptime
+# checks, and the home page. So adding a service means adding it there, and nowhere else.
 proxy_enabled: true
-proxy_services:
-  - { name: emby, port: 8096, login: [/emby/Users/AuthenticateByName, /Users/AuthenticateByName] }
-  - { name: ombi, port: 5000 }
-  - { name: sonarr, port: 8989 }
-  - { name: radarr, port: 7878 }
-  - { name: readarr, port: 8787 }
-  - { name: calibre, port: 8083, login: [/login] }
-  - { name: prowlarr, port: 9696 }
-  - { name: qbittorrent, port: 8080, login: [/api/v2/auth/login] }
-  - { name: immich, port: 2283 }
-  - { name: actual, port: 5006 }
-  - { name: papra, port: 1221 }
-  - { name: gitea, port: 3000, login: [/user/login] }
+proxy_services_file: "{{ repo_vm_dir | dirname }}/cluster/helm/vm-services/values.yaml"
+proxy_services: "{{ (lookup('file', proxy_services_file) | from_yaml).services }}"
 
 # ==============================================================================
 # TAILSCALE

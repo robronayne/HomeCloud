@@ -1,0 +1,10 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: VolumeBudget
+metadata:
+  name: {{ include "pihole.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+spec:
+  claimName: {{ include "pihole.fullname" . }}
+  {{- toYaml .Values.persistence.budget | nindent 2 }}

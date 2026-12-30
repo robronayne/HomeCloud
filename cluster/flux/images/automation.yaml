@@ -1,5 +1,6 @@
 # Writes new versions to ../releases/releases.yaml, on the lines marked "$imagepolicy",
-# and pushes them to main. Set "suspend: true" to pause all image updates.
+# and pushes them to main. Add "suspend: true" to the spec to pause all image updates. There is
+# no "suspend: false", because Flux would undo what a MaintenanceWindow pauses.
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
@@ -7,7 +8,6 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  suspend: false
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,6 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  suspend: false
   sourceRef:
     kind: GitRepository
     name: flux-system

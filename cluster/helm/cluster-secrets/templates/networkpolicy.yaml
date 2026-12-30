@@ -1,5 +1,4 @@
-# The CLI serves the whole vault without a login, so only External Secrets may connect.
-# Prometheus only reaches the dates that the keys last changed
+# The CLI serves the whole vault without a login, so only External Secrets may connect
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -23,12 +22,3 @@ spec:
               app.kubernetes.io/name: external-secrets
       ports:
         - port: 8087
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: monitoring
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: prometheus
-      ports:
-        - port: 8088

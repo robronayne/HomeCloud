@@ -31,17 +31,18 @@ spec:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
           env:
             - name: DOMAIN
-              value: "https://{{ .Values.ingress.host }}"
+              value: {{ .Values.publicUrl | quote }}
             - name: ROCKET_PORT
               value: "8080"
             - name: SIGNUPS_ALLOWED
               value: {{ .Values.config.signupsAllowed | quote }}
             - name: INVITATIONS_ALLOWED
               value: "false"
-            - name: HTTP_PROXY
-              value: {{ .Values.proxy.url | quote }}
-            - name: HTTPS_PROXY
-              value: {{ .Values.proxy.url | quote }}
+          # Website icons are downloaded through the VPN
+          envFrom:
+            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+            - configMapRef:
+                name: vpn-proxy
           ports:
             - name: http
               containerPort: 8080

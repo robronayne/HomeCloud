@@ -59,9 +59,19 @@ service:
 
 # HTTPS uses the certificate from the networking chart
 # Prometheus has no login, so anyone on the home network can read the metrics
-ingress:
-  host: prometheus.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Prometheus
+  port: http
+  check:
+    path: /-/healthy
+    # Prometheus sends every other alert, so Uptime Kuma reports when it is down itself
+    alert: true
+  home:
+    order: 200
+    icon: prometheus
+    about: Metrics
 
 # ==============================================================================
 # STORAGE
@@ -74,6 +84,11 @@ persistence:
     - ReadWriteOnce
   size: 3Gi
   existingClaim: ""
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. At hardLimit the service is stopped until there is space again
+  budget:
+    softLimit: 3Gi
+    hardLimit: 4Gi
 
 # ==============================================================================
 # SECURITY
@@ -239,18 +254,18 @@ config:
       port: 8000
       keepMetrics: kyverno_(validating_policy_results|admission_requests)_total
 
-    # When the VPN keys last changed
-    - jobName: key-ages
-      namespace: vault
-      podLabel: app.kubernetes.io/name=cluster-secrets
-      port: 8088
-      interval: 5m
-      keepMetrics: homecloud_key_changed_timestamp_seconds
+    # Credentials, volumes, services, and the VPN lockdown
+    - jobName: homecloud-operator
+      namespace: homecloud
+      podLabel: app.kubernetes.io/name=homecloud-operator
+      port: 8080
+      honorLabels: true
+      keepMetrics: homecloud_.*
 
 # ==============================================================================
 # ALERTS
 # ==============================================================================
-# Sends the alerts in files/alerts.yaml, and the reminders below, to ntfy
+# Sends the alerts in files/alerts.yaml to ntfy
 alertmanager:
   image:
     repository: prom/alertmanager
@@ -267,21 +282,6 @@ alertmanager:
     requests:
       cpu: "10m"
       memory: "32Mi"
-
-# Passwords and keys that expire, announced 30 days ahead. Either:
-#   item and days: a Vaultwarden item, and how long it lasts after it was last changed. Add
-#                  it to keyAges in the cluster-secrets chart too.
-#   expires:       a date, to change by hand when you replace it
-# Proton's keys last one year. It has no official way to replace them automatically.
-expiryReminders:
-  - name: ProtonVPN key of the cluster
-    item: protonvpn-wireguard-cluster
-    days: 365
-    help: "Without it the scrapers stop, and so do these alerts. New key: https://account.proton.me/u/0/vpn/WireGuard Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/vpn-keys.md#cluster"
-  - name: ProtonVPN key of the VM
-    item: protonvpn-wireguard-vm
-    days: 365
-    help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/vpn-keys.md#vm"
 
 # ==============================================================================
 # KUBE STATE METRICS

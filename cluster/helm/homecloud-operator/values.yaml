@@ -1,0 +1,179 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: homecloud
+  labels:
+    app.kubernetes.io/part-of: homecloud
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+# Built by .github/workflows/docker-build-operator.yml from cluster/operator. It has no secrets,
+# and has to be public: the secret for private images comes from a chart that needs this one.
+image:
+  repository: robronayne/homecloud-operator
+  tag: ""  # The appVersion in Chart.yaml
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# VPN LOCKDOWN
+# ==============================================================================
+# Pods in these namespaces reach the internet only through Gluetun. The list is here and not in
+# the gluetun chart so that the lockdown is in place before anything else is deployed. The
+# namespaces must already exist.
+vpnEgress:
+  namespaces:
+    - apps
+    - argo
+    - monitoring
+    - portainer
+    - storage
+    - vault
+    - external-secrets
+    - falco
+    - kyverno
+  # Six pods, because one is not enough. See the README
+  test:
+    every: 6h
+    pods: 6
+
+# ==============================================================================
+# PERMISSIONS
+# ==============================================================================
+# What the operator may do is limited to these namespaces
+access:
+  # Read secrets, to notice when one changes. Not vault, whose secret opens the whole vault
+  secrets: [apps, dns, monitoring, vpn]
+  # Restart, stop and start services. Not vault, so that nothing here can stop Vaultwarden
+  workloads: [apps, dns, monitoring, portainer, vpn]
+  # Run the check of a new credential inside a pod
+  exec: [vpn]
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+# Read by the operator as it is, see cluster/operator/internal/config
+config:
+  domain: homecloud.internal
+  runbookUrl: https://github.com/robronayne/HomeCloud/blob/main/
+  # Answer with the address they are asked from, to tell the home connection from the VPN
+  homeAddressUrls:
+    - https://ipinfo.io/ip
+    - https://api.ipify.org
+  # Created by the cluster-secrets chart
+  vaultItemStore: vaultwarden-item
+
+  traefik:
+    namespace: kube-system
+    labels:
+      app.kubernetes.io/name: traefik
+
+  # Both created by the networking chart
+  vm:
+    namespace: networking
+    name: vm
+  names:
+    namespace: kube-system
+    name: coredns-custom
+
+  # Read by the glance chart
+  glance:
+    namespace: monitoring
+    name: glance-services
+
+  uptimeKuma:
+    url: http://uptime-kuma.monitoring.svc.cluster.local:3001
+    secret:
+      namespace: monitoring
+      name: uptime-kuma-admin
+    pageUrl: https://uptime-kuma.homecloud.internal
+    # Days of history to keep
+    historyDays: 90
+    # Seconds between checks. Down only after 3 failed ones, so a restart does not count
+    interval: 60
+    retries: 2
+    retryInterval: 30
+
+  ntfy:
+    url: http://ntfy.monitoring.svc.cluster.local:8080
+    topic: homecloud
+    # Created by the ntfy chart
+    secret:
+      namespace: monitoring
+      name: ntfy-login
+
+  alertmanagerUrl: http://alertmanager.monitoring.svc.cluster.local:9093
+
+  egress:
+    proxyUrl: http://gluetun.vpn.svc.cluster.local:8888
+    allowedCidrs:
+      - 10.42.0.0/16    # k3s pods
+      - 10.43.0.0/16    # k3s services
+      - 10.77.0.0/24    # The Pis: Kubernetes API, node exporters, PostgreSQL
+    # What the test tries to reach without the VPN
+    targets:
+      - 1.1.1.1:443
+      - 9.9.9.9:443
+    # A new test runs when this changes
+    cilium:
+      namespace: kube-system
+      name: cilium
+
+# ==============================================================================
+# VOLUME AGENT
+# ==============================================================================
+# Runs on every Pi and measures the volumes there. It gets the folder read-only, and has no
+# access to Kubernetes.
+agent:
+  port: 8082
+  # Where local-path keeps its volumes
+  hostPath: /var/lib/rancher/k3s/storage
+  interval: 5m
+  resources:
+    limits:
+      cpu: "100m"
+      memory: "64Mi"
+    requests:
+      cpu: "5m"
+      memory: "16Mi"
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+resources:
+  limits:
+    cpu: "500m"
+    memory: "128Mi"
+  requests:
+    cpu: "10m"
+    memory: "48Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

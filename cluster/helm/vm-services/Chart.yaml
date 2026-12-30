@@ -1,0 +1,10 @@
+apiVersion: v2
+name: vm-services
+description: The services on the WSL VM, for their names, checks, and place on the home page
+type: application
+version: 0.1.0
+keywords:
+  - homeservice
+  - vm
+maintainers:
+  - name: HomeCloud

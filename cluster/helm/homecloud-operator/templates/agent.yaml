@@ -1,0 +1,69 @@
+{{- $name := printf "%s-agent" (include "homecloud-operator.name" .) }}
+# One on every Pi, since each can only measure its own volumes
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "homecloud-operator.fullname" . }}-agent
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: {{ include "homecloud-operator.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - agent
+            - --address=:{{ .Values.agent.port }}
+            - --interval={{ .Values.agent.interval }}
+          # Each service keeps its files private to its own user, and this has to see them all.
+          # So it is root, with the one right that takes and nothing else
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [DAC_OVERRIDE]
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: http
+              containerPort: {{ .Values.agent.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          volumeMounts:
+            - name: volumes
+              mountPath: /volumes
+              readOnly: true
+      volumes:
+        - name: volumes
+          hostPath:
+            path: {{ .Values.agent.hostPath }}
+            type: DirectoryOrCreate

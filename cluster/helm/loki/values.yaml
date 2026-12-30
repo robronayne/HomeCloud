@@ -66,6 +66,11 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. At hardLimit the service is stopped until there is space again
+  budget:
+    softLimit: 512Mi
+    hardLimit: 1Gi
 
 # ==============================================================================
 # NETWORKING
@@ -78,9 +83,23 @@ service:
 # Lets machines outside Kubernetes, such as the postgres Pi, send logs. Only sending works
 # here, and it needs the login in the loki-push secret, which is generated on install.
 # HTTPS uses the certificate from the networking chart.
-ingress:
-  host: loki.homecloud.internal
-  className: traefik
+homeService:
+  displayName: Loki
+  port: http
+  page:
+    path: /loki/api/v1/push
+    pathType: Exact
+    middlewares: [loki-push]
+  check:
+    group: Infrastructure
+    url: http://loki.monitoring.svc.cluster.local:3100/ready
+  home:
+    order: 220
+    icon: loki
+    about: Logs
+    link: grafana
+    path: /d/logs
+push:
   secretName: loki-push
 
 # ==============================================================================

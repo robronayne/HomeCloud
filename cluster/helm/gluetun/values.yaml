@@ -26,28 +26,6 @@ config:
   secretName: protonvpn
 
 # ==============================================================================
-# EGRESS LOCKDOWN
-# ==============================================================================
-# Pods in these namespaces can reach only the CIDRs below, so the proxy is their
-# only way to the internet. The namespaces must already exist.
-egressLockdown:
-  enabled: true
-  namespaces:
-    - apps
-    - argo
-    - monitoring
-    - portainer
-    - storage
-    - vault
-    - external-secrets
-    - falco
-    - kyverno
-  allowedCidrs:
-    - 10.42.0.0/16    # k3s pods
-    - 10.43.0.0/16    # k3s services
-    - 10.77.0.0/24    # The Pis: Kubernetes API, node exporters, PostgreSQL
-
-# ==============================================================================
 # NETWORKING
 # ==============================================================================
 service:

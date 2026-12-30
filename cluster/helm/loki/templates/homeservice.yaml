@@ -1,0 +1,38 @@
+{{- $push := (lookup "v1" "Secret" .Values.metadata.namespace .Values.push.secretName).data }}
+{{- if not $push }}
+{{- $push = dict "username" ("push" | b64enc) "password" (randAlphaNum 40 | b64enc) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.push.secretName }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "loki.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: kubernetes.io/basic-auth
+data:
+  {{- toYaml $push | nindent 2 }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "loki.fullname" . }}-push
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "loki.labels" . | nindent 4 }}
+spec:
+  basicAuth:
+    secret: {{ .Values.push.secretName }}
+---
+# Only the path that takes logs, so nobody can read or delete them from outside the cluster
+apiVersion: homecloud.internal/v1alpha1
+kind: HomeService
+metadata:
+  name: {{ include "loki.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "loki.labels" . | nindent 4 }}
+spec:
+  {{- toYaml .Values.homeService | nindent 2 }}

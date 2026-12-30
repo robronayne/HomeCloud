@@ -1,0 +1,10 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: VolumeBudget
+metadata:
+  name: {{ include "loki.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "loki.labels" . | nindent 4 }}
+spec:
+  claimName: {{ include "loki.fullname" . }}
+  {{- toYaml .Values.persistence.budget | nindent 2 }}

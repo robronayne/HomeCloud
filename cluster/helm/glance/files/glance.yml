@@ -230,7 +230,7 @@ pages:
                 url: ${PROMETHEUS_URL}/api/v1/query
                 parameters:
                   query: max by (monitor_name) (monitor_response_time >= 0)
-              # What to show, from files/services.json
+              # What to show, written by homecloud-operator from the HomeServices
               list:
                 url: http://localhost:8080/assets/services.json
             template: |

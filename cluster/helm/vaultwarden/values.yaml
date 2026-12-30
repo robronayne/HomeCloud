@@ -22,18 +22,24 @@ config:
   # Turn on only while creating an account, see README.md
   signupsAllowed: false
 
-# Sends website icon downloads through ProtonVPN, provided by the gluetun chart
-proxy:
-  url: http://gluetun.vpn.svc.cluster.local:8888
-
 # ==============================================================================
 # NETWORKING
 # ==============================================================================
 # The Bitwarden apps and CLI refuse plain HTTP, so Traefik serves this over HTTPS
 # with the certificate from the networking chart.
-ingress:
-  host: vaultwarden.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Vaultwarden
+  port: http
+  check:
+    path: /alive
+  home:
+    order: 10
+    icon: vaultwarden
+    about: Passwords
+# The same address, for the links the service writes itself
+publicUrl: https://vaultwarden.homecloud.internal
 
 # ==============================================================================
 # STORAGE
@@ -45,6 +51,10 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. There is no hardLimit, because the house needs this more than the space
+  budget:
+    softLimit: 512Mi
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

@@ -2,7 +2,7 @@ apiVersion: v2
 name: falco
 description: Watches every program on the Pis for signs of a break-in
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.45.2"
 keywords:
   - falco

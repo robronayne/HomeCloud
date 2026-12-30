@@ -20,143 +20,67 @@ image:
 # CONFIGURATION
 # ==============================================================================
 config:
-  # The login is generated on first install and kept in this secret
+  # The login is generated on first install and kept in this secret. homecloud-operator creates
+  # the account with it
   adminSecretName: uptime-kuma-admin
   adminUsername: admin
-  # Days of history to keep
-  historyDays: 90
   # Created by the networking chart, so that a bad certificate counts as down
   caConfigMapName: homecloud-ca
-  # Prometheus sends the other alerts, so this only covers Prometheus itself
-  notify:
-    monitors: [Prometheus]
-    url: http://ntfy.monitoring.svc.cluster.local:8080
-    topic: homecloud
-    # Created by the ntfy chart
-    tokenSecretName: ntfy-login
 
 # ==============================================================================
-# MONITORS
+# CHECKS
 # ==============================================================================
-# Applied each time the pod starts, matched by name. A monitor removed from here is
-# removed from Uptime Kuma. Ones added in the web page are left alone.
-#   type: http (url), port (hostname and port), or dns (hostname, server, and record type)
-#   Any other Uptime Kuma setting can be added too, such as "interval: 300"
-monitorDefaults:
-  interval: 60
-  # Down only after 3 failed checks, so a restart does not count
-  maxretries: 2
-  retryInterval: 30
+# What is checked besides the services, each of which has its check in its own chart. These
+# become HomeServices too, and homecloud-operator puts them all in Uptime Kuma. Checks added in
+# the web page are left alone.
+checks:
+  - name: kubernetes-api
+    displayName: Kubernetes API
+    check: {group: Infrastructure, type: port, hostname: 10.77.0.10, port: 6443}
+    home: {section: background, order: 10, name: Kubernetes}
+  - name: postgresql
+    displayName: PostgreSQL
+    check: {group: Infrastructure, type: port, hostname: 10.77.0.20, port: 5432}
+    home: {order: 230, icon: postgresql, about: Swell and wind data, link: grafana, path: /d/postgres-metrics}
+  - name: tailscale
+    displayName: Tailscale
+    check: {group: Infrastructure, url: "http://networking-tailscale.networking.svc.cluster.local:9002/healthz"}
+    home: {section: background, order: 20}
+  # Kubernetes closes this port while the VPN tunnel is down
+  - name: protonvpn-gateway
+    displayName: ProtonVPN gateway
+    check: {group: Infrastructure, type: port, hostname: gluetun.vpn.svc.cluster.local, port: 8888}
+    home: {section: background, order: 30, name: ProtonVPN}
+  - name: cluster-dns
+    displayName: Cluster DNS
+    check: {group: Infrastructure, type: dns, hostname: grafana.homecloud.internal, port: 53, dnsServer: 10.43.0.10}
+    home: {section: background, order: 40}
+  # The address your devices use, not the one inside the cluster
+  - name: pihole-dns
+    displayName: Pi-hole DNS
+    check: {group: Infrastructure, type: dns, hostname: pi.hole, port: 53, dnsServer: 10.77.0.11}
+    home: {section: background, order: 50}
 
-monitorGroups:
-  # Checked the way you open them, through DNS, Traefik, and HTTPS
-  - name: Services
-    monitors:
-      - name: Vaultwarden
-        url: https://vaultwarden.homecloud.internal/alive
-      - name: Grafana
-        url: https://grafana.homecloud.internal/api/health
-      - name: Prometheus
-        url: https://prometheus.homecloud.internal/-/healthy
-      - name: ntfy
-        url: https://ntfy.homecloud.internal/v1/health
-      - name: Glance
-        url: https://glance.homecloud.internal/api/healthz
-      - name: Pi-hole
-        url: https://pihole.homecloud.internal/admin/login
-      - name: FileBrowser
-        url: https://filebrowser.homecloud.internal/health
-      - name: Syncthing
-        url: https://syncthing.homecloud.internal/rest/noauth/health
-      - name: Portainer
-        url: https://portainer.homecloud.internal/api/system/status
-      - name: Garage
-        url: https://garage.homecloud.internal/
-        accepted_statuscodes: ["403"]  # Up, and refusing a request without a key
-
-  # On the WSL VM. Pods reach it through the networking chart, and its proxy picks the
-  # service by the name in "Host". So this covers Tailscale and the proxy too.
-  - name: VM Services
-    monitors:
-      - name: Emby
-        url: http://vm.networking.svc.cluster.local/System/Info/Public
-        headers: '{"Host": "emby.homecloud.internal"}'
-      - name: Immich
-        url: http://vm.networking.svc.cluster.local/api/server/ping
-        headers: '{"Host": "immich.homecloud.internal"}'
-      - name: Ombi
-        url: http://vm.networking.svc.cluster.local/api/v1/Status
-        headers: '{"Host": "ombi.homecloud.internal"}'
-      - name: Sonarr
-        url: http://vm.networking.svc.cluster.local/ping
-        headers: '{"Host": "sonarr.homecloud.internal"}'
-      - name: Radarr
-        url: http://vm.networking.svc.cluster.local/ping
-        headers: '{"Host": "radarr.homecloud.internal"}'
-      - name: Readarr
-        url: http://vm.networking.svc.cluster.local/ping
-        headers: '{"Host": "readarr.homecloud.internal"}'
-      - name: Calibre-Web
-        url: http://vm.networking.svc.cluster.local/login
-        headers: '{"Host": "calibre.homecloud.internal"}'
-      - name: Prowlarr
-        url: http://vm.networking.svc.cluster.local/ping
-        headers: '{"Host": "prowlarr.homecloud.internal"}'
-      - name: qBittorrent
-        url: http://vm.networking.svc.cluster.local/
-        headers: '{"Host": "qbittorrent.homecloud.internal"}'
-      # These two use https, so their names go through Traefik
-      - name: Actual Budget
-        url: https://actual.homecloud.internal/health
-      - name: Papra
-        url: https://papra.homecloud.internal/api/health
-      - name: Gitea
-        url: http://vm.networking.svc.cluster.local/api/healthz
-        headers: '{"Host": "gitea.homecloud.internal"}'
-
-  - name: Infrastructure
-    monitors:
-      - name: Kubernetes API
-        type: port
-        hostname: 10.77.0.10
-        port: 6443
-      - name: PostgreSQL
-        type: port
-        hostname: 10.77.0.20
-        port: 5432
-      - name: Loki
-        url: http://loki.monitoring.svc.cluster.local:3100/ready
-      - name: Tailscale
-        url: http://networking-tailscale.networking.svc.cluster.local:9002/healthz
-      # Kubernetes closes this port while the VPN tunnel is down
-      - name: ProtonVPN gateway
-        type: port
-        hostname: gluetun.vpn.svc.cluster.local
-        port: 8888
-      - name: Cluster DNS
-        type: dns
-        hostname: grafana.homecloud.internal
-        port: 53
-        dns_resolve_server: 10.43.0.10
-        dns_resolve_type: A
-      # The address your devices use, not the one inside the cluster
-      - name: Pi-hole DNS
-        type: dns
-        hostname: pi.hole
-        port: 53
-        dns_resolve_server: 10.77.0.11
-        dns_resolve_type: A
-
-  - name: Machines
-    monitors:
-      # Node Exporter runs on every Pi. SSH would fill its log, and could block this pod
-      - {name: master, type: port, hostname: 10.77.0.10, port: 9100}
-      - {name: worker1, type: port, hostname: 10.77.0.11, port: 9100}
-      - {name: worker2, type: port, hostname: 10.77.0.12, port: 9100}
-      - {name: worker3, type: port, hostname: 10.77.0.13, port: 9100}
-      - {name: postgres, type: port, hostname: 10.77.0.20, port: 9100}
-      # Not a port check, because what forwards to the VM accepts connections without it
-      - {name: vm, url: "http://vm.networking.svc.cluster.local:9100/"}
+  # Node Exporter runs on every Pi. SSH would fill its log, and could block Uptime Kuma
+  - name: master
+    check: {group: Machines, type: port, hostname: 10.77.0.10, port: 9100}
+    home: {section: machines, order: 10}
+  - name: worker1
+    check: {group: Machines, type: port, hostname: 10.77.0.11, port: 9100}
+    home: {section: machines, order: 20}
+  - name: worker2
+    check: {group: Machines, type: port, hostname: 10.77.0.12, port: 9100}
+    home: {section: machines, order: 30}
+  - name: worker3
+    check: {group: Machines, type: port, hostname: 10.77.0.13, port: 9100}
+    home: {section: machines, order: 40}
+  - name: postgres
+    check: {group: Machines, type: port, hostname: 10.77.0.20, port: 9100}
+    home: {section: machines, order: 50}
+  # Not a port check, because what forwards to the VM accepts connections without it
+  - name: vm
+    check: {group: Machines, url: "http://vm.networking.svc.cluster.local:9100/"}
+    home: {section: machines, order: 60}
 
 # ==============================================================================
 # NETWORKING
@@ -165,10 +89,15 @@ service:
   type: ClusterIP
   port: 3001
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: uptime-kuma.homecloud.internal
-  className: traefik
+# The address, and the place on the home page. See the HomeService section of the
+# homecloud-operator README
+homeService:
+  displayName: Uptime Kuma
+  port: http
+  home:
+    section: background
+    order: 120
+    workload: uptime-kuma
 
 # ==============================================================================
 # STORAGE
@@ -179,6 +108,11 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. At hardLimit the service is stopped until there is space again
+  budget:
+    softLimit: 512Mi
+    hardLimit: 1Gi
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

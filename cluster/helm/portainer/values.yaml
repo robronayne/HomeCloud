@@ -25,26 +25,25 @@ config:
   agentSecretName: portainer-agent
 
 # ==============================================================================
-# OUTBOUND PROXY
-# ==============================================================================
-# Sends internet traffic through ProtonVPN, provided by the gluetun chart
-proxy:
-  enabled: true
-  url: http://gluetun.vpn.svc.cluster.local:8888
-  # Kubernetes itself is at an address, not a name
-  noProxy: localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,10.77.0.0/24,.svc,.svc.cluster.local
-
-# ==============================================================================
 # NETWORKING
 # ==============================================================================
 service:
   type: ClusterIP
   port: 9000
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: portainer.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Portainer
+  port: http
+  check:
+    path: /api/system/status
+  home:
+    order: 160
+    icon: portainer
+    about: Manage containers
+# The same address, for the links the service writes itself
+publicUrl: https://portainer.homecloud.internal
 
 # ==============================================================================
 # STORAGE
@@ -55,6 +54,11 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. At hardLimit the service is stopped until there is space again
+  budget:
+    softLimit: 512Mi
+    hardLimit: 1Gi
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

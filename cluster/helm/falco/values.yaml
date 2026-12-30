@@ -83,7 +83,7 @@ falco:
       - macro: user_known_contact_k8s_api_server_activities
         condition: >
           (k8s.ns.name in (argo, cert-manager, external-secrets, falco, flux-system,
-          kube-system, kyverno, monitoring, networking, portainer))
+          homecloud, kube-system, kyverno, monitoring, networking, portainer))
         override:
           condition: replace
 

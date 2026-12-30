@@ -31,7 +31,7 @@ spec:
           args:
             # Only used to create the account on the first start
             - --admin-password-file=/run/portainer-admin/password
-            - --trusted-origins=https://{{ .Values.ingress.host }}
+            - --trusted-origins={{ .Values.publicUrl }}
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
           env:
@@ -40,14 +40,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.config.agentSecretName }}
                   key: secret
-          {{- if .Values.proxy.enabled }}
-            - name: HTTP_PROXY
-              value: {{ .Values.proxy.url | quote }}
-            - name: HTTPS_PROXY
-              value: {{ .Values.proxy.url | quote }}
-            - name: NO_PROXY
-              value: {{ .Values.proxy.noProxy | quote }}
-          {{- end }}
+          envFrom:
+            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
+            - configMapRef:
+                name: vpn-proxy
           ports:
             - name: http
               containerPort: 9000

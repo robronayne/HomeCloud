@@ -21,6 +21,11 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
+  name: homecloud
+---
+apiVersion: v1
+kind: Namespace
+metadata:
   name: kyverno
 ---
 apiVersion: v1

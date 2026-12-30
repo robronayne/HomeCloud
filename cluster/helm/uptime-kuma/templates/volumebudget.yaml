@@ -1,0 +1,10 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: VolumeBudget
+metadata:
+  name: {{ include "uptime-kuma.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+spec:
+  claimName: {{ include "uptime-kuma.fullname" . }}
+  {{- toYaml .Values.persistence.budget | nindent 2 }}

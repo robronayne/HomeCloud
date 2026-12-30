@@ -11,11 +11,11 @@
 
 {% for service in proxy_services %}
 http://{{ service.name }}.{{ domain }} {
-{% if service.login is defined %}
+{% if service.loginPaths is defined %}
 	# Only logins, and nothing that was sent or answered but the result
 	@other not {
 		method POST
-		path {{ service.login | join(' ') }}
+		path {{ service.loginPaths | join(' ') }}
 	}
 	log_skip @other
 	log {

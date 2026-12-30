@@ -5,6 +5,8 @@
 #   data:     <key in the Kubernetes secret>: <Vaultwarden item name> and field
 #             (username or password)
 #   template: optional, builds the secret from the data values
+#   credential: optional, what homecloud-operator restarts when the secret changes, and when it
+#             expires. See the ExpiringCredential section of its README
 refreshInterval: 15m
 secrets:
   - name: protonvpn
@@ -13,6 +15,19 @@ secrets:
       wireguard-private-key:
         item: protonvpn-wireguard-cluster
         field: password
+    credential:
+      displayName: ProtonVPN key of the cluster
+      vaultItem: protonvpn-wireguard-cluster
+      # Proton's keys last one year. It has no official way to replace them automatically
+      lifetime: 365d
+      restart:
+        - {kind: Deployment, name: gluetun}
+      # The new key works if this goes out through the VPN, and not through the home connection
+      verify:
+        exec: https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip
+        mustNotEqual: homeAddress
+      help: "Without it the scrapers stop, and so do these alerts. New key: https://account.proton.me/u/0/vpn/WireGuard"
+      runbook: runbooks/vpn-keys.md#cluster
 
   - name: grafana-admin
     namespace: monitoring
@@ -23,6 +38,9 @@ secrets:
       password:
         item: grafana-login
         field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: grafana}
 
   - name: pihole-admin
     namespace: dns
@@ -30,6 +48,9 @@ secrets:
       password:
         item: pihole-login
         field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: pihole}
 
   # A second copy, for the Pi-hole box on the Glance home page
   - name: pihole-admin
@@ -38,6 +59,9 @@ secrets:
       password:
         item: pihole-login
         field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: glance}
 
   - name: filebrowser-admin
     namespace: apps
@@ -45,6 +69,9 @@ secrets:
       password:
         item: filebrowser-login
         field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: filebrowser}
 
   - name: syncthing-admin
     namespace: apps
@@ -55,6 +82,9 @@ secrets:
       password:
         item: syncthing-login
         field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: syncthing}
 
   - name: tailscale-auth
     namespace: networking
@@ -78,22 +108,18 @@ secrets:
         {"auths":{"https://index.docker.io/v1/":{"auth":"{{ printf "%s:%s" .username .password | b64enc }}"}}}
 
 # ==============================================================================
-# KEY AGES
+# CREDENTIALS THAT ARE NOT COPIED
 # ==============================================================================
-# Vault items that expire a fixed time after they are made. Prometheus gets the date each
-# one last changed, never its value. How long they last is in expiryReminders, in the
-# prometheus chart. They do not have to be in the list above.
-keyAges:
-  items:
-    - protonvpn-wireguard-cluster
-    - protonvpn-wireguard-vm
-  resources:
-    limits:
-      cpu: "100m"
-      memory: "64Mi"
-    requests:
-      cpu: "5m"
-      memory: "16Mi"
+# Vault items to get a reminder for, that Kubernetes does not need. Only the date they last
+# changed is read.
+credentials:
+  - name: protonvpn-vm
+    namespace: vpn
+    displayName: ProtonVPN key of the VM
+    vaultItem: protonvpn-wireguard-vm
+    lifetime: 365d
+    help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard"
+    runbook: runbooks/vpn-keys.md#vm
 
 # ==============================================================================
 # METADATA
@@ -124,9 +150,6 @@ vaultwarden:
   caConfigMapName: homecloud-ca
   # Created by hand, see README.md
   credentialsSecretName: vaultwarden-login
-
-proxy:
-  url: http://gluetun.vpn.svc.cluster.local:8888
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

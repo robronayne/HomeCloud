@@ -39,9 +39,19 @@ config:
 # ==============================================================================
 # DNS answers on port 53 of every Pi, so any device at home can use it without
 # Tailscale. The web page needs Tailscale, like the other services.
-ingress:
-  host: pihole.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Pi-hole
+  port: http
+  service: pihole-web
+  check:
+    path: /admin/login
+  home:
+    order: 170
+    icon: pi-hole
+    about: Ad blocking
+    path: /admin
 
 # ==============================================================================
 # STORAGE
@@ -53,6 +63,10 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 512Mi
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. There is no hardLimit, because the house needs this more than the space
+  budget:
+    softLimit: 512Mi
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

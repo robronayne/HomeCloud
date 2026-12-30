@@ -69,14 +69,14 @@ template IN A {{ $.Values.domain }} {
 {{- end }}
 {{- if .Values.vm.address }}
 # The VM and its services answer on the VM's own Tailscale address
-{{- range $name := prepend .Values.vm.services .Values.vm.name }}
-template IN A {{ $.Values.domain }} {
-    match "^{{ $name }}\.{{ $.Values.domain | replace "." "\\." }}\.$"
-    answer "{{ "{{ .Name }}" }} 60 IN A {{ $.Values.vm.address }}"
+template IN A {{ .Values.domain }} {
+    match "^{{ .Values.vm.name }}\.{{ .Values.domain | replace "." "\\." }}\.$"
+    answer "{{ "{{ .Name }}" }} 60 IN A {{ .Values.vm.address }}"
     fallthrough
 }
 {{- end }}
-{{- end }}
+# homecloud-operator adds a file with the services on the VM to this ConfigMap
+import /etc/coredns/custom/*.names
 # Any other name is a service behind Traefik
 template IN A {{ .Values.domain }} {
     answer "{{ "{{ .Name }}" }} 60 IN A {{ .web }}"

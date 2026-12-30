@@ -1,0 +1,9 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: HomeService
+metadata:
+  name: {{ include "uptime-kuma.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+spec:
+  {{- toYaml .Values.homeService | nindent 2 }}

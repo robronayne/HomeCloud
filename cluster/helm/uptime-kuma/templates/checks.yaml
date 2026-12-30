@@ -1,0 +1,13 @@
+{{- range .Values.checks }}
+---
+apiVersion: homecloud.internal/v1alpha1
+kind: HomeService
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.metadata.namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" $ | nindent 4 }}
+spec:
+  location: external
+  {{- omit . "name" | toYaml | nindent 2 }}
+{{- end }}

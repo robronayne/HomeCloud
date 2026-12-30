@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "homecloud-operator.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two at once would undo each other's work
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "homecloud-operator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "homecloud-operator.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "homecloud-operator.fullname" . }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      # If its Pi goes down, move after 30 seconds instead of 5 minutes
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: operator
+          image: {{ include "homecloud-operator.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - manager
+            - --secret-namespaces={{ join "," .Values.access.secrets }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # Also what the pods that test the VPN lockdown run
+            - name: OPERATOR_IMAGE
+              value: {{ include "homecloud-operator.image" . | quote }}
+          ports:
+            - name: metrics
+              containerPort: 8080
+            - name: health
+              containerPort: 8081
+          # Ready only once the VPN lockdown is in place everywhere
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/homecloud-operator
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "homecloud-operator.fullname" . }}

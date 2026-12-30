@@ -70,6 +70,13 @@ spec:
         - name: config
           configMap:
             name: {{ include "glance.fullname" . }}
+        # The list of services changes without a restart. Optional, so that Glance also starts
+        # before the operator has written it
         - name: assets
-          configMap:
-            name: {{ include "glance.fullname" . }}-assets
+          projected:
+            sources:
+              - configMap:
+                  name: {{ include "glance.fullname" . }}-assets
+              - configMap:
+                  name: glance-services
+                  optional: true

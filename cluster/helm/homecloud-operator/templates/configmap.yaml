@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "homecloud-operator.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- $agent := dict "port" (int .Values.agent.port) "labels" (dict
+          "app.kubernetes.io/name" (printf "%s-agent" (include "homecloud-operator.name" .))
+          "app.kubernetes.io/instance" .Release.Name) }}
+    {{- merge (dict "agent" $agent) .Values.config | toYaml | nindent 4 }}

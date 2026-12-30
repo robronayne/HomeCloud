@@ -55,10 +55,19 @@ service:
   annotations: {}
   sessionAffinity: None
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: grafana.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Grafana
+  port: http
+  check:
+    path: /api/health
+  home:
+    order: 190
+    icon: grafana
+    about: Dashboards
+# The same address, for the links the service writes itself
+publicUrl: https://grafana.homecloud.internal
 
 # ==============================================================================
 # STORAGE
@@ -72,6 +81,11 @@ persistence:
     - ReadWriteOnce
   size: 512Mi
   existingClaim: ""
+  # local-path does not enforce the size, so homecloud-operator does. Above softLimit you get an
+  # alert. At hardLimit the service is stopped until there is space again
+  budget:
+    softLimit: 512Mi
+    hardLimit: 1Gi
 
 # ==============================================================================
 # SECURITY
@@ -219,12 +233,3 @@ scheduling:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
   priorityClassName: ""
-
-# ==============================================================================
-# OUTBOUND PROXY
-# ==============================================================================
-# Sends internet traffic through ProtonVPN, provided by the gluetun chart
-proxy:
-  enabled: true
-  url: http://gluetun.vpn.svc.cluster.local:8888
-  noProxy: localhost,127.0.0.1,.svc.cluster.local

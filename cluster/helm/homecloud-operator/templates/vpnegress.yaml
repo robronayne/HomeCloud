@@ -1,0 +1,13 @@
+{{- range .Values.vpnEgress.namespaces }}
+---
+apiVersion: homecloud.internal/v1alpha1
+kind: VpnEgress
+metadata:
+  name: vpn
+  namespace: {{ . }}
+  labels:
+    {{- include "homecloud-operator.labels" $ | nindent 4 }}
+spec:
+  test:
+    {{- toYaml $.Values.vpnEgress.test | nindent 4 }}
+{{- end }}

@@ -1,0 +1,90 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+# Where the networking chart has the Service that leads to the VM
+metadata:
+  namespace: networking
+  labels:
+    app.kubernetes.io/component: vm
+    app.kubernetes.io/part-of: networking
+
+# ==============================================================================
+# SERVICES
+# ==============================================================================
+# The one list of what runs on the VM. Two things read it:
+#   homecloud-operator   creates the name, the uptime check, and the tile on the home page
+#   vm/ansible           sends http://<name>.homecloud.internal to the port, see roles/proxy
+#
+#   port        What the service publishes on the VM
+#   https       For pages that browsers only run over https. Traefik passes them on to the VM
+#   loginPaths  Where the page sends a password. The proxy logs those requests, for the alert
+#               about wrong passwords. Services without it write wrong passwords in their own
+#               log, see ../loki/files/rules.yaml
+#   check, home See the HomeService section of the homecloud-operator README
+services:
+  - name: immich
+    displayName: Immich
+    port: 2283
+    check: {group: VM Services, path: /api/server/ping}
+    home: {order: 20, icon: immich, about: Photos}
+  - name: actual
+    displayName: Actual Budget
+    port: 5006
+    https: true
+    check: {group: VM Services, path: /health}
+    home: {order: 30, icon: actual-budget, about: Budget}
+  - name: papra
+    displayName: Papra
+    port: 1221
+    https: true
+    check: {group: VM Services, path: /api/health}
+    home: {order: 40, icon: papra, about: Important documents}
+  - name: emby
+    displayName: Emby
+    port: 8096
+    loginPaths: [/emby/Users/AuthenticateByName, /Users/AuthenticateByName]
+    check: {group: VM Services, path: /System/Info/Public}
+    home: {order: 50, icon: emby, about: Movies and TV}
+  - name: ombi
+    displayName: Ombi
+    port: 5000
+    check: {group: VM Services, path: /api/v1/Status}
+    home: {order: 60, icon: ombi, about: Request movies and TV}
+  - name: sonarr
+    displayName: Sonarr
+    port: 8989
+    check: {group: VM Services, path: /ping}
+    home: {order: 70, icon: sonarr, about: TV library}
+  - name: radarr
+    displayName: Radarr
+    port: 7878
+    check: {group: VM Services, path: /ping}
+    home: {order: 80, icon: radarr, about: Movie library}
+  - name: readarr
+    displayName: Readarr
+    port: 8787
+    check: {group: VM Services, path: /ping}
+    home: {order: 90, icon: readarr, about: Book library, name: Bookshelf}
+  - name: calibre
+    displayName: Calibre-Web
+    port: 8083
+    loginPaths: [/login]
+    check: {group: VM Services, path: /login}
+    home: {order: 100, icon: calibre-web, about: Read and download books}
+  - name: prowlarr
+    displayName: Prowlarr
+    port: 9696
+    check: {group: VM Services, path: /ping}
+    home: {order: 110, icon: prowlarr, about: Indexers}
+  - name: qbittorrent
+    displayName: qBittorrent
+    port: 8080
+    loginPaths: [/api/v2/auth/login]
+    check: {group: VM Services, path: /}
+    home: {order: 120, icon: qbittorrent, about: Downloads}
+  - name: gitea
+    displayName: Gitea
+    port: 3000
+    loginPaths: [/user/login]
+    check: {group: VM Services, path: /api/healthz}
+    home: {order: 130, icon: gitea, about: "History of the VM's settings"}

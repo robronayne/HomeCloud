@@ -1,0 +1,10 @@
+apiVersion: homecloud.internal/v1alpha1
+kind: VolumeBudget
+metadata:
+  name: {{ include "vaultwarden.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "vaultwarden.labels" . | nindent 4 }}
+spec:
+  claimName: {{ include "vaultwarden.fullname" . }}
+  {{- toYaml .Values.persistence.budget | nindent 2 }}

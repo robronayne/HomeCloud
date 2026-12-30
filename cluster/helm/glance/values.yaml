@@ -18,7 +18,8 @@ image:
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-# The page itself is in files/glance.yml, and the services it lists in files/services.json
+# The page itself is in files/glance.yml. The services it lists are the HomeServices, which
+# homecloud-operator writes into the ConfigMap glance-services
 config:
   # Ending of every service name, used in the links
   domain: homecloud.internal
@@ -35,10 +36,40 @@ service:
   type: ClusterIP
   port: 8080
 
-# HTTPS uses the certificate from the networking chart
-ingress:
-  host: glance.homecloud.internal
-  className: traefik
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Glance
+  port: http
+  check:
+    path: /api/healthz
+
+# ==============================================================================
+# BEHIND THE SCENES
+# ==============================================================================
+# What runs without a page or a check of its own. These become HomeServices. "name" is the
+# Deployment or DaemonSet that shows whether it runs.
+background:
+  - name: traefik
+    home: {section: background, order: 60, name: Traefik}
+  - name: cert-manager
+    home: {section: background, order: 70}
+  - name: external-secrets
+    home: {section: background, order: 80, name: External Secrets}
+  - name: cluster-secrets
+    home: {section: background, order: 90, name: Cluster Secrets}
+  - name: argo-workflows-controller
+    home: {section: background, order: 100, name: Argo Workflows}
+  - name: fluent-bit
+    home: {section: background, order: 110, name: Fluent Bit}
+  - name: cilium
+    home: {section: background, order: 130, name: Cilium}
+  - name: falco
+    home: {section: background, order: 140, name: Falco}
+  - name: kyverno-admission-controller
+    home: {section: background, order: 150, name: Kyverno}
+  - name: homecloud-operator
+    home: {section: background, order: 160, name: HomeCloud Operator}
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
