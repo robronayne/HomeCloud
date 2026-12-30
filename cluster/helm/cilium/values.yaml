@@ -55,6 +55,8 @@ cilium:
   # ==============================================================================
   operator:
     replicas: 1
+    # Restart it when its settings change, or it keeps the old ones. Pods do not notice
+    rollOutPods: true
     # Do not stop pods from starting on a node where Cilium is not running
     setNodeTaints: false
     removeNodeTaints: false
