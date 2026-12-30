@@ -89,5 +89,13 @@ metadata:
     {{- include "networking.labels" . | nindent 4 }}
 spec:
   valuesContent: |-
+    # Tailscale tells Traefik which device a request came from
+    ports:
+      web:
+        proxyProtocol:
+          trustedIPs: [{{ .Values.gateway.podNetwork | quote }}]
+      websecure:
+        proxyProtocol:
+          trustedIPs: [{{ .Values.gateway.podNetwork | quote }}]
     accessLog:
       {{- toYaml .Values.accessLog | nindent 6 }}

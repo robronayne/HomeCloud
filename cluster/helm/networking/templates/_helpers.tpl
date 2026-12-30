@@ -52,3 +52,37 @@ app.kubernetes.io/name: {{ include "networking.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+
+{{/*
+Every name, for CoreDNS. "web" is the address of the services behind Traefik.
+*/}}
+{{- define "networking.dnsRecords" -}}
+errors
+cache 30
+# The first match wins, so machines come before services
+{{- range $name, $address := .Values.machines }}
+template IN A {{ $.Values.domain }} {
+    match "^{{ $name }}\.{{ $.Values.domain | replace "." "\\." }}\.$"
+    answer "{{ "{{ .Name }}" }} 60 IN A {{ $address }}"
+    fallthrough
+}
+{{- end }}
+{{- if .Values.vm.address }}
+# The VM and its services answer on the VM's own Tailscale address
+{{- range $name := prepend .Values.vm.services .Values.vm.name }}
+template IN A {{ $.Values.domain }} {
+    match "^{{ $name }}\.{{ $.Values.domain | replace "." "\\." }}\.$"
+    answer "{{ "{{ .Name }}" }} 60 IN A {{ $.Values.vm.address }}"
+    fallthrough
+}
+{{- end }}
+{{- end }}
+# Any other name is a service behind Traefik
+template IN A {{ .Values.domain }} {
+    answer "{{ "{{ .Name }}" }} 60 IN A {{ .web }}"
+}
+# No IPv6. An empty answer keeps clients from treating the name as missing
+template IN ANY {{ .Values.domain }} {
+    rcode NOERROR
+}
+{{- end }}

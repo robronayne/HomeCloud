@@ -77,6 +77,10 @@ tailscale:
     - 10.43.0.80/32  # Traefik, same as gateway.clusterIP
     - 10.77.0.0/24   # The Pis
   extraArgs: []
+  # What "tailscale ip -4" prints in the Tailscale pod. Your devices then open the services
+  # at this address, where Traefik sees which device it is. At gateway.clusterIP every
+  # device looks the same. Empty turns that off, and they use gateway.clusterIP again.
+  address: ""
 
 # ==============================================================================
 # GATEWAY
@@ -86,6 +90,8 @@ tailscale:
 gateway:
   clusterIP: 10.43.0.80
   namespace: kube-system
+  # Where the pods are. Traefik believes them when they pass on a device's address
+  podNetwork: 10.42.0.0/16
   selector:
     app.kubernetes.io/name: traefik
     app.kubernetes.io/instance: traefik-kube-system
