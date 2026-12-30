@@ -1,0 +1,77 @@
+#!/bin/bash
+# Managed by Ansible, in vm/ansible/roles/updates.
+#
+# Deploys vm/ from GitHub, if it changed since the last time. Run each night by
+# homecloud-update.timer, or by hand:
+#   sudo systemctl start homecloud-update    # and read it with journalctl -u homecloud-update
+#
+# Before it changes anything, it commits the settings of every service to Gitea, so there
+# is a copy from before each new version. Afterwards it checks that every container still
+# runs. Prometheus sends an alert when any of that fails. It tries again the next night.
+set -euo pipefail
+
+CHECKOUT="{{ state_dir }}/checkout"
+DEPLOYED="{{ state_dir }}/deployed-version"
+METRICS="{{ metrics_dir }}/update.prom"
+
+report() {
+  local result=$?
+  {
+    echo "# HELP homecloud_update_success Whether the last update of this VM worked"
+    echo "# TYPE homecloud_update_success gauge"
+    echo "homecloud_update_success $((result == 0))"
+  } > "$METRICS.new"
+  chmod 644 "$METRICS.new"
+  mv "$METRICS.new" "$METRICS"
+}
+trap report EXIT
+
+# ------------------------------------------------------------------------------
+# Look for changes
+# ------------------------------------------------------------------------------
+if [[ ! -d "$CHECKOUT/.git" ]]; then
+  git init --quiet "$CHECKOUT"
+fi
+cd "$CHECKOUT"
+
+# The network can take a minute after the PC starts
+for attempt in 1 2 3 4 5; do
+  git fetch --quiet --depth 1 "{{ updates_repo }}" "{{ updates_branch }}" && break
+  if [[ $attempt == 5 ]]; then
+    echo "GitHub does not answer" >&2
+    exit 1
+  fi
+  sleep 30
+done
+git checkout --quiet --force --detach FETCH_HEAD
+
+# vm/, and the one file from the cluster that the VM uses too
+version=$(git rev-parse HEAD:vm HEAD:cluster/helm/fluent-bit/files/tidy.lua)
+if [[ -f "$DEPLOYED" && "$version" == "$(cat "$DEPLOYED")" ]]; then
+  echo "nothing changed"
+  exit 0
+fi
+
+# ------------------------------------------------------------------------------
+# Deploy
+# ------------------------------------------------------------------------------
+commit=$(git rev-parse --short HEAD)
+echo "deploying $commit"
+/usr/local/sbin/homecloud-config-history "Before deploying $commit"
+vm/wsl/run_playbook.sh --tags "{{ updates_tags | join(',') }}"
+
+# ------------------------------------------------------------------------------
+# Check
+# ------------------------------------------------------------------------------
+# Long enough for a new version to upgrade its database, or to fail and restart
+sleep 120
+broken=$(docker ps --all --format '{% raw %}{{.Names}}: {{.Status}}{% endraw %}' |
+  grep -E ': (Restarting|Exited|Dead|Created)|\(unhealthy\)|: Up ([0-9]|[1-3][0-9]) seconds|: Up Less than' || true)
+if [[ -n "$broken" ]]; then
+  echo "These do not run as they should:" >&2
+  echo "$broken" >&2
+  exit 1
+fi
+
+echo "$version" > "$DEPLOYED"
+echo "deployed $commit"

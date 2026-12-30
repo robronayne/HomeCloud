@@ -31,6 +31,9 @@ garage:
   # Written to this namespace by the garage chart
   secretName: garage-creds
 
+# Gets the alerts in files/rules.yaml, and sends them to your phone
+alertmanagerUrl: http://alertmanager.monitoring.svc.cluster.local:9093
+
 # ==============================================================================
 # LOG IMPORTER
 # ==============================================================================

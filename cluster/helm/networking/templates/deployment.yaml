@@ -40,6 +40,9 @@ spec:
             # Runs without root or access to the node's network
             - name: TS_USERSPACE
               value: "true"
+            # Passes web requests on to Traefik, with the address of the device
+            - name: TS_SERVE_CONFIG
+              value: /etc/serve/serve.json
             - name: TS_ACCEPT_DNS
               value: "false"
             # The login is kept here, so a new pod is still the same machine
@@ -88,6 +91,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: serve
+              mountPath: /etc/serve
+              readOnly: true
         # Traffic of each device, for Prometheus. Tailscale keeps working if this fails.
         - name: metrics
           image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.tag }}"
@@ -142,6 +148,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: serve
+          configMap:
+            name: {{ include "networking.fullname" . }}-serve
         - name: metrics
           configMap:
             name: {{ include "networking.fullname" . }}-metrics

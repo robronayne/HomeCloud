@@ -191,20 +191,14 @@
   "type": "table",
   "transformations": [
     {
-      "id": "joinByField",
-      "options": {
-        "byField": "monitor_name",
-        "mode": "outer"
-      }
+      "id": "merge",
+      "options": {}
     },
     {
       "id": "organize",
       "options": {
         "excludeByName": {
-          "Time": true,
-          "Time 1": true,
-          "Time 2": true,
-          "Time 3": true
+          "Time": true
         },
         "renameByName": {
           "monitor_name": "Service",

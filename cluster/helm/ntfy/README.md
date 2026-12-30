@@ -20,6 +20,8 @@ Uptime Kuma ──────────────────┴─► ntfy
 | Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | Every hour, or every 3 days for a warning |
 | Falco, Cilium or Kyverno is not running | 20 minutes | Every 3 days |
 | A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | Every 3 days |
+| Updating the VM failed | Right away, see [Updates](../../../vm/README.md#updates) | Every 3 days |
+| 5 wrong passwords on a page | Within 10 minutes, from one address. See [the runbook](../../../runbooks/failed-logins.md) | Every 3 days |
 | Something floods the logs | Over 500 MB in 6 hours | Every 3 days |
 | Old logs are not being deleted | For a day | Every 3 days |
 | A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | Every 3 days |

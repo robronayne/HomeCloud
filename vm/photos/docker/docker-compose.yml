@@ -11,14 +11,13 @@
 # =============================================================================
 
 name: immich
-
 services:
   # ---------------------------------------------------------------------------
   # Immich Server
   # ---------------------------------------------------------------------------
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:v2.5.6 # {"$imagepolicy": "flux-system:immich"}
     volumes:
       - ${MEDIA_DIR:?}/immich/upload:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
@@ -32,14 +31,13 @@ services:
     restart: always
     # Video transcodes and big imports are the peaks
     mem_limit: 2g
-
   # ---------------------------------------------------------------------------
   # PostgreSQL Database
   # ---------------------------------------------------------------------------
   database:
     container_name: immich_postgres
-    # Immich's own PostgreSQL. Take a newer one only from the docker-compose.yml of the
-    # Immich release in use
+    # Locked: Immich's own PostgreSQL. Take a newer one only from the docker-compose.yml of
+    # the Immich release in use. See "Locked Versions" in ../../README.md
     image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -49,17 +47,15 @@ services:
       - ${CONFIG_DIR:?}/postgres:/var/lib/postgresql/data
     shm_size: 128mb
     restart: always
-
   # ---------------------------------------------------------------------------
   # Redis Cache
   # ---------------------------------------------------------------------------
   redis:
     container_name: immich_redis
-    image: redis:6.2-alpine
+    image: redis:6.2.21-alpine # {"$imagepolicy": "flux-system:redis"}
     volumes:
       - ${CONFIG_DIR:?}/redis:/data
     restart: always
-
   # ---------------------------------------------------------------------------
   # S3 Sync - Daily backup to Glacier Deep Archive (2 regions)
   # ---------------------------------------------------------------------------
@@ -67,7 +63,7 @@ services:
   # an alert when it fails, or has not worked for 36 hours
   s3-sync:
     container_name: immich_s3_sync
-    image: alpine:latest
+    image: alpine:3.25.1 # {"$imagepolicy": "flux-system:alpine"}
     volumes:
       - ${MEDIA_DIR:?}/immich/upload:/upload:ro
       - ${CONFIG_DIR:?}/db-backup:/db-backup
@@ -153,25 +149,25 @@ services:
         EOF
 
         chmod +x /backup.sh
-        
+
         # Add cron job for 2am PST daily. It writes to this container's log
         echo "0 2 * * * /backup.sh > /proc/1/fd/1 2>&1" > /etc/crontabs/root
-        
+
         # Run backup immediately on startup
         /backup.sh
-        
+
         # Start cron in foreground
         crond -f -l 2
     restart: always
     depends_on:
       - immich-server
       - database
-
   # ---------------------------------------------------------------------------
   # Database Backup - Creates PostgreSQL dump for s3-sync to upload
   # ---------------------------------------------------------------------------
   db-backup:
     container_name: immich_db_backup
+    # Locked: the same major version as the database above
     image: postgres:14-alpine
     volumes:
       - ${CONFIG_DIR:?}/db-backup:/db-backup
@@ -227,19 +223,18 @@ services:
         EOF
 
         chmod +x /db-backup.sh
-        
+
         # Add cron job for 2am PST daily. It writes to this container's log
         echo "0 2 * * * /db-backup.sh > /proc/1/fd/1 2>&1" > /etc/crontabs/root
-        
+
         # Run backup immediately on startup
         /db-backup.sh
-        
+
         # Start cron in foreground
         crond -f -l 2
     restart: always
     depends_on:
       - database
-
 networks:
   default:
     name: immich_network

@@ -1,0 +1,430 @@
+# Which image versions Flux may install by itself on the WSL VM: minor and patch, never
+# major. To allow a new major version, change its "range".
+#
+# The Portainer agent follows "portainer" in images.yaml, so it matches the server.
+#
+# Not here on purpose, because their versions are locked: Gluetun, Calibre, and Immich's
+# PostgreSQL. See "Locked Versions" in vm/README.md.
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: actual
+  namespace: flux-system
+spec:
+  image: actualbudget/actual-server
+  interval: 6h
+---
+# Its versions are dates, so there is no major version to hold back
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: actual
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: actual
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '>=26.12.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: alpine
+  namespace: flux-system
+spec:
+  image: alpine
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: alpine
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: alpine
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.25.1'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: bookshelf
+  namespace: flux-system
+spec:
+  image: ghcr.io/pennydreadful/bookshelf
+  interval: 6h
+---
+# Four numbers. The last becomes a "-build", which this kind of range can compare
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: bookshelf
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: bookshelf
+  filterTags:
+    pattern: '^hardcover-v(?P<version>\d+\.\d+\.\d+)\.(?P<build>\d+)$'
+    extract: '$version-$build'
+  policy:
+    semver:
+      range: '>=0.4.21-182 <1.0.0-0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: caddy
+  namespace: flux-system
+spec:
+  image: caddy
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: caddy
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: caddy
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.\d+)-alpine$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '^2.11.9'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: cadvisor
+  namespace: flux-system
+spec:
+  image: ghcr.io/google/cadvisor
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: cadvisor
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: cadvisor
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '>=0.62.0 <1.0.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: calibre-web
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/calibre-web
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: calibre-web
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: calibre-web
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '>=0.6.28 <1.0.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: emby
+  namespace: flux-system
+spec:
+  image: emby/embyserver
+  interval: 6h
+---
+# Stable versions end in .0. The others, such as 4.11.0.28, are betas
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: emby
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: emby
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.[1-9]\d*)\.0$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '^4.9.3'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: flaresolverr
+  namespace: flux-system
+spec:
+  image: ghcr.io/flaresolverr/flaresolverr
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: flaresolverr
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: flaresolverr
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^3.5.2'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: gitea
+  namespace: flux-system
+spec:
+  image: gitea/gitea
+  interval: 6h
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: gitea
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: gitea
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^1.27.3'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: immich
+  namespace: flux-system
+spec:
+  image: ghcr.io/immich-app/immich-server
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[^v]'
+---
+# Its database is locked. Read the README of vm/photos before allowing a new major version
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: immich
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: immich
+  filterTags:
+    pattern: '^v\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.5.6'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: ombi
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/ombi
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: ombi
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: ombi
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^4.53.4'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: papra
+  namespace: flux-system
+spec:
+  image: ghcr.io/papra-hq/papra
+  interval: 6h
+---
+# Its versions are dates, so there is no major version to hold back
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: papra
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: papra
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.\d+)-rootless$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '>=26.8.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: prowlarr
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/prowlarr
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: prowlarr
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: prowlarr
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^2.3.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: qbittorrent
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/qbittorrent
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: qbittorrent
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: qbittorrent
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^5.3.2'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: radarr
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/radarr
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: radarr
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: radarr
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^6.0.4'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: redis
+  namespace: flux-system
+spec:
+  image: redis
+  interval: 6h
+---
+# Immich's. Stays on 6.2
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: redis
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: redis
+  filterTags:
+    pattern: '^(?P<version>\d+\.\d+\.\d+)-alpine$'
+    extract: '$version'
+  policy:
+    semver:
+      range: '~6.2.21'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: sonarr
+  namespace: flux-system
+spec:
+  image: ghcr.io/linuxserver/sonarr
+  interval: 6h
+  # Thousands of tags that are never used
+  exclusionList:
+    - '^[a-z]'
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: sonarr
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: sonarr
+  filterTags:
+    pattern: '^\d+\.\d+\.\d+$'
+  policy:
+    semver:
+      range: '^4.0.16'

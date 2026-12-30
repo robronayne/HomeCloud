@@ -1,0 +1,56 @@
+---
+# Deploys what changed in vm/ on main, every night. See "Updates" in ../../../README.md.
+- name: Install the update script
+  template:
+    src: homecloud-update.sh.j2
+    dest: /usr/local/sbin/homecloud-update
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install the update service
+  copy:
+    dest: /etc/systemd/system/homecloud-update.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Deploy what changed for this VM on GitHub
+      Wants=network-online.target
+      After=network-online.target docker.service
+
+      [Service]
+      Type=oneshot
+      # Ansible does not start without one
+      Environment=LC_ALL=C.UTF-8 HOME=/root
+      ExecStart=/usr/local/sbin/homecloud-update
+      TimeoutStartSec=1h
+  notify: Reload systemd for the updates
+
+- name: Install the update timer
+  copy:
+    dest: /etc/systemd/system/homecloud-update.timer
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      [Unit]
+      Description=Deploy what changed for this VM every night
+
+      [Timer]
+      OnCalendar=*-*-* {{ updates_time }}:00
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd for the updates
+
+- name: Apply the update units
+  meta: flush_handlers
+
+- name: Enable the update timer
+  systemd:
+    name: homecloud-update.timer
+    enabled: yes
+    state: started
+  # A dry run did not install it
+  when: not ansible_check_mode

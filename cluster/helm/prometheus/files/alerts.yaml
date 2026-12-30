@@ -81,6 +81,19 @@ groups:
           message: "The last full backup was {{ $value | humanizeDuration }} ago. Check that the PC and the VM are on."
           resolved: "{{ $labels.service }} is backed up again"
 
+  # Reported by homecloud-update on the WSL VM, in vm/ansible/roles/updates
+  - name: updates
+    rules:
+      - alert: VMUpdateFailed
+        expr: homecloud_update_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          title: "Updating the VM failed"
+          message: "Some of its services may be down. It tries again tonight. To see why, run on the VM: journalctl -u homecloud-update. Steps: https://github.com/robronayne/HomeCloud/blob/main/vm/README.md#undo-an-update"
+          resolved: "Updating the VM works again"
+
   - name: security
     rules:
       # Falco counts what it sees by priority: 0 is the worst, 4 is a warning. A rule has no

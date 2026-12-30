@@ -117,7 +117,7 @@ expiryReminders:
   - name: ProtonVPN key of the VM
     item: protonvpn-wireguard-vm   # Also in keyAges of the cluster-secrets chart
     days: 365
-    help: "Steps: Replacing the VPN Key, in vm/movies/README.md."
+    help: "Sent with the alert, such as a link to the steps."
   - name: Docker Hub token
     expires: "2027-06-30"
     help: "Create a new one and update dockerhub-login in Vaultwarden."

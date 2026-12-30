@@ -1,0 +1,17 @@
+# What the Tailscale pod answers on its own Tailscale address. ProxyProtocol adds the address
+# of the device in front of each connection.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "networking.fullname" . }}-serve
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "networking.labels" . | nindent 4 }}
+data:
+  serve.json: |
+    {
+      "TCP": {
+        "80": {"TCPForward": "{{ .Values.gateway.clusterIP }}:80", "ProxyProtocol": 2},
+        "443": {"TCPForward": "{{ .Values.gateway.clusterIP }}:443", "ProxyProtocol": 2}
+      }
+    }

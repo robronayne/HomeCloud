@@ -70,11 +70,6 @@ docker_shared_networks:
 # ==============================================================================
 # STACKS
 # ==============================================================================
-# The compose files use tags such as "latest". Images that are missing are always
-# fetched. true also fetches newer builds of the ones already here, which upgrades
-# the services: bootstrap.ps1 -AnsibleArgs '-e','stacks_pull=true'
-stacks_pull: false
-
 stacks:
   - name: movies
     compose: "{{ repo_vm_dir }}/movies/docker-compose.yml"
@@ -133,21 +128,24 @@ stacks:
 # service already publishes. Adding a service means adding a line here and to
 # vm.services in the cluster's networking chart. One that browsers only run over https,
 # such as Actual, goes in vm.httpsServices there instead.
+#
+# login is where the page sends a password. The proxy logs those requests, for the alert
+# about wrong passwords. Services without it write wrong passwords in their own log, see
+# cluster/helm/loki/files/rules.yaml.
 proxy_enabled: true
-proxy_image: caddy:2-alpine
 proxy_services:
-  - { name: emby, port: 8096 }
+  - { name: emby, port: 8096, login: [/emby/Users/AuthenticateByName, /Users/AuthenticateByName] }
   - { name: ombi, port: 5000 }
   - { name: sonarr, port: 8989 }
   - { name: radarr, port: 7878 }
   - { name: readarr, port: 8787 }
-  - { name: calibre, port: 8083 }
+  - { name: calibre, port: 8083, login: [/login] }
   - { name: prowlarr, port: 9696 }
-  - { name: qbittorrent, port: 8080 }
+  - { name: qbittorrent, port: 8080, login: [/api/v2/auth/login] }
   - { name: immich, port: 2283 }
   - { name: actual, port: 5006 }
   - { name: papra, port: 1221 }
-  - { name: gitea, port: 3000 }
+  - { name: gitea, port: 3000, login: [/user/login] }
 
 # ==============================================================================
 # TAILSCALE
@@ -163,6 +161,10 @@ tailscale_accept_dns: true
 # SSH in with your Tailscale login instead of keys. Needs an ssh rule in the tailnet
 # policy, see "Managing the VM from Another Computer" in ../../README.md.
 tailscale_ssh: true
+# Keep the address of the device that sent a request. Otherwise Docker sees all of them as
+# one address, and the alert about wrong passwords cannot name the device. This VM is not a
+# way into any other network, which is what the default is for.
+tailscale_snat_subnet_routes: false
 # How long to wait for you to open the login link, when there is no auth key
 tailscale_login_wait_minutes: 10
 
@@ -179,11 +181,23 @@ dns_upstream:
 # A small git server that keeps every version of the settings, so you can see what
 # changed and go back to it. See "Backups" in ../../README.md for what it holds.
 gitea_enabled: true
-gitea_image: gitea/gitea:1
 gitea_port: 3000
 gitea_admin_user: homecloud
 gitea_config_repo: vm-config
 config_history_time: "03:10"
+
+# ==============================================================================
+# UPDATES
+# ==============================================================================
+# Every night the VM deploys what changed in vm/ on main, such as the new versions that
+# Flux writes there. See "Updates" in ../../README.md.
+updates_enabled: true
+updates_time: "04:00"
+updates_repo: https://github.com/robronayne/HomeCloud.git
+updates_branch: main
+# What it may change. The rest can restart Docker or cut off the network, so that is only
+# done by hand.
+updates_tags: [stacks, gitea, proxy, monitoring, updates]
 
 # ==============================================================================
 # MONITORING
@@ -194,10 +208,7 @@ config_history_time: "03:10"
 monitoring_enabled: true
 node_exporter_port: 9100
 cadvisor_port: 8081
-cadvisor_image: ghcr.io/google/cadvisor:v0.62.0
 portainer_agent_port: 9001
-# "lts" is the kind of version the cluster's Portainer runs
-portainer_agent_image: portainer/agent:lts
 # Services outside Docker whose logs and state are worth having. New containers need no
 # setup.
 monitoring_units:
@@ -206,4 +217,5 @@ monitoring_units:
   - ssh.service
   - mnt-media.mount
   - homecloud-config-history.service
+  - homecloud-update.service
   - fluent-bit.service

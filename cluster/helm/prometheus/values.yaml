@@ -277,11 +277,11 @@ expiryReminders:
   - name: ProtonVPN key of the cluster
     item: protonvpn-wireguard-cluster
     days: 365
-    help: "Without it the scrapers stop, and so do these alerts. Steps: Replacing the Key, in the gluetun README."
+    help: "Without it the scrapers stop, and so do these alerts. New key: https://account.proton.me/u/0/vpn/WireGuard Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/vpn-keys.md#cluster"
   - name: ProtonVPN key of the VM
     item: protonvpn-wireguard-vm
     days: 365
-    help: "Without it downloads and searches stop. Steps: Replacing the VPN Key, in vm/movies/README.md."
+    help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/vpn-keys.md#vm"
 
 # ==============================================================================
 # KUBE STATE METRICS

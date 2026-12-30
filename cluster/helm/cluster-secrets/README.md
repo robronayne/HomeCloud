@@ -81,7 +81,7 @@ Then restart whatever uses it:
 
 | Item | After it syncs |
 |---|---|
-| `protonvpn-wireguard-cluster` | `kubectl rollout restart -n vpn deploy/gluetun` |
+| `protonvpn-wireguard-cluster` | `kubectl rollout restart -n vpn deploy/gluetun`, see the [runbook](../../../runbooks/vpn-keys.md#cluster) |
 | `grafana-login` | `kubectl rollout restart -n monitoring deploy/grafana` |
 | `pihole-login` | `kubectl rollout restart -n dns deploy/pihole` and `kubectl rollout restart -n monitoring deploy/glance` |
 | `syncthing-login` | `kubectl rollout restart -n apps deploy/syncthing` |
@@ -102,7 +102,7 @@ If it expires, see [Key Ages](#key-ages) to get an alert 30 days ahead.
 ProtonVPN keys last one year, and Proton has no official way to replace them automatically. So Prometheus reminds you 30 days before a key is a year old. Vaultwarden records when the password of an item last changed, and that is where the date comes from. Saving a new key starts the year again, and changing its name or notes does not.
 
 - **Save a key on the day you create it**, or the reminder comes late
-- **Changing only the item is not enough for the VM.** The reminder goes away, but the VM uses the old key until you [replace it there](../../../vm/movies/README.md#replacing-the-vpn-key) too
+- **Changing only the item is not enough for the VM.** The reminder goes away, but the VM uses the old key until you [replace it there](../../../runbooks/vpn-keys.md#vm) too
 
 To track another item, add it to `keyAges.items` in [`values.yaml`](./values.yaml), and to `expiryReminders` in the [Prometheus values](../prometheus/values.yaml) with the number of days it lasts.
 

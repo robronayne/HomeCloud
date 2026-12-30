@@ -16,8 +16,9 @@ vm/
 │
 ├── ansible/                    # Everything inside the VM
 │   ├── group_vars/all.yaml     # Every setting, with the reason for it
+│   ├── group_vars/wsl.yaml     # Versions of the containers that Ansible sets up
 │   ├── playbooks/site.yaml     # The whole VM, in order
-│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy, monitoring
+│   └── roles/                  # base, storage, docker, tailscale, stacks, gitea, proxy, monitoring, updates
 │
 ├── photos/                     # Photos and videos
 │   ├── terraform/              # AWS S3 cold storage infrastructure
@@ -161,20 +162,92 @@ Inside the VM:
 ```bash
 cd /opt/homecloud/stacks/movies && docker compose logs -f emby
 sudo homecloud-config-history         # commit the settings to Gitea now
-systemctl list-timers 'homecloud-*'  # when the next commit runs
+systemctl list-timers 'homecloud-*'   # when the next commit and update run
 ```
 
 Edit a compose file here in the repository, then redeploy, from this PC or [another computer](#managing-the-vm-from-another-computer). The copy under `/opt/homecloud/stacks` is overwritten each time.
 
-### Upgrading the Services
+### Updates
 
-The compose files use tags such as `latest`, but nothing is upgraded behind your back. A redeploy keeps the images the VM already has. To fetch newer ones:
+New versions install themselves, in two steps:
 
-```powershell
-.\vm\wsl\bootstrap.ps1 -AnsibleArgs '--tags','stacks','-e','stacks_pull=true'
+1. [Flux](../cluster/flux/README.md#image-updates), in the cluster, looks for new versions every 6 hours and writes them into the compose files on `main`
+2. At 04:00 the VM deploys what changed in `vm/` on `main`. That includes your own changes, so there is no need to deploy them by hand unless you are in a hurry
+
+Before it changes anything, it commits every setting to Gitea. Afterwards it checks that every container still runs. If not, you get a notification.
+
+- **Minor and patch versions are automatic.** Major ones are not. To allow one, read its release notes, then change its `range` in [`vm-images.yaml`](../cluster/flux/images/vm-images.yaml)
+- **It only touches the containers, monitoring, and itself.** Changes to Docker, Tailscale or the disks still need [a deployment by hand](#managing-the-vm-from-another-computer), since they can stop everything
+- **To pause new versions**, set `suspend: true` on `vm-images` in [`automation.yaml`](../cluster/flux/images/automation.yaml)
+
+```bash
+sudo systemctl start homecloud-update     # do not wait for 04:00
+journalctl -u homecloud-update -n 50      # what it did
 ```
 
-Run `sudo homecloud-config-history "Before the upgrade"` in the VM first. Most of these services upgrade their database on the first start of a new version, and cannot go back.
+### Undo an Update
+
+1. Find what broke: `journalctl -u homecloud-update`, then `docker logs <name>`
+2. On GitHub, revert the commit by "Flux" that raised the version
+3. Skip that version in its `range` in `vm-images.yaml`, such as `'^4.0.16, !=4.0.20'`, or Flux installs it again
+4. Most of these services upgrade their database on the first start of a new version, and cannot read it after going back. [Restore the database](#backups) from the commit named "Before deploying"
+5. Run `sudo systemctl start homecloud-update`
+
+### Locked Versions
+
+Three never update by themselves, because a new version can break something that is hard to notice or hard to undo. Look at them when you allow a new major version of something else, or every few months.
+
+| Locked | At | Why | Unlock when |
+|---|---|---|---|
+| Gluetun | `v3.41.3` | `v3.41.4` does not connect to ProtonVPN | A newer version works in the cluster |
+| Calibre | `v9.15.0` | From 9.16 on, a better copy of a book is saved as `_EPUB`, which nothing opens | [The bug](https://github.com/pennydreadful/bookshelf/issues/198) is closed, and the VM has the Bookshelf version that fixes it |
+| Immich's PostgreSQL | `14-vectorchord0.4.3` | It holds everything Immich knows about your photos, and each Immich version supports only some versions of it | Immich's own `docker-compose.yml` uses a newer one |
+
+**Gluetun**
+
+1. The cluster gets new versions first, by itself. See which one it runs, and that it works. The second command should print an address that is not your home's:
+
+   ```bash
+   kubectl get deploy -n vpn gluetun -o jsonpath='{..image}{"\n"}'
+   kubectl exec -n vpn deploy/gluetun -- sh -c \
+     'https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip'
+   ```
+
+2. Put that version in [`movies/docker-compose.yml`](movies/docker-compose.yml), push it to `main`, and run `sudo systemctl start homecloud-update` on the VM
+3. Check it on the VM. This should also print an address that is not your home's:
+
+   ```bash
+   docker exec qbittorrent curl -s https://ipinfo.io/ip
+   ```
+
+If it does not connect, put the old version back. Nothing else is needed. Meanwhile downloads stop, but never leave outside the VPN.
+
+**Calibre**
+
+1. Copy the library's database: `sudo cp /mnt/media/books/metadata.db /srv/homecloud/movies/calibre/metadata-before.db`
+2. Choose a [new version](https://github.com/linuxserver/docker-calibre/releases), put it in [`movies/docker-compose.yml`](movies/docker-compose.yml), push it to `main`, and run `sudo systemctl start homecloud-update`
+3. In Bookshelf, replace a book you already have with another copy. Then look for the bug, which should print nothing:
+
+   ```bash
+   find /mnt/media/books -iname '*_epub*'
+   ```
+
+If it prints anything, put the old version back.
+
+**Immich's PostgreSQL**
+
+1. Open `https://github.com/immich-app/immich/blob/<version>/docker/docker-compose.yml`, with the version of Immich in [`photos/docker/docker-compose.yml`](photos/docker/docker-compose.yml). If its `database` has the same image as ours, stop here
+2. Read the [release notes](https://github.com/immich-app/immich/releases) for anything about the database
+3. Save a copy of the database, and check that it is not empty:
+
+   ```bash
+   docker exec immich_postgres pg_dumpall --clean --if-exists -U postgres | gzip |
+     sudo tee /srv/homecloud/photos/before-upgrade.sql.gz > /dev/null
+   ls -lh /srv/homecloud/photos/before-upgrade.sql.gz
+   ```
+
+4. **If the first number stays 14**, copy the whole `image` line, including `@sha256`, to our file. Push it to `main`, and run `sudo systemctl start homecloud-update`. Immich rebuilds its search index on the first start, which can take a few minutes: `docker logs -f immich_server`
+5. **If the first number changes**, such as 14 to 17, the new one cannot open the old files. Follow Immich's [backup and restore guide](https://docs.immich.app/administration/backup-and-restore) with the copy from step 3, and move the old `/srv/homecloud/photos/postgres` aside instead of deleting it. Change `postgres:14-alpine` of `db-backup`, in the same file, to the same number
 
 ## Size of the VM
 
@@ -381,7 +454,8 @@ Do the same after a rebuild of the VM, or when one of those logins or the cluste
 3. List a new stack under `stacks` in `ansible/group_vars/all.yaml`. If it needs passwords, give it an `env_file` and `env_secrets`, as `photos` has
 4. Add its name and port to `proxy_services` there, and its name to `vm.services` in the cluster's networking chart. To give it `https`, use `vm.httpsServices` instead
 5. Add it to [Uptime Kuma](../cluster/helm/uptime-kuma/README.md#adding-a-service) and [Glance](../cluster/helm/glance/README.md#changing-the-page)
-6. Deploy it
+6. To keep it up to date, give it an exact version in the compose file, with the comment the others have after it, and add its image to [`vm-images.yaml`](../cluster/flux/images/vm-images.yaml)
+7. Deploy it
 
 Its settings are committed to Gitea, and its logs sent to Loki, without any setup.
 

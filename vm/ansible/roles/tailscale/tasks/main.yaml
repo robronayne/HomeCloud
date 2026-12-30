@@ -30,6 +30,7 @@
   register: tailscale_status
   changed_when: false
   failed_when: false
+  check_mode: no
 
 - name: Work out what is needed
   set_fact:
@@ -39,6 +40,7 @@
       - "--accept-routes={{ tailscale_accept_routes | lower }}"
       - "--accept-dns={{ tailscale_accept_dns | lower }}"
       - "--ssh={{ tailscale_ssh | lower }}"
+      - "--snat-subnet-routes={{ tailscale_snat_subnet_routes | lower }}"
 
 # ------------------------------------------------------------------------------
 # FIRST LOGIN
@@ -101,6 +103,7 @@
   register: tailscale_final
   changed_when: false
   failed_when: false
+  check_mode: no
 
 - name: Note whether the VM is on the tailnet
   set_fact:
@@ -124,6 +127,7 @@
       command: tailscale ip -4
       register: tailscale_ip
       changed_when: false
+      check_mode: no
 
     - name: Save the address for the other roles
       copy:

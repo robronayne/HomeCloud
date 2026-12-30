@@ -1,0 +1,41 @@
+# Alerts made from log lines. Loki checks them, and sends them to Alertmanager like
+# Prometheus does.
+#
+# FailedLogins counts wrong passwords by page and address, from three places:
+#   Traefik  every page in the cluster, plus Actual and Papra. A new page needs its login
+#            path in the first search
+#   Caddy    pages on the VM that do not log wrong passwords themselves, see
+#            proxy_services in vm/ansible/group_vars/all.yaml
+#   itself   pages that do. Also counts those who skip the proxy, as in http://vm:8989
+groups:
+  - name: logins
+    interval: 1m
+    rules:
+      - alert: FailedLogins
+        expr: |
+          sum by (page, ip) (count_over_time(
+            {service="traefik", job="access"}
+              |~ `"DownstreamStatus":(400|401|403|422|429),`
+              |~ `"RequestHost":"ntfy\.|"RequestMethod":"POST","RequestPath":"/(login|admin|identity/connect/token|api/auth|api/auth/login|rest/noauth/auth/password|account/login|api/auth/sign-in/email)"`
+              | regexp `"ClientHost":"(?P<ip>[^"]+)".*"RequestHost":"(?P<page>[^."]+)`
+            [10m])) >= 5
+          or
+          sum by (page, ip) (count_over_time(
+            {service="caddy"}
+              |= `http.log.access`
+              |~ `"status": ?(401|403|429)|"uri": ?"/user/login".*"status": ?200`
+              | regexp `"client_ip": ?"(?P<ip>[^"]+)".*"host": ?"(?P<page>[^."]+)`
+            [10m])) >= 5
+          or
+          sum by (page, ip) (count_over_time(
+            {service=~"sonarr|radarr|prowlarr|readarr|ombi|immich|uptime-kuma"}
+              |~ `Auth-Failure ip|Failed login attempt|Incorrect username or password`
+              | regexp `(?:Auth-Failure ip |by IP: |ip address |IP=)(?P<ip>[0-9a-fA-F.:]+)`
+              | label_format page=`{{ .service | replace "readarr" "bookshelf" }}`
+            [10m])) >= 5
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $value }} wrong passwords on {{ $labels.page }}"
+          message: "In 10 minutes, from {{ $labels.ip }}. If that was not you, find that address and remove the device: https://login.tailscale.com/admin/machines Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/failed-logins.md"
+          resolved: "No more wrong passwords on {{ $labels.page }} from {{ $labels.ip }}"

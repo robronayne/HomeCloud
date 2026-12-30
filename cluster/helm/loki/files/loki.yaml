@@ -52,6 +52,16 @@ compactor:
   retention_enabled: true
   delete_request_store: s3
 
+# Turns log lines into alerts, see rules.yaml
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /etc/loki-rules
+  rule_path: /loki/rules
+  alertmanager_url: ${ALERTMANAGER_URL}
+  enable_alertmanager_v2: true
+
 query_range:
   results_cache:
     cache:

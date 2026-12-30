@@ -150,7 +150,25 @@ The **Network - Traffic** dashboard in Grafana shows both of these:
 - **Web requests**: Traefik logs each one, with the address, browser, page, and status. What comes after `?` in an address is left out, since it can hold secrets
 - **Tailscale devices**: the `metrics` container in the Tailscale pod reports each device's address, traffic, and whether it is online
 
-All Tailscale devices reach Traefik through the same pod, so they share one address in the request log. The browser or app name helps tell them apart.
+### Seeing Which Device It Is
+
+By default, all Tailscale devices reach Traefik through the same pod and share its address in the request log. The [alert about wrong passwords](../../../runbooks/failed-logins.md) then cannot name the device.
+
+The Tailscale pod also answers on its own Tailscale address, and there it tells Traefik which device is asking. To make your devices use that address:
+
+1. Check that it works from your Mac. This should print `200` or `302`:
+
+   ```bash
+   kubectl exec -n networking deploy/networking-tailscale -c tailscale -- tailscale --socket=/tmp/tailscaled.sock ip -4
+   curl -so /dev/null -w '%{http_code}\n' --resolve grafana.homecloud.internal:443:<that address> https://grafana.homecloud.internal
+   ```
+
+2. Set `tailscale.address` in [`values.yaml`](./values.yaml) to that address, and push to `main`
+3. Open a page, and look for your device's address under **Who Sends Web Requests**
+
+Pods cannot reach that address, so they still get the old one. To go back, empty the value. The address stays the same unless you delete the pod's login. If it does change, `kubectl` and SSH still work, since they do not use it.
+
+A line for `homecloud.internal` in `/etc/hosts` on a computer goes around all of this.
 
 ## Certificates
 

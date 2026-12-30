@@ -30,3 +30,36 @@ spec:
   update:
     path: ./cluster/flux/releases
     strategy: Setters
+---
+# The same for the compose files of the WSL VM, which it deploys at night. Its versions are
+# in vm-images.yaml.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: vm-images
+  namespace: flux-system
+spec:
+  interval: 30m
+  suspend: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: Flux
+        email: flux@homecloud.internal
+      messageTemplate: |
+        chore(images): update container images on the VM
+
+        {{ range .Changed.Changes -}}
+        - {{ .Setter }}: {{ .OldValue }} -> {{ .NewValue }}
+        {{ end -}}
+    push:
+      branch: main
+  update:
+    path: ./vm
+    strategy: Setters
