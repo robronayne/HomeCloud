@@ -26,7 +26,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
-| Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets |
+| Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets. Backed up every night |
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
 | FileBrowser | `apps` | Helm | Uploads and downloads files from a web page |
 | Syncthing | `apps` | Helm | Keeps folders in sync between devices |
@@ -83,6 +83,7 @@ cluster/
 │   ├── roles/                  # argo_read, argo_write
 │   └── users/                  # platform_admin, argo_runner
 ├── operator/                   # Go code of homecloud-operator
+├── tools/                      # Image with the tools for the Vaultwarden backup
 └── web-scraping/               # Scraper image run by Argo
     ├── jobs/                   # swell_scraper_hourly.py, wind_scraper_hourly.py, tests
     ├── web-scraper.Dockerfile

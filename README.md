@@ -33,10 +33,11 @@ HomeCloud/
 │   ├── flux/                 # Deploys the charts from main, and updates images
 │   ├── postgres/             # surf_analytics schema, roles, and users
 │   ├── operator/             # Go code of the cluster's own operator
+│   ├── tools/                # Image with the tools for the Vaultwarden backup
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
 │   └── README.md
 │
-├── runbooks/                 # What to do when an alert asks for it
+├── runbooks/                 # What to do when an alert asks for it, and yearly chores
 ├── .github/workflows/        # Lint checks and image builds
 ├── HomeCloud.png
 └── README.md
@@ -147,6 +148,18 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | fail2ban | all | bare metal | Blocks addresses that keep failing to log in over SSH |
 | PostgreSQL Exporter | postgres | bare metal | Database metrics for Prometheus |
 
+## Backups
+
+| What | When | Where |
+|------|------|-------|
+| Photos, and documents in Papra | Nightly | AWS Glacier Deep Archive, two regions |
+| Passwords in Vaultwarden | Nightly | Garage, and AWS S3 in two regions, [encrypted](cluster/helm/vaultwarden/README.md#backups) |
+| Settings of the VM's services | Nightly | [Gitea](vm/README.md#backups), on the same PC |
+| FileBrowser and Syncthing | [By hand](cluster/helm/README.md#backing-up-the-apps) | Your computer |
+| Actual Budget, `surf_analytics` | Not yet | |
+
+If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everything you do once or twice a year is in the [runbooks](runbooks/README.md).
+
 ## Networking
 
 Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes.
@@ -155,6 +168,7 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 
 ## CI
 
-- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator.
+- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, and checks that a changed image has a new version.
 - `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
+- `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the Vaultwarden backup when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

@@ -139,7 +139,7 @@ It logs a line when a port stops answering: `kubectl logs -n networking deploy/n
 
 ## Tailscale Logins That Expire
 
-The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**.
+The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**. See the [runbook](../../../runbooks/tailscale.md).
 
 ## Seeing the Traffic
 

@@ -135,7 +135,7 @@ terraform init
 terraform apply                        # Type 'yes' to confirm
 ```
 
-Save the output - you'll need it for Step 2.
+Save the output - you'll need it for Step 2. The same folder also makes the buckets of the [Vaultwarden backup](../../cluster/helm/vaultwarden/README.md#setting-up-the-backups). To replace the keys later, see the [runbook](../../runbooks/aws-keys.md).
 
 ### Step 2: Fill in the Secrets
 
@@ -259,7 +259,7 @@ aws s3 ls s3://YOUR_BUCKET/upload/ --recursive --summarize
 # Stop Immich (keep data)
 docker compose down
 
-# Delete AWS resources (WARNING: deletes all cloud backups!)
+# Delete AWS resources (WARNING: deletes all cloud backups, of the photos, documents AND passwords!)
 cd ../terraform && terraform destroy
 ```
 
