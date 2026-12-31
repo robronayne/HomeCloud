@@ -87,6 +87,13 @@ falco:
         override:
           condition: replace
 
+      # Pi-hole gives its own program extra rights when it starts. To Falco, that makes it a new one
+      - macro: known_drop_and_execute_activities
+        condition: >
+          (container.image.repository = ghcr.io/pi-hole/pihole and proc.exepath = /usr/bin/pihole-FTL)
+        override:
+          condition: replace
+
       - rule: Cluster Keys Read
         desc: Whoever has these files controls the whole cluster
         condition: >
