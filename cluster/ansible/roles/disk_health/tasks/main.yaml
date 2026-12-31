@@ -11,6 +11,21 @@
     update_cache: true
     cache_valid_time: 86400
 
+# It comes with smartmontools, and fails on a Pi without a drive that it can watch. The check below
+# asks the drive itself
+- name: Turn off the service that watches drives all the time
+  systemd:
+    name: smartmontools
+    enabled: false
+    state: stopped
+  when: not ansible_check_mode
+  register: smart_service
+
+- name: Forget that it failed
+  command: systemctl reset-failed smartmontools
+  when: smart_service is changed
+  failed_when: false
+
 - name: Create the folder for what the checks remember
   file:
     path: /var/lib/homecloud/disk-check

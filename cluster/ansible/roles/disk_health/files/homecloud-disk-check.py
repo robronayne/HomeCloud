@@ -41,6 +41,9 @@ DATABASE_FOLDERS = [K3S + "/storage", ROOT + "/mnt/ssd"]
 # Files that no package and no container image can vouch for. Their checksums are remembered
 WATCHED_FOLDERS = [ROOT + "/usr/local", ROOT + "/boot/firmware", ROOT + "/mnt/ssd/filebrowser/files", ROOT + "/mnt/ssd/syncthing"]
 
+# Raspberry Pi OS writes the ID or the serial number of the Pi into these when it is installed
+CHANGED_BY_THE_SYSTEM = {"/usr/lib/modprobe.d/g_ether.conf", "/usr/share/firefox/distribution/distribution.ini"}
+
 
 def log(message):
     print(message, flush=True)
@@ -245,7 +248,8 @@ def damaged_packages():
     # 2 means that it found some. With anything else it did not look, which is not "all fine"
     if result.returncode not in (0, 2):
         raise RuntimeError(f"debsums failed: {result.stderr.strip()[-300:]}")
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    changed = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    return sorted(changed - CHANGED_BY_THE_SYSTEM)
 
 
 def damaged_images():
