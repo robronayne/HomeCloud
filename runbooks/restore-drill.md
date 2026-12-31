@@ -2,7 +2,7 @@
 
 For the alert **The half-year proof that the backups can be restored is about to expire**. A backup that nobody has restored is a guess.
 
-The databases of `surf_analytics` and Immich are [tested every month](../backups/README.md#restore-tests) by themselves. This is for the rest, and for the way back from AWS, which needs your key and so cannot be automatic.
+The database of Immich is [tested every month](../backups/README.md#restore-tests) by itself. This is for the rest, and for the way back from AWS, which needs your key and so cannot be automatic.
 
 Each part goes to a copy. **Nothing here changes a running service.** All of it takes about 45 minutes, plus up to two days of waiting for the photo, so start with [that one](#4-a-photo-from-glacier).
 

@@ -101,7 +101,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
 | `deploy_s3_storage.yaml` | Mounts the SSD on the master and creates a folder for Garage and each app |
 | `deploy_disk_health.yaml` | Checks the cards, the SSD and the files on them, see the [runbook](../../runbooks/disk-health.md) |
-| `deploy_backups.yaml` | Backs up the master and the postgres Pi every night, see [Backups](../../backups/README.md) |
+| `deploy_backups.yaml` | Backs up the master every night, see [Backups](../../backups/README.md) |
 | `deploy_patch.yaml` | Lets the [monthly patching](../../runbooks/monthly-patching.md) update the Pis. Run it once more after Argo is installed |
 | `patch.yaml` | Does that patching now. Not part of `site.yaml` |
 

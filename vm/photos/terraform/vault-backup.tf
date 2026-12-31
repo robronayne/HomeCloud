@@ -148,7 +148,7 @@ resource "aws_iam_user_policy" "vault_backup" {
 }
 
 # -----------------------------------------------------------------------------
-# The same buckets also take the backups of the master, the postgres Pi and the VM, see
+# The same buckets also take the backups of the master and the VM, see
 # backups/README.md. Their key cannot touch the passwords, and it can only add too.
 # -----------------------------------------------------------------------------
 resource "aws_iam_user" "machine_backup" {

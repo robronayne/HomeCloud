@@ -95,10 +95,6 @@ update_k3s() {
 # Raspberry Pi OS
 # ------------------------------------------------------------------------------
 update_packages() {
-  # The backup of PostgreSQL first, on the Pi that has it. Without AWS there is still the dump
-  if [[ -f /etc/homecloud-backup/jobs/surf_analytics ]]; then
-    systemctl start homecloud-backup@surf_analytics || echo "WARN The backup before patching did not reach AWS"
-  fi
   export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
   local options=(-y -q -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
   # Finishes what a power cut may have interrupted

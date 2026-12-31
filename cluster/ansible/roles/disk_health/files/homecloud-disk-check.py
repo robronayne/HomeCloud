@@ -41,6 +41,9 @@ DATABASE_FOLDERS = [K3S + "/storage", ROOT + "/mnt/ssd"]
 # Files that no package and no container image can vouch for. Their checksums are remembered
 WATCHED_FOLDERS = [ROOT + "/usr/local", ROOT + "/boot/firmware", ROOT + "/mnt/ssd/filebrowser/files", ROOT + "/mnt/ssd/syncthing"]
 
+# Raspberry Pi OS writes the ID or the serial number of the Pi into these when it is installed
+CHANGED_BY_THE_SYSTEM = {"/usr/lib/modprobe.d/g_ether.conf", "/usr/share/firefox/distribution/distribution.ini"}
+
 
 def log(message):
     print(message, flush=True)
@@ -112,12 +115,15 @@ def write_test(folder):
 
 def missing_mounts():
     """Whether each disk that fstab names is there, as {mount point: True or False}."""
+    # Not os.path.ismount, which misses a disk that is mounted a second time inside itself
+    with open("/proc/self/mounts") as file:
+        mounted = {line.split()[1] for line in file}
     result = {}
     with open(ROOT + "/etc/fstab") as file:
         for line in file:
             parts = line.split()
             if len(parts) >= 4 and not line.startswith("#") and (parts[2] in ("ext4", "vfat") or "bind" in parts[3].split(",")):
-                result[parts[1]] = os.path.ismount(parts[1])
+                result[parts[1]] = parts[1] in mounted
     return result
 
 
@@ -242,7 +248,8 @@ def damaged_packages():
     # 2 means that it found some. With anything else it did not look, which is not "all fine"
     if result.returncode not in (0, 2):
         raise RuntimeError(f"debsums failed: {result.stderr.strip()[-300:]}")
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    changed = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    return sorted(changed - CHANGED_BY_THE_SYSTEM)
 
 
 def damaged_images():
@@ -262,9 +269,14 @@ def damaged_images():
 def damaged_databases():
     damaged = []
     for folder in DATABASE_FOLDERS:
-        for parent, _, names in os.walk(folder):
+        for parent, folders, names in os.walk(folder):
+            # On the master this is all of Kubernetes. Its volumes are the first of DATABASE_FOLDERS
+            if parent == ROOT + "/mnt/ssd" and "k3s" in folders:
+                folders.remove("k3s")
             for name in names:
                 path = os.path.join(parent, name)
+                if not os.path.isfile(path):
+                    continue  # Opening a pipe would wait forever
                 try:
                     with open(path, "rb") as file:
                         if file.read(16) != b"SQLite format 3\0":
@@ -290,17 +302,6 @@ def damaged_databases():
                     if connection:
                         connection.close()
     return damaged
-
-
-def damaged_postgresql():
-    """PostgreSQL's own check of every table and index."""
-    tools = sorted(glob.glob(ROOT + "/usr/lib/postgresql/*/bin/pg_amcheck"))
-    if not tools:
-        return []
-    result = subprocess.run(["runuser", "-u", "postgres", "--", tools[-1], "--all", "--install-missing", "--no-dependent-toast"], capture_output=True, text=True, cwd="/")
-    if result.returncode == 0:
-        return []
-    return [line for line in (result.stdout + result.stderr).splitlines() if line.strip()] or ["pg_amcheck failed"]
 
 
 def damaged_watched():
@@ -348,7 +349,7 @@ def command_files():
     checks = {
         "system": damaged_packages,
         "images": damaged_images,
-        "databases": lambda: damaged_databases() + damaged_postgresql(),
+        "databases": damaged_databases,
         "files": damaged_watched,
     }
     failed = False

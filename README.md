@@ -157,11 +157,11 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Photos, and documents in Papra | Nightly | AWS Glacier Deep Archive, two regions |
 | Passwords in Vaultwarden | Nightly | Garage, and AWS S3 in two regions, [encrypted](cluster/helm/vaultwarden/README.md#backups) |
 | Settings of the VM's services | Nightly | [Gitea](vm/README.md#backups) on the same PC, and [AWS S3](backups/README.md) |
-| Actual Budget, FileBrowser, Syncthing, `surf_analytics` | Nightly | [AWS S3](backups/README.md) in two regions, encrypted |
+| Actual Budget, FileBrowser, Syncthing | Nightly | [AWS S3](backups/README.md) in two regions, encrypted |
 | The database of Kubernetes | Nightly | The same |
-| Movies, TV, books, metrics and logs | Not backed up. They can be replaced | |
+| Surf data, movies, TV, books, metrics and logs | Not backed up. They can be replaced | |
 
-Once a month, the dumps of `surf_analytics` and Immich are [restored into an empty database](backups/README.md#restore-tests) to prove that they work.
+Once a month, the dump of Immich is [restored into an empty database](backups/README.md#restore-tests) to prove that it works.
 
 If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everything you do once or twice a year is in the [runbooks](runbooks/README.md).
 

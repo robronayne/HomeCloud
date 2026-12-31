@@ -87,6 +87,15 @@ falco:
         override:
           condition: replace
 
+      # Pi-hole gives its own program extra rights when it starts. To Falco, that makes it a new one
+      - macro: known_drop_and_execute_activities
+        condition: >
+          (container.image.repository = ghcr.io/pi-hole/pihole and proc.exepath = /usr/bin/pihole-FTL)
+        override:
+          condition: replace
+
+      # The nightly backup needs the token, or nobody could open the copy of the database. Linux cuts
+      # the name of the script, homecloud-backup, to 15 characters
       - rule: Cluster Keys Read
         desc: Whoever has these files controls the whole cluster
         condition: >
@@ -98,6 +107,8 @@ falco:
             or fd.name endswith "/rancher/k3s/k3s.yaml")
           and not proc.exepath startswith "/var/lib/rancher/k3s/data/"
           and not proc.exepath in (/usr/local/bin/k3s, /bin/k3s, /usr/local/bin/helm)
+          and not (container.id = host and proc.name = cp and proc.pname = homecloud-backu
+            and fd.name = /var/lib/rancher/k3s/server/token)
         output: Keys of the cluster were read | file=%fd.name process=%proc.name command=%proc.cmdline parent=%proc.pname user=%user.name
         priority: WARNING
         source: syscall

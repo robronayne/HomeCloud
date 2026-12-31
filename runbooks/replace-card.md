@@ -7,7 +7,7 @@ For a disk that is dead, or about to be. An alert that brought you here is expla
 | A card that can still be read | [Copy the Card](#copy-the-card). The least work | 1 hour, mostly waiting |
 | The card of a worker | [A Worker](#a-worker) | 45 minutes |
 | The card of the master | [The Master](#the-master). Kubernetes itself is on the SSD | 45 minutes |
-| The card of postgres | [postgres](#postgres) | 1 hour |
+| The card of postgres | [postgres](#postgres) | 45 minutes |
 | The SSD | [The SSD Is Dead](#the-ssd-is-dead) | 45 minutes, and a new SSD |
 
 Buy a card made for being written to all the time, such as SanDisk **High Endurance** or **Max Endurance**. 32 GB is enough for all but postgres, which needs 256 GB.
@@ -114,17 +114,16 @@ Kubernetes, the apps and Garage are on the SSD, so nothing is lost. **Leave the 
 
 ## postgres
 
-1. If the old card can still be read, get [the newest dump](./disk-health.md#save-what-you-can) from it. Otherwise fetch it [from AWS](../backups/README.md#restoring), with `MACHINE=postgres` and `NAME=surf_analytics`
-2. [Prepare the new card](#a-new-card-for-any-pi), with `PI=postgres`
-3. Install everything. This also creates the users, and an empty database:
+The surf data has no backup and is gone. The scrapers fill the new database every hour.
+
+1. [Prepare the new card](#a-new-card-for-any-pi), with `PI=postgres`
+2. Install everything. This also creates the users, and an empty database:
 
    ```bash
    cd cluster/ansible
    ansible-playbook playbooks/site.yaml --limit master,postgres
    ansible-playbook playbooks/deploy_patch.yaml playbooks/deploy_fluent_bit.yaml
    ```
-
-4. Put the data back, as in [PostgreSQL](../backups/README.md#postgresql)
 
 ## The SSD Is Dead
 

@@ -1,7 +1,8 @@
 ---
-# What the master and the postgres Pi back up every night, see ../../../backups/README.md
-- name: Back up the Kubernetes database, the apps on the SSD, and PostgreSQL
-  hosts: master_node:database_node
+# What the master backs up every night, see ../../../backups/README.md. The postgres Pi has nothing
+# to back up: the surf data may be lost, and the scrapers collect new data every hour
+- name: Back up the Kubernetes database, and the apps on the SSD
+  hosts: master_node
   become: true
   pre_tasks:
     # From Vaultwarden, through the cluster-secrets chart. On a new cluster it does not exist

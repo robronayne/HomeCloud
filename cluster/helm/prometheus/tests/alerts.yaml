@@ -58,7 +58,7 @@ tests:
       - {series: 'homecloud_disk_read_errors{instance="master:9100", disk="mmcblk0"}', values: '7x10'}
       - {series: 'homecloud_disk_smart_bad_sectors{instance="master:9100", disk="sda"}', values: '0x10'}
       - {series: 'homecloud_disk_smart_healthy{instance="master:9100", disk="sda"}', values: '0x10'}
-      - {series: 'homecloud_disk_damaged_files{instance="postgres:9100", kind="databases"}', values: '2x10'}
+      - {series: 'homecloud_disk_damaged_files{instance="worker3:9100", kind="databases"}', values: '2x10'}
       - {series: 'homecloud_disk_mounted{instance="master:9100", mount="/mnt/ssd"}', values: '0x10'}
     promql_expr_test:
       - expr: count by (alertname, node) (ALERTS{alertstate="firing"})
@@ -66,7 +66,7 @@ tests:
         exp_samples:
           - {labels: '{alertname="DiskErrors", node="master"}', value: 2}
           - {labels: '{alertname="DiskUnhealthy", node="master"}', value: 1}
-          - {labels: '{alertname="FilesDamaged", node="postgres"}', value: 1}
+          - {labels: '{alertname="FilesDamaged", node="worker3"}', value: 1}
           - {labels: '{alertname="DiskMissing", node="master"}', value: 1}
           - {labels: '{alertname="Watchdog"}', value: 1}
 
@@ -108,8 +108,8 @@ tests:
       - {series: 'homecloud_backup_success{job="raspberry-pi-nodes", instance="master:9100", backup="Kubernetes database backup"}', values: '0x800'}
       - {series: 'homecloud_backup_last_success_timestamp_seconds{job="raspberry-pi-nodes", instance="master:9100", backup="SSD apps backup"}', values: '0x800'}
       - {series: 'homecloud_backup_last_success_timestamp_seconds{job="vm", instance="vm:9100", backup="Actual backup"}', values: '0x800'}
-      - {series: 'homecloud_restore_test_success{instance="postgres:9100", test="surf_analytics"}', values: '0x800'}
-      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="postgres:9100", test="surf_analytics"}', values: '0x800'}
+      - {series: 'homecloud_restore_test_success{instance="vm:9100", test="Immich"}', values: '0x800'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="vm:9100", test="Immich"}', values: '0x800'}
     alert_rule_test:
       - eval_time: 2d
         alertname: BackupFailed
@@ -158,7 +158,7 @@ tests:
       - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="vm:9100"}', values: '-3542400x130'}
       - {series: 'homecloud_patch_last_success_timestamp_seconds{instance="worker1:9100"}', values: '-3542400x130'}
       - {series: 'homecloud_patch_success{instance="worker1:9100"}', values: '0x130'}
-      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="postgres:9100", test="surf_analytics"}', values: '-3369600x130'}
+      - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="vm:9100", test="Example"}', values: '-3369600x130'}
       - {series: 'homecloud_restore_test_last_success_timestamp_seconds{instance="vm:9100", test="Immich"}', values: '-3542400x130'}
     promql_expr_test:
       - expr: count by (alertname, node, test) (ALERTS{alertstate="firing", alertname=~"(Patch|RestoreTest)Late"})

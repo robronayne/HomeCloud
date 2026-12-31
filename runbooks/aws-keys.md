@@ -6,7 +6,7 @@ For when a key leaked, or a machine that had one is gone. AWS keys never stop wo
 |---|---|---|
 | Photos and documents | Immich and Papra on the VM | [Photos and Documents](#photos-and-documents) |
 | Vaultwarden | A job in the cluster, every night | [Vaultwarden](#vaultwarden) |
-| The machines | The master, the postgres Pi and the VM, every night | [Machines](#machines) |
+| The machines | The master and the VM, every night | [Machines](#machines) |
 
 Each takes about 10 minutes, and one night of waiting. The old key works until you delete it, so no backup is missed.
 
