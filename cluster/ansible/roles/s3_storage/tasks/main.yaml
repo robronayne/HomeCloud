@@ -38,6 +38,17 @@
   shell: tune2fs -e remount-ro "$(findmnt -no SOURCE /mnt/ssd)"
   when: ssd_settings.stdout is not search('Errors behavior:\s+Remount read-only')
 
+# The setting above only counts from the next mount
+- name: Read how it is mounted now
+  command: findmnt -no OPTIONS /mnt/ssd
+  register: ssd_options
+  changed_when: false
+  check_mode: false
+
+- name: Apply it to the mounted drive as well
+  command: mount -o remount,errors=remount-ro /mnt/ssd
+  when: "'errors=continue' in ssd_options.stdout"
+
 - name: Create Garage data directory
   file:
     path: /mnt/ssd/garage
