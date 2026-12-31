@@ -112,12 +112,15 @@ def write_test(folder):
 
 def missing_mounts():
     """Whether each disk that fstab names is there, as {mount point: True or False}."""
+    # Not os.path.ismount, which misses a disk that is mounted a second time inside itself
+    with open("/proc/self/mounts") as file:
+        mounted = {line.split()[1] for line in file}
     result = {}
     with open(ROOT + "/etc/fstab") as file:
         for line in file:
             parts = line.split()
             if len(parts) >= 4 and not line.startswith("#") and (parts[2] in ("ext4", "vfat") or "bind" in parts[3].split(",")):
-                result[parts[1]] = os.path.ismount(parts[1])
+                result[parts[1]] = parts[1] in mounted
     return result
 
 
