@@ -269,9 +269,14 @@ def damaged_images():
 def damaged_databases():
     damaged = []
     for folder in DATABASE_FOLDERS:
-        for parent, _, names in os.walk(folder):
+        for parent, folders, names in os.walk(folder):
+            # On the master this is all of Kubernetes. Its volumes are the first of DATABASE_FOLDERS
+            if parent == ROOT + "/mnt/ssd" and "k3s" in folders:
+                folders.remove("k3s")
             for name in names:
                 path = os.path.join(parent, name)
+                if not os.path.isfile(path):
+                    continue  # Opening a pipe would wait forever
                 try:
                     with open(path, "rb") as file:
                         if file.read(16) != b"SQLite format 3\0":
