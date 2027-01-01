@@ -38,6 +38,7 @@ HomeCloud/
 │   └── README.md
 │
 ├── backups/                  # Ansible role that backs up the Pis and the VM, and tests the backups
+├── qa/                       # A small copy of all of this in Docker, to try changes in
 ├── tailscale/                # Who can reach what on the tailnet, in Terraform
 ├── runbooks/                 # What to do when an alert asks for it, and yearly chores
 ├── .github/workflows/        # Lint checks and image builds
@@ -181,6 +182,10 @@ If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everyt
 Cluster services have names like `https://grafana.homecloud.internal`. They work from any device with Tailscale, at home or away, and nothing is open to the internet. The Pis also have permanent addresses of their own, so power cuts and new routers need no changes. Who can reach what is in [`tailscale/`](tailscale/README.md).
 
 See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unplugging the Pis](cluster/ansible/README.md#moving-or-unplugging-the-pis). The WSL VM is its own device on the tailnet, and its services have names too, such as `http://emby.homecloud.internal`. See [Names and Remote Access](vm/README.md#names-and-remote-access).
+
+## Trying Changes
+
+[`qa/`](qa/README.md) is a small copy of the Pis, the cluster, the VM and the networks between them, in Docker on your Mac. It uses the same playbooks and charts as the real thing, so a change can be tried there before it is on `main`.
 
 ## CI
 

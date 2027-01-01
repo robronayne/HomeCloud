@@ -1,0 +1,129 @@
+# The whole HomeCloud, small and in Docker: the Pis, the database, and the VM. See README.md, and use bin/qa
+name: homecloud-qa
+x-machine: &machine
+  privileged: true
+  cgroup: private
+  stop_grace_period: 5s
+  networks: {}
+x-pi: &pi
+  <<: *machine
+  image: homecloud-qa-pi
+  build: &build
+    context: machine
+    target: pi
+    args: &versions
+      K3S_VERSION: ${K3S_VERSION:-}
+      NODE_EXPORTER_VERSION: ${NODE_EXPORTER_VERSION:-}
+      NODE_EXPORTER_SHA256: ${NODE_EXPORTER_SHA256:-}
+      POSTGRES_EXPORTER_VERSION: ${POSTGRES_EXPORTER_VERSION:-}
+      POSTGRES_EXPORTER_SHA256: ${POSTGRES_EXPORTER_SHA256:-}
+
+services:
+  registry:
+    image: mirror.gcr.io/library/registry:3
+    networks: {home: {ipv4_address: 10.77.0.5}, away: {ipv4_address: 192.168.77.5}}
+    ports: ["127.0.0.1:5077:5000"]
+    volumes: [registry:/var/lib/registry]
+    environment: {OTEL_TRACES_EXPORTER: none}
+    mem_limit: 192m
+    restart: unless-stopped
+
+  # Keeps what was downloaded from Docker Hub, also after "down", so that the next setup is faster
+  cache:
+    image: mirror.gcr.io/library/registry:3
+    networks: {home: {ipv4_address: 10.77.0.4}, away: {ipv4_address: 192.168.77.4}}
+    volumes: [cache:/var/lib/registry]
+    environment: {OTEL_TRACES_EXPORTER: none, REGISTRY_PROXY_REMOTEURL: "https://mirror.gcr.io"}
+    mem_limit: 96m
+
+  control:
+    image: homecloud-qa-control
+    build:
+      context: control
+      args:
+        HELM_VERSION: ${HELM_VERSION:-}
+        HELM_SHA256: ${HELM_SHA256:-}
+    init: true
+    networks: {home: {ipv4_address: 10.77.0.6}, away: {ipv4_address: 192.168.77.6}}
+    volumes:
+      # A copy without the files that git ignores, such as .env and the state of Terraform. See bin/qa
+      - repo:/repos
+      - ./control:/control:ro
+      # The machines of the simulation, with the settings of the real ones
+      - ./vm/hosts.yaml:/inventory-vm/hosts.yaml:ro
+      - ./vm/stacks:/inventory-vm/stacks:ro
+      - ../vm/ansible/group_vars:/inventory-vm/group_vars:ro
+      - login:/login
+      - control:/root
+
+  # Tailscale's servers, ProtonVPN and a few websites. The only thing that both the house and the VM can reach
+  internet:
+    image: homecloud-qa-internet
+    build: {context: internet}
+    init: true
+    cap_add: [NET_ADMIN]
+    sysctls: {net.ipv4.ip_forward: 1}
+    networks: {home: {ipv4_address: 10.77.0.7}, away: {ipv4_address: 192.168.77.7}}
+    volumes: [./internet:/internet:ro, ../tailscale/policy.hujson:/internet-policy.hujson:ro, login:/login, headscale:/var/lib/headscale]
+    mem_limit: 192m
+
+  # A computer of the person who owns all of this. Reaches the cluster through Tailscale only
+  laptop:
+    image: ghcr.io/tailscale/tailscale:v1.106.6
+    hostname: laptop
+    entrypoint: [tailscaled, --tun=tailscale0, --statedir=/var/lib/tailscale]
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    dns: [192.168.77.7]
+    networks: {away: {ipv4_address: 192.168.77.30}}
+    environment: {TS_NO_LOGS_NO_SUPPORT: "true"}
+    mem_limit: 96m
+
+  master:
+    <<: *pi
+    hostname: master
+    networks: {home: {ipv4_address: 10.77.0.10}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "master:/disk"]
+  worker1:
+    <<: *pi
+    hostname: worker1
+    networks: {home: {ipv4_address: 10.77.0.11}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "worker1:/var/lib/rancher"]
+  # The second and third need more memory than a computer with 8 GB has, see bin/qa
+  worker2:
+    <<: *pi
+    profiles: [workers-2, workers-3]
+    hostname: worker2
+    networks: {home: {ipv4_address: 10.77.0.12}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "worker2:/var/lib/rancher"]
+  worker3:
+    <<: *pi
+    profiles: [workers-3]
+    hostname: worker3
+    networks: {home: {ipv4_address: 10.77.0.13}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "worker3:/var/lib/rancher"]
+  postgres:
+    <<: *machine
+    image: homecloud-qa-postgres
+    build: {<<: *build, target: postgres}
+    hostname: postgres
+    networks: {home: {ipv4_address: 10.77.0.20}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "postgres:/disk"]
+  # The Linux in WSL, with Docker in it. "vm" holds the disk image that Windows attaches
+  vm:
+    <<: *machine
+    image: homecloud-qa-vm
+    build: {<<: *build, target: vm}
+    hostname: vm
+    networks: {away: {ipv4_address: 192.168.77.20}}
+    volumes: [./machine/power:/sim/power:ro, ./machine/prepare:/sim/prepare:ro, login:/sim/login:ro, "vm:/disk", "vm-docker:/var/lib/docker", "vm-containerd:/var/lib/containerd"]
+
+volumes: {cache: {external: true, name: homecloud-qa-cache}, vm: {}, vm-docker: {}, vm-containerd: {}, login: {}, repo: {}, headscale: {}, control: {}, registry: {}, master: {}, worker1: {}, worker2: {}, worker3: {}, postgres: {}}
+
+networks:
+  # At home. The addresses are those of the real Pis, but this network exists only inside Docker
+  home:
+    ipam: {config: [{subnet: 10.77.0.0/24, gateway: 10.77.0.1, ip_range: 10.77.0.128/25}]}
+  # Where the VM and the laptop are. Docker keeps it apart from the house, so only Tailscale connects the two
+  away:
+    ipam: {config: [{subnet: 192.168.77.0/24, gateway: 192.168.77.1, ip_range: 192.168.77.128/25}]}

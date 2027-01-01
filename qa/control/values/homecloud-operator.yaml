@@ -1,0 +1,3 @@
+config:
+  # ipinfo.io of the simulation. Pods do not trust its certificate
+  homeAddressUrls: ["http://ipinfo.io/ip"]

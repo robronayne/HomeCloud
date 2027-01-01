@@ -1,0 +1,53 @@
+#!/bin/bash
+# The internet, as the simulation sees it:
+#   Tailscale   Headscale, with the real access policy, and a relay (DERP) for devices that cannot reach each other
+#   ProtonVPN   a WireGuard server. What comes out of it has the address 203.0.113.50
+#   AWS         the two buckets for backups
+#   websites    ipinfo.io and ntfy.sh, answered here. Other names lead to the real internet
+#   DNS         what the router at home would answer
+set -euo pipefail
+S=/login/internet
+SITES='login.sim ipinfo.io ntfy.sh'
+for region in us-west-1 us-west-2; do for bucket in '' homecloud-prod-vault-1-700ceef7. homecloud-prod-vault-2-700ceef7.; do SITES+=" ${bucket}s3.$region.amazonaws.com"; done; done
+mkdir -p $S /var/lib/headscale /etc/headscale
+umask 077
+
+# Certificates for the websites, from an authority that only the simulation trusts
+if [[ ! -f $S/ca.crt ]]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=Simulated Internet" -addext keyUsage=critical,keyCertSign,cRLSign -keyout $S/ca.key -out $S/ca.crt 2> /dev/null
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=login.sim" -keyout $S/web.key -out $S/web.csr 2> /dev/null
+  openssl x509 -req -in $S/web.csr -CA $S/ca.crt -CAkey $S/ca.key -days 3650 -out $S/web.crt -extfile <(printf "%s\n" "subjectAltName=DNS:${SITES// /,DNS:}" authorityKeyIdentifier=keyid) 2> /dev/null
+  for who in vpn cluster vm; do wg genkey > $S/$who.key; wg pubkey < $S/$who.key > $S/$who.pub; done
+fi
+chmod 755 $S; chmod 644 $S/ca.crt $S/*.pub
+
+# ProtonVPN: one login for the cluster, and one for the VM. "vpn off" in bin/qa takes this link down
+vpn() {
+  ip link add wg0 type wireguard 2> /dev/null || true
+  wg set wg0 listen-port 51820 private-key $S/vpn.key peer "$(cat $S/cluster.pub)" allowed-ips 10.2.0.2/32 peer "$(cat $S/vm.pub)" allowed-ips 10.2.0.3/32
+  # Gluetun refuses a website with a private address, so they have a public one in here. It has to be the first
+  ip address replace 203.0.113.7/24 dev wg0
+  ip address replace 10.2.0.1/24 dev wg0
+  ip link set wg0 mtu 1320 up
+}
+vpn
+iptables -t nat -A POSTROUTING -s 10.2.0.0/24 -o eth+ -j MASQUERADE
+# Whichever DNS server is asked through the VPN, this one answers
+iptables -t nat -A PREROUTING -i wg0 -p udp --dport 53 -j REDIRECT
+iptables -t nat -A PREROUTING -i wg0 -p tcp --dport 53 -j REDIRECT
+
+# Each network gets the address it can reach
+addresses=$(ip -4 -o address show | awk '$2 != "lo" && $4 !~ /^10\.2\./ {split($4, a, "/"); print a[1]}')
+for address in $addresses; do echo "$address $SITES"; done > /etc/hosts.sim
+# Names of the cluster do not exist out here, and a real server says so at once
+dnsmasq --keep-in-foreground --no-hosts --addn-hosts=/etc/hosts.sim --localise-queries --local=/cluster.local/ --local=/internal/ --cache-size=1000 --user=root &
+
+python3 /internet/headscale.py
+headscale serve &
+python3 /internet/web.py &
+# The relay of Tailscale speaks TLS only
+socat OPENSSL-LISTEN:8443,fork,reuseaddr,cert=$S/web.crt,key=$S/web.key,verify=0 TCP:127.0.0.1:8080 &
+trap 'kill $(jobs -p); exit 0' TERM INT
+wait -n
+echo "A part of the internet stopped" >&2
+exit 1
