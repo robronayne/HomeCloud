@@ -1,0 +1,120 @@
+---
+# Lets the buttons of Handrail do a few things on this VM, and nothing more. See
+# cluster/handrail/README.md.
+#
+# The key is in the cluster, and is read with the kubectl of the computer that runs Ansible. One
+# without kubectl, such as the VM itself at night, leaves everything as it is.
+- name: Read the public key of Handrail from the cluster
+  command:
+    # As a list, because Ansible drops the backslash from one line of text
+    argv: [kubectl, get, secret, handrail-ssh, -n, monitoring, -o, 'jsonpath={.data.key\.pub}', --request-timeout=10s]
+  delegate_to: localhost
+  become: false
+  register: handrail_public_key
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install the script
+  copy:
+    src: homecloud-handrail.sh
+    dest: /usr/local/sbin/homecloud-handrail
+    owner: root
+    group: root
+    mode: "0755"
+
+# Not gluetun: the containers that use its network lose it when it restarts
+- name: Write which containers it can restart
+  copy:
+    dest: "{{ secrets_dir }}/handrail-containers"
+    content: "{{ handrail_containers | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the user of Handrail
+  user:
+    name: handrail
+    system: true
+    shell: /bin/sh
+    home: "{{ state_dir }}/handrail-user"
+    create_home: true
+    password: "*" # No password works, only the key
+
+- name: Let it start the script as root
+  copy:
+    dest: /etc/sudoers.d/homecloud-handrail
+    content: |
+      # Managed by Ansible
+      handrail ALL=(root) NOPASSWD: /usr/local/sbin/homecloud-handrail *
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+# On port 22 of the tailnet, Tailscale answers instead of sshd, and it knows no keys that can do
+# only one thing. Naming a port turns the normal one off, so both are here
+- name: Let sshd listen on a second port
+  copy:
+    dest: /etc/ssh/sshd_config.d/20-handrail.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      Port 22
+      Port {{ handrail_ssh_port }}
+  notify: Reload SSH for Handrail
+
+# Whatever is asked for with this key, this command runs, and judges the request. The cluster comes
+# in through Tailscale
+- name: Allow the key, for this one command
+  authorized_key:
+    user: handrail
+    path: "{{ state_dir }}/handrail-user/.ssh/authorized_keys" # Otherwise a dry run fails before the user exists
+    key: "{{ handrail_public_key.stdout | b64decode | trim }}"
+    key_options: 'restrict,from="100.64.0.0/10",command="sudo /usr/local/sbin/homecloud-handrail \"$SSH_ORIGINAL_COMMAND\""'
+    exclusive: true
+  when: handrail_public_key.rc == 0 and handrail_public_key.stdout | length > 0
+
+- name: Explain what is missing
+  debug:
+    msg: >-
+      The key of Handrail could not be read from the cluster, so its access to this VM stays as it is. Run
+      deploy_handrail.yaml in cluster/ansible first, and then this from a computer with kubectl.
+  when: handrail_public_key.rc != 0 or handrail_public_key.stdout | length == 0
+
+# ------------------------------------------------------------------------------
+# TELL HANDRAIL WHO THIS IS
+# ------------------------------------------------------------------------------
+- name: Read the identity of this VM
+  slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: handrail_host_key
+
+- name: Give it to Handrail
+  when: handrail_public_key.rc == 0
+  delegate_to: localhost
+  become: false
+  vars:
+    handrail_known_hosts: "[{{ handrail_vm_address }}]:{{ handrail_ssh_port }} {{ (handrail_host_key.content | b64decode).split()[:2] | join(' ') }}\n"
+  block:
+    - name: Look at what it has
+      command: kubectl get configmap handrail-ssh-vm -n monitoring -o json --request-timeout=10s
+      register: handrail_vm_now
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Write it
+      command: kubectl apply --server-side --force-conflicts -f -
+      args:
+        stdin: "{{ handrail_manifest | to_json }}"
+      vars:
+        handrail_manifest:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: handrail-ssh-vm
+            namespace: monitoring
+          data:
+            known_hosts: "{{ handrail_known_hosts }}"
+      when: ((handrail_vm_now.stdout | default('{}', true) | from_json).data | default({})).known_hosts | default('') != handrail_known_hosts

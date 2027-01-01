@@ -1,0 +1,98 @@
+---
+# The database of Handrail, from ../../../../postgres/databases/handrail. Its password comes from
+# Vaultwarden, through the cluster-secrets chart, so that Handrail and PostgreSQL have the same one.
+
+- name: Read the password from the cluster
+  command: kubectl get secret handrail-database -n monitoring -o json
+  delegate_to: "{{ groups['master_node'][0] }}"
+  register: handrail_secret
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Explain what is missing
+  debug:
+    msg: >-
+      There is no password for the database of Handrail yet. Save handrail-database in Vaultwarden,
+      wait for the cluster to copy it, and run deploy_handrail.yaml again. Handrail works without
+      its database, but remembers nothing.
+  when: handrail_secret.rc != 0
+
+- name: Create the database
+  when: handrail_secret.rc == 0
+  vars:
+    handrail_password: "{{ (handrail_secret.stdout | from_json).data.password | b64decode }}"
+    handrail_sql: "{{ postgres_sql_dir }}/databases/handrail"
+  block:
+    - name: Look for the database of Handrail
+      become_user: postgres
+      command: psql -Atc "SELECT 1 FROM pg_database WHERE datname = 'handrail'"
+      register: handrail_database
+      changed_when: false
+      check_mode: false
+
+    - name: Create database (handrail)
+      become_user: postgres
+      command: psql -v ON_ERROR_STOP=1
+      args:
+        stdin: "{{ lookup('file', handrail_sql + '/database.sql') }}"
+      when: handrail_database.stdout != '1'
+
+    # Each file creates only what is missing. PostgreSQL then says "already exists"
+    - name: Create schema and tables
+      become_user: postgres
+      command: psql -d handrail -v ON_ERROR_STOP=1
+      args:
+        stdin: "{{ lookup('file', handrail_sql + '/' + item) }}"
+      loop:
+        - schemas/handrail.sql
+        # The order matters: runs is about alerts, and the other two are about runs
+        - tables/handrail.alerts.sql
+        - tables/handrail.commands.sql
+      register: handrail_tables
+      changed_when: "'already exists' not in handrail_tables.stderr"
+
+    - name: Look for the user of Handrail
+      become_user: postgres
+      command: psql -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'handrail'"
+      register: handrail_user
+      changed_when: false
+      check_mode: false
+
+    # Through stdin, so the password is never on a command line
+    - name: Create user (handrail)
+      become_user: postgres
+      command: psql -v ON_ERROR_STOP=1
+      args:
+        stdin: "{{ lookup('template', postgres_sql_dir + '/users/service_accounts/handrail.sql') }}"
+      no_log: true
+      when: handrail_user.stdout != '1'
+
+    - name: See whether it can sign in with the password
+      command: psql -h 127.0.0.1 -U handrail -d handrail -c "SELECT 1"
+      environment:
+        PGPASSWORD: "{{ handrail_password }}"
+      register: handrail_login
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    # The grants below come after the tables, because "all tables" means the ones that exist
+    - name: Create role, and what it may do
+      become_user: postgres
+      command: psql -d handrail -v ON_ERROR_STOP=1
+      args:
+        stdin: "{{ lookup('file', postgres_sql_dir + '/roles/service_accounts/handrail_write.sql') }}\nGRANT handrail_write TO handrail;"
+      changed_when: false
+
+    # Also when it was changed in Vaultwarden. On the first run the user cannot connect yet either,
+    # and setting the same password again is harmless
+    - name: Set its password
+      become_user: postgres
+      command: psql -v ON_ERROR_STOP=1
+      args:
+        stdin: "ALTER USER handrail WITH PASSWORD '{{ handrail_password | replace(\"'\", \"''\") }}';"
+      no_log: true
+      when: handrail_login.rc != 0

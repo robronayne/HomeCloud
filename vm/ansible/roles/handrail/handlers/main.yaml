@@ -1,0 +1,9 @@
+---
+# Ubuntu lets systemd listen, which reads the ports from the settings of sshd when it reloads
+- name: Reload SSH for Handrail
+  shell: |
+    sshd -t && systemctl daemon-reload
+    if systemctl is-active --quiet ssh.socket; then systemctl restart ssh.socket; else systemctl restart ssh; fi
+  args:
+    executable: /bin/bash
+  when: not ansible_check_mode
