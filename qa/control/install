@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Installs the real charts on the simulated cluster, in the versions that Flux would use. Runs in the control container.
+
+What differs from the real cluster is in values/<chart>.yaml and in PATCHES, and nowhere else."""
+import json, os, pathlib, subprocess, sys, time, yaml
+
+CLUSTER = pathlib.Path(os.environ["REPO"], "cluster")
+HELM = CLUSTER / "helm"
+RELEASES = {r["metadata"]["name"]: r for r in yaml.safe_load_all(open(CLUSTER / "flux/releases/releases.yaml")) if r and r["kind"] == "HelmRelease"}
+# What nothing else depends on, or what needs more memory than there is
+LEFT_OUT = {"cilium", "cilium-policies", "falco", "kyverno", "kyverno-policies", "filebrowser", "glance", "grafana", "pihole", "portainer", "syncthing"}
+ORDER = ["homecloud-operator", "gluetun", "networking", "prometheus", "garage", "loki", "fluent-bit", "ntfy", "uptime-kuma", "vm-services",
+         "vaultwarden", "cluster-secrets", "argo-workflows", "patching"]
+WITH = {"networking": ["cert-manager", "trust-manager"], "cluster-secrets": ["external-secrets"], "argo-workflows": ["argo-crds"]}
+
+# ProtonVPN is a WireGuard server here. Gluetun only knows the real ones by itself
+def gluetun():
+    env = {"VPN_SERVICE_PROVIDER": "custom", "WIREGUARD_ENDPOINT_IP": "10.77.0.7", "WIREGUARD_ENDPOINT_PORT": "51820",
+           "WIREGUARD_PUBLIC_KEY": read("vpn.pub"), "WIREGUARD_ADDRESSES": "10.2.0.2/32", "SERVER_COUNTRIES": "",
+           "DNS_UPSTREAM_RESOLVER_TYPE": "plain", "DNS_UPSTREAM_PLAIN_ADDRESSES": "10.2.0.1:53", "BLOCK_MALICIOUS": "off",
+           "PUBLICIP_ENABLED": "false", "VERSION_INFORMATION": "off"}
+    return ["-n", "vpn", "patch", "deployment", "gluetun", "--type", "strategic", "-p",
+            json.dumps({"spec": {"template": {"spec": {"containers": [{"name": "gluetun", "env": [{"name": k, "value": v} for k, v in env.items()]}]}}}})]
+
+# The vault has the made-up passwords, and answers as "bw serve" does. The real tool needs an account that is made by hand
+VAULT = """
+import http.server, json, os, time
+items = json.loads(os.environ["ITEMS"])
+class Vault(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        name = self.path.rsplit("/", 1)[-1]
+        found = name in items
+        login = {"username": items[name][0], "password": items[name][1], "passwordRevisionDate": None} if found else None
+        date = os.environ["MADE_AT"]
+        body = json.dumps({"success": found, "data": {"object": "item", "name": name, "login": login, "creationDate": date, "revisionDate": date}}).encode()
+        self.send_response(200 if found else 404); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *_): pass
+Vault.do_POST = lambda self: (self.send_response(200), self.send_header("Content-Length", "0"), self.end_headers())
+http.server.ThreadingHTTPServer(("", 8087), Vault).serve_forever()
+"""
+def cluster_secrets():
+    pod = {"initContainers": [{"name": "download-cli", "command": ["true"]}], "containers": [{"name": "bitwarden-cli", "command": ["python", "-c", VAULT]}]}
+    return ["-n", "vault", "patch", "deployment", "cluster-secrets", "--type", "strategic", "-p", json.dumps({"spec": {"template": {"spec": pod}}})]
+PATCHES = {"gluetun": gluetun, "cluster-secrets": cluster_secrets}
+
+def vault_items():
+    """Every item that the chart asks for, so that a new one there exists here too."""
+    values = yaml.safe_load(open(HELM / "cluster-secrets/values.yaml"))
+    names = {field["item"] for s in values["secrets"] for field in s["data"].values()} | {c["vaultItem"] for c in values["credentials"]}
+    items = {name: ("simulation", "only-for-the-simulation") for name in names}
+    items["protonvpn-wireguard-cluster"] = ("simulation", read("cluster.key"))
+    items["tailscale-auth-key"] = ("simulation", read("tailscale-cluster"))
+    for name in names:
+        if name.startswith("aws-"):
+            items[name] = ("AKIASIMULATION000000", "0" * 40)
+    return items
+
+def read(name):
+    return pathlib.Path("/login/internet", name).read_text().strip()
+
+def run(*command, stdin=None, check=True):
+    done = subprocess.run(command, input=stdin, text=True, capture_output=True)
+    if check and done.returncode:
+        sys.exit(f"{' '.join(command[:6])} failed:\n{done.stderr[-3000:]}")
+    return done.stdout
+
+def apply(*items):
+    run("kubectl", "apply", "--server-side", "--force-conflicts", "-f", "-", stdin=yaml.safe_dump_all(items))
+
+def secret(namespace, name, **data):
+    return {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": name, "namespace": namespace}, "stringData": data}
+
+def prepare():
+    run("kubectl", "apply", "-f", str(CLUSTER / "flux/releases/namespaces.yaml"))
+    # Flux is not here, but a chart can need its namespace
+    for name in ("external-secrets", "flux-system"):
+        apply({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}})
+    # On a new cluster these two are made by hand too, see the READMEs
+    apply(secret("vpn", "protonvpn", **{"wireguard-private-key": read("cluster.key")}))
+    if pathlib.Path("/login/internet/tailscale-cluster").exists():
+        apply(secret("networking", "tailscale-auth", authkey=read("tailscale-cluster")))
+
+    # "vaultwarden-login" holds the login of the real tool, and the whole vault here
+    now = run("kubectl", "get", "secret", "vaultwarden-login", "-n", "vault", "-o", "name", check=False)
+    if not now:
+        apply(secret("vault", "vaultwarden-login", ITEMS=json.dumps(vault_items()), MADE_AT=time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())))
+
+def helm(name, chart, namespace, *more):
+    print(f"{name} ...", flush=True)
+    command = ["helm", "upgrade", "--install", name, chart, "-n", namespace, "--create-namespace", "--timeout", "8m", *more]
+    # A busy computer can be too slow for the API's deadline. A real mistake fails every time
+    for wait in (30, 60):
+        if subprocess.run(command, capture_output=True).returncode == 0:
+            return
+        print(f"  {name} did not install, once more in {wait} seconds", flush=True)
+        time.sleep(wait)
+    run(*command)
+
+def extra(name):
+    if name == "cert-manager":
+        helm(name, name, name, "--repo", "https://charts.jetstack.io", "--version", "v1.22.0", "--set", "crds.enabled=true", "--wait")
+    elif name == "trust-manager":
+        helm(name, name, "cert-manager", "--repo", "https://charts.jetstack.io", "--version", "v0.26.0", "--set", "defaultPackage.enabled=false", "--wait")
+    elif name == "external-secrets":
+        helm(name, name, name, "--repo", "https://charts.external-secrets.io", "--version", "2.15.0", "--wait",
+             "--set", "webhook.create=false", "--set", "certController.create=false")  # They only check what somebody writes, and need 90 MB
+    elif name == "argo-crds":
+        run("kubectl", "apply", "--server-side", "-k", str(HELM / "argo-workflows/.crds"))
+
+def install(name):
+    release = RELEASES[name]
+    for other in WITH.get(name, []):
+        extra(other)
+    values = "/tmp/flux-values.yaml"
+    yaml.safe_dump(release["spec"].get("values") or {}, open(values, "w"))
+    more = ["-f", values]
+    own = pathlib.Path("/control/values", f"{name}.yaml")
+    if own.exists():
+        more += ["-f", str(own)]
+    if name == "cluster-secrets":
+        # ipinfo.io has a certificate that pods do not trust here
+        text = (HELM / name / "values.yaml").read_text().replace("https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip", "http_proxy=http://127.0.0.1:8888 wget -qO- http://ipinfo.io/ip")
+        pathlib.Path("/tmp/own.yaml").write_text(yaml.safe_dump({"secrets": yaml.safe_load(text)["secrets"]}))
+        more += ["-f", "/tmp/own.yaml"]
+    helm(name, str(HELM / name), release["metadata"]["namespace"], *more)
+    if name in PATCHES:
+        run("kubectl", *PATCHES[name]())
+    # One after the other. All of them together are more than one computer can start at once
+    names = run("kubectl", "get", "deployments,daemonsets", "-n", release["metadata"]["namespace"], "-l", f"app.kubernetes.io/instance={name}", "-o", "name").split()
+    for item in names:
+        done = subprocess.run(["kubectl", "rollout", "status", item, "-n", release["metadata"]["namespace"], "--timeout=6m"], capture_output=True, text=True)
+        if done.returncode:
+            print(f"  {item} is not ready yet: {done.stderr.strip()[-200:]}", flush=True)
+
+if __name__ == "__main__":
+    missing = set(RELEASES) - set(ORDER) - LEFT_OUT
+    if missing:
+        print(f"New in Flux, and not known here: {', '.join(sorted(missing))}. Add them to ORDER or LEFT_OUT")
+    prepare()
+    for name in sys.argv[1:] or ORDER:
+        install(name)

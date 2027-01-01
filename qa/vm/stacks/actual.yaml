@@ -1,0 +1,19 @@
+# A stand-in for vm/actual: the same names and ports, and next to nothing behind them
+name: actual
+services:
+  actual:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: actual
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "5006", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    volumes: ["${CONFIG_DIR:?}/data:/data"]
+    mem_limit: 32m
+    ports: ["5006:5006"]
+configs:
+  answer:
+    content: |
+      while IFS= read -r line; do line=$$(printf %s "$$line" | tr -d '\r'); [ -z "$$line" ] && break; done
+      printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n'

@@ -1,0 +1,138 @@
+# A stand-in for vm/movies: the same names and ports, and next to nothing behind them
+name: movies
+services:
+  emby:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: emby
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8096", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["8096:8096"]
+  sonarr:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: sonarr
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8989", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["8989:8989"]
+  radarr:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: radarr
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "7878", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["7878:7878"]
+  readarr:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: readarr
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8787", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["8787:8787"]
+  calibre:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: calibre
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8081", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+  calibre-web:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: calibre-web
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8083", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["8083:8083"]
+  ombi:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: ombi
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "3579", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["5000:3579"]
+  # The real one, connected to the simulated ProtonVPN
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?}
+      WIREGUARD_ENDPOINT_IP: 192.168.77.7
+      WIREGUARD_ENDPOINT_PORT: "51820"
+      WIREGUARD_PUBLIC_KEY: ${WIREGUARD_PUBLIC_KEY:?}
+      WIREGUARD_ADDRESSES: 10.2.0.3/32
+      WIREGUARD_MTU: "1280"
+      DNS_UPSTREAM_RESOLVER_TYPE: plain
+      DNS_UPSTREAM_PLAIN_ADDRESSES: 10.2.0.1:53
+      BLOCK_MALICIOUS: "off"
+      PUBLICIP_ENABLED: "false"
+      VERSION_INFORMATION: "off"
+    ports: ["9696:9696", "8080:8080"]
+    volumes: ["${CONFIG_DIR:?}/gluetun:/gluetun"]
+    networks: {default: {aliases: [prowlarr, qbittorrent]}}
+  prowlarr:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: prowlarr
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "9696", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    network_mode: "service:gluetun"
+    depends_on: {gluetun: {condition: service_healthy, restart: true}}
+  flaresolverr:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: flaresolverr
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8191", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    network_mode: "service:gluetun"
+    depends_on: {gluetun: {condition: service_healthy, restart: true}}
+  qbittorrent:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: qbittorrent
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "8080", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    volumes: ["/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro"]
+    mem_limit: 32m
+    network_mode: "service:gluetun"
+    depends_on: {gluetun: {condition: service_healthy, restart: true}}
+networks:
+  downloads_network:
+    external: true
+configs:
+  answer:
+    content: |
+      while IFS= read -r line; do line=$$(printf %s "$$line" | tr -d '\r'); [ -z "$$line" ] && break; done
+      printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n'

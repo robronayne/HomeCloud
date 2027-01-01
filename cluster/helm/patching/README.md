@@ -29,4 +29,5 @@ ansible-playbook playbooks/deploy_patch.yaml
 | `k3sVersion` | | The version to have afterwards. Renovate raises it, here and in [`group_vars/all.yaml`](../../ansible/group_vars/all.yaml) |
 | `workers`, `master`, `database` | | The Pis and their fixed addresses, in this order |
 | `backups` | | Backups that have to be younger than 36 hours, or nothing starts |
+| `guards` | Cilium and Falco | What has to run on a Pi again before the next one starts. Empty in [QA](../../../qa/README.md), which has neither |
 | `window` | `3h` | How long the alerts about the Pis are silent, at most |

@@ -83,7 +83,8 @@ node_ready() {
 # Cilium decides what the pods may reach, and a new kernel means that Falco builds its module again
 guards_ready() {
   local name
-  for name in cilium-agent falco; do
+  # One that is missing counts as not ready, so leaving one out has to be said in the values
+  for name in $GUARDS; do
     kubectl wait --for=condition=Ready pod -A -l "app.kubernetes.io/name=$name" \
       --field-selector "spec.nodeName=$1" --timeout=5s > /dev/null 2>&1 || return 1
   done

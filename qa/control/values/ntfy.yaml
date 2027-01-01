@@ -1,0 +1,3 @@
+config:
+  # Never wakes a real phone
+  upstreamUrl: http://ntfy.sh

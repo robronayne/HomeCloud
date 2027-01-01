@@ -1,0 +1,23 @@
+# The simulated machines. Never the real ones: these addresses belong to a network inside Docker
+[master_node]
+master ansible_host=10.77.0.10 node_ip=10.77.0.10
+
+[worker_nodes]
+worker1 ansible_host=10.77.0.11 node_ip=10.77.0.11
+worker2 ansible_host=10.77.0.12 node_ip=10.77.0.12
+worker3 ansible_host=10.77.0.13 node_ip=10.77.0.13
+
+[database_node]
+postgres ansible_host=10.77.0.20 node_ip=10.77.0.20
+
+[rpi_cluster:children]
+master_node
+worker_nodes
+database_node
+
+[rpi_cluster:vars]
+ansible_user=pi
+
+[all:vars]
+ansible_ssh_private_key_file=/login/key
+ansible_python_interpreter=/usr/bin/python3

@@ -1,0 +1,55 @@
+# A stand-in for vm/papra: the same names and ports, and next to nothing behind them
+name: papra
+services:
+  papra:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: papra
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "1221", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["1221:1221"]
+  backup:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: papra_backup
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["sh", "/job"]
+    configs: [{source: backup, target: /job}]
+    volumes: ["${METRICS_DIR:?}:/metrics"]
+    environment: {AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID}", AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY}", HOME: /tmp, AWS_EC2_METADATA_DISABLED: "true"}
+    mem_limit: 128m
+configs:
+  answer:
+    content: |
+      while IFS= read -r line; do line=$$(printf %s "$$line" | tr -d '\r'); [ -z "$$line" ] && break; done
+      printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n'
+  backup:
+    content: |
+      report() {
+        now=$$(date +%s)
+        {
+          echo "homecloud_backup_success{backup=\"$$2\"} 1"
+          echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$3"
+        } > "/metrics/$$1.new"
+        chmod 644 "/metrics/$$1.new"
+        mv "/metrics/$$1.new" "/metrics/$$1.prom"
+      }
+      while true; do
+        for number in 1 2; do
+          region=us-west-$$number
+          dd if=/dev/urandom of=/tmp/documents bs=1k count=64 2> /dev/null
+          if aws --region "$$region" s3 cp --no-progress /tmp/documents "s3://homecloud-prod-vault-$$number-700ceef7/documents/documents"; then
+            report "papra-upload-$$number" "Papra upload to $$region" 65536
+            echo "INFO Backup to $$region succeeded"
+          else
+            echo "ERROR Backup to $$region failed"
+          fi
+        done
+        sleep 3600
+      done

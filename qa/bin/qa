@@ -1,0 +1,232 @@
+#!/bin/bash
+# The whole HomeCloud, small and in Docker. See ../README.md
+#
+#   bin/qa setup                 does everything below in the right order, for a new environment. It has one worker,
+#                                and three with QA_WORKERS=3
+#   bin/qa up [machine ...]     starts the machines, all of them unless you name some
+#   bin/qa play <playbook> ...  runs playbooks of cluster/ansible on them, such as deploy_postgres
+#   bin/qa images               builds the operator and the tools, for the cluster to pull
+#   bin/qa install [chart ...]  installs the real charts, all of them unless you name some
+#   bin/qa vm [tag]             runs the real playbook of the VM on the simulated one
+#   bin/qa disk <machine> [out|in|broken]   the SSD of master, the drive of postgres, or the disk image of the vm
+#   bin/qa internet [vpn|aws|home off|on]   turns a part of the internet off, or shows what it received
+#   bin/qa nightly               runs the backups, the restore test and the scan of the disks now
+#   bin/qa impatient [off]       lets every alert fire after a minute, instead of up to a day
+#   bin/qa check                 tries the connections between the parts, also those that have to fail
+#   bin/qa compare               lists what differs from the real cluster, which it only reads
+#   bin/qa on|off|state <machine>   puts its plug in, pulls it out, or looks
+#   bin/qa enter <machine> [command]   a shell on it, as root
+#   bin/qa kubectl ...          talks to the simulated cluster, and to no other
+#   bin/qa down                 stops everything, and forgets it
+#   bin/qa build                builds the images again
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. ./versions.sh
+set -a; eval "$(versions ..)"; set +a
+# One worker fits on a computer with 8 GB. "QA_WORKERS=3 bin/qa setup" makes all three, and the other commands see that
+if [[ -z ${QA_WORKERS:-} ]]; then
+  QA_WORKERS=1
+  for number in 2 3; do if [[ -n $(docker ps -aq --filter "name=homecloud-qa-worker$number") ]]; then QA_WORKERS=$number; fi; done
+fi
+export QA_WORKERS COMPOSE_PROFILES=workers-$QA_WORKERS
+
+fail() { echo "$1" >&2; exit 1; }
+# Docker's disk grows on that of the Mac, and a full one breaks more than this
+room() {
+  local free
+  free=$(df -m / | awk 'END {print $4}')
+  ((free > ${1:-2000})) || fail "Only $free MB is free on this computer. Make room first: docker system df"
+}
+running() { docker compose ps --services --status running | grep -vxE "registry|cache|control|internet|laptop|vm" | paste -sd: -; }
+control() { docker compose exec -T control "$@"; }
+# What git knows or would add. Files that it ignores can hold real passwords, so they never get in, and neither
+# do the encrypted ones
+files() {
+  git -C .. ls-files -co --exclude-standard | grep -vxF cluster/ansible/vars/secrets.yaml |
+    while IFS= read -r file; do if [[ -f ../$file ]]; then printf '%s\n' "$file"; fi; done
+}
+# Each state of the files gets a folder of its own, so that a change never disturbs what is still running
+repo() {
+  REPO=/repos/$(files | (cd ..; tr '\n' '\0' | xargs -0 stat -f '%N %m %z') | shasum | cut -c 1-12)-$QA_WORKERS
+  if control test -f "$REPO/.complete"; then return; fi
+  files | COPYFILE_DISABLE=1 tar -C .. -cf - -T - |
+    control sh -c "mkdir -p $REPO && tar -xf - -C $REPO 2> /dev/null; cp /control/no-secrets.yaml $REPO/cluster/ansible/vars/secrets.yaml"
+  # The other workers do not exist in this copy. An entry with "- name:" goes on in the lines below it
+  for number in 2 3; do
+    ((number > QA_WORKERS)) || continue
+    control sh -c "cd $REPO && for file in qa/control/hosts \$(grep -l worker$number cluster/helm/*/values.yaml); do
+      awk '/- name: worker$number\$/ {match(\$0, /^ */); deep = RLENGTH; skip = 1; next}
+        skip {match(\$0, /^ */); if (NF && RLENGTH > deep) next; skip = 0}
+        !/worker$number/' \$file > /tmp/without && cat /tmp/without > \$file; done"
+  done
+  # Ansible finds the settings of the Pis next to the list of machines
+  control sh -c "cp $REPO/qa/control/hosts $REPO/cluster/ansible/qa-hosts && touch $REPO/.complete"
+}
+
+# Devices log in with these keys. The policy of the tailnet then decides what each can reach
+tailnet() {
+  docker compose exec -T internet sh -c '
+    until headscale users list > /dev/null 2>&1; do sleep 1; done
+    headscale users list -o json | jq -e ".[]?" > /dev/null || headscale users create owner > /dev/null
+    [ -s /login/internet/tailscale-owner ] || headscale preauthkeys create -u 1 --reusable -e 720h -o json | jq -r .key > /login/internet/tailscale-owner
+    for who in cluster vm; do
+      [ -s /login/internet/tailscale-$who ] || headscale preauthkeys create --tags tag:homecloud -e 720h -o json | jq -r .key > /login/internet/tailscale-$who
+    done
+    cat /login/internet/tailscale-owner' > /dev/null
+}
+# The real addresses, which other settings depend on. Headscale hands out others
+addresses() {
+  docker compose exec -T internet sh -c '
+    change=$(sqlite3 /var/lib/headscale/db.sqlite "select count(*) from nodes where (hostname=\"homecloud\" and ipv4<>\"100.93.219.32\") or (hostname=\"vm\" and ipv4<>\"100.86.130.1\")")
+    [ "$change" = 0 ] || { sqlite3 /var/lib/headscale/db.sqlite "update nodes set ipv4=\"100.93.219.32\" where hostname=\"homecloud\"; update nodes set ipv4=\"100.86.130.1\" where hostname=\"vm\""; exit 9; }' ||
+    docker compose restart internet
+}
+# The passwords of the simulated VM, in the files where its real playbook looks for them
+vm_logins() {
+  docker compose exec -T internet sh -c '
+    umask 077; mkdir -p /login/vm; cd /login/vm
+    printf "WIREGUARD_PRIVATE_KEY=%s\nWIREGUARD_PUBLIC_KEY=%s\n" "$(cat ../internet/vm.key)" "$(cat ../internet/vpn.pub)" > movies.env
+    aws="AWS_ACCESS_KEY_ID=AKIASIMULATION000000\nAWS_SECRET_ACCESS_KEY=0000000000000000000000000000000000000000"
+    printf "DB_PASSWORD=only-for-the-simulation\n$aws\n" > photos.env; printf "$aws\n" > papra.env'
+}
+# The images of this repository, from its real Dockerfiles
+# After a restart of k3s, its API refuses everything for a minute or two
+ready() {
+  for _ in $(seq 60); do
+    if control kubectl get --raw /readyz --request-timeout=8s > /dev/null 2>&1; then return; fi
+    sleep 5
+  done
+  fail "The API of the cluster does not answer. See: bin/qa enter master journalctl -u k3s"
+}
+
+# What runs at night, once and now. The backups refuse to save nothing, so there is something small to save first
+nightly() {
+  local node job failed=0
+  on() { docker compose exec -T "$1" /sim/power enter sh -c "$2"; }
+  on master 'for app in filebrowser syncthing; do mkdir -p /mnt/ssd/$app/data; echo "A file for the backup" > /mnt/ssd/$app/data/example.txt; done
+    k3s etcd-snapshot save --name etcd-snapshot > /dev/null 2>&1'
+  on vm 'cd "$(docker inspect actual --format "{{range .Mounts}}{{if eq .Destination \"/data\"}}{{.Source}}{{end}}{{end}}")" && echo "A budget for the backup" > example.txt'
+  node=$(control kubectl get pod -n vault -l app.kubernetes.io/name=vaultwarden -o 'jsonpath={.items[0].spec.nodeName}')
+  on "$node" 'sqlite3 -cmd ".timeout 15000" /var/lib/rancher/k3s/storage/*_vault_vaultwarden*/db.sqlite3' <<'SQL'
+INSERT OR IGNORE INTO users (uuid, created_at, updated_at, email, name, password_hash, salt, password_iterations, akey, security_stamp, equivalent_domains, excluded_globals)
+VALUES ('example', datetime(), datetime(), 'example@homecloud.internal', 'Example', zeroblob(1), zeroblob(1), 1, '', 'example', '[]', '[]');
+SQL
+  for job in master:backup@kubernetes master:backup@ssd vm:backup@settings vm:backup@actual vm:restore-test@immich master:disk-check@files postgres:disk-check@files; do
+    if on "${job%%:*}" "systemctl start homecloud-${job#*:}" 2> /dev/null; then echo "  ok      $job"; else echo "  FAILED  $job"; failed=1; fi
+  done
+  control sh -c 'kubectl delete job qa-backup -n vault --ignore-not-found > /dev/null; kubectl create job -n vault --from=cronjob/vaultwarden-backup qa-backup > /dev/null
+    for i in $(seq 60); do case $(kubectl get job qa-backup -n vault -o jsonpath="{.status.succeeded}/{.status.failed}") in 1/*) exit 0 ;; /[1-9]*) exit 1 ;; esac; sleep 3; done; exit 1' &&
+    echo "  ok      vaultwarden-backup" || { echo "  FAILED  vaultwarden-backup"; failed=1; }
+  return $failed
+}
+
+images() {
+  local v
+  v=$(sed -nE 's/^appVersion: "?([^"]+)"?/\1/p' ../cluster/helm/homecloud-operator/Chart.yaml)
+  docker build -q --build-arg GO_IMAGE=mirror.gcr.io/library/golang:1.27.5-alpine -t "127.0.0.1:5077/robronayne/homecloud-operator:$v" ../cluster/operator
+  docker push -q "127.0.0.1:5077/robronayne/homecloud-operator:$v" || { sleep 3; docker push -q "127.0.0.1:5077/robronayne/homecloud-operator:$v"; }
+  v=$(cat ../cluster/tools/VERSION)
+  docker build -q --build-arg ALPINE_IMAGE=mirror.gcr.io/library/alpine:3.25.1 -t homecloud-qa-tools ../cluster/tools
+  # The same, but it trusts the simulated AWS
+  docker compose exec -T internet sh -c 'cd /login/internet && printf "FROM homecloud-qa-tools\nCOPY ca.crt /simulated-internet.crt\nENV AWS_CA_BUNDLE=/simulated-internet.crt\n" > Dockerfile && tar -cf - Dockerfile ca.crt' |
+    docker build -q -t "127.0.0.1:5077/robronayne/homecloud-tools:$v" -
+  docker push -q "127.0.0.1:5077/robronayne/homecloud-tools:$v" || { sleep 3; docker push -q "127.0.0.1:5077/robronayne/homecloud-tools:$v"; }
+}
+
+# The first VPN test can come before the gateway is ready. That says nothing, and the operator waits a day for the next
+retest() {
+  local namespace
+  for _ in $(seq 6); do
+    namespace=$(bin/qa kubectl get vpnegress -A -o jsonpath='{range .items[?(@.status.result=="Inconclusive")]}{.metadata.namespace}{"\n"}{end}' < /dev/null)
+    [[ -n $namespace ]] || return 0
+    for namespace in $namespace; do
+      bin/qa kubectl patch vpnegress vpn -n "$namespace" --subresource=status --type=merge -p '{"status":{"testedAt":null}}' < /dev/null
+    done
+    sleep 60
+  done
+}
+
+case ${1:-} in
+  build) shift; room 3000; 
+    # The workers have the image of the master
+    if (($#)); then docker compose build "$@"; else docker compose build control internet master postgres vm; fi ;;
+  up)
+    shift; room
+    # A login made here and now, which nothing outside the simulation accepts
+    docker volume create homecloud-qa-cache > /dev/null
+    docker compose up -d registry cache control
+    control sh -c 'test -f /login/key || ssh-keygen -q -t ed25519 -N "" -C homecloud-qa -f /login/key; echo none > /root/.no-vault'
+    docker compose up -d internet; tailnet
+    docker compose up -d "$@"
+    if [[ $# == 0 || " $* " == *" laptop "* ]]; then
+      control cat /login/internet/tailscale-owner |
+        docker compose exec -T laptop sh -c 'until [ -S /var/run/tailscale/tailscaled.sock ]; do sleep 1; done; read -r key
+          tailscale up --login-server=http://login.sim:8080 --auth-key="$key" --hostname=laptop --accept-routes --timeout=60s'
+    fi
+    for machine in ${*:-$(docker compose config --services | grep -E "^(master|worker.|postgres|vm)$")}; do
+      [[ $machine != laptop ]] || continue
+      for try in $(seq 60); do
+        docker compose exec -T "$machine" /sim/power enter systemctl is-active ssh 2> /dev/null | grep -qx active && break
+        if [[ $try == 60 ]]; then docker compose logs --tail 20 "$machine"; fail "$machine did not start"; fi
+        sleep 1
+      done
+      echo "$machine is on"
+    done
+    ;;
+  setup)
+    room 8000; from=${2:-1} number=0
+    # "bin/qa setup 5" goes on at the fifth step
+    step() { number=$((number + 1)); if ((number < from)); then return; fi; echo "=== $number: $* ($(date +%T))"; if ((number > 6)); then ready; fi; bin/qa "$@"; }
+    step up
+    step images
+    # The database and the VM need nothing from the cluster yet
+    step play deploy_kubernetes deploy_coredns
+    step play deploy_postgres deploy_postgres_exporter deploy_node_exporter deploy_s3_storage
+    step vm base,storage,docker,tailscale
+    step install
+    # What needs a secret or an address from the cluster
+    step play deploy_patch deploy_backups deploy_disk_health deploy_fluent_bit
+    step vm stacks,gitea,proxy,monitoring,heartbeat,backups,patching
+    step nightly
+    ready; retest
+    step check
+    ;;
+  play)
+    shift; room 1000
+    repo
+    # Without the machines that are not there
+    for playbook in "$@"; do
+      docker compose exec -T -w "$REPO/cluster/ansible" -e ANSIBLE_VAULT_PASSWORD_FILE=/root/.no-vault -e ANSIBLE_INVENTORY="$REPO/cluster/ansible/qa-hosts" -e ANSIBLE_FORCE_COLOR=0 \
+        control ansible-playbook "playbooks/$playbook.yaml" --limit "$(running)" ${SIM_ARGS:-}
+    done
+    ;;
+  vm)
+    shift; room; repo; vm_logins
+    docker compose exec -T -w "$REPO/vm/ansible" -e ANSIBLE_VAULT_PASSWORD_FILE=/root/.no-vault -e ANSIBLE_FORCE_COLOR=0 \
+      control ansible-playbook playbooks/site.yaml -i /inventory-vm/hosts.yaml ${1:+--tags "$1"}
+    addresses
+    ;;
+  disk) docker compose exec -T "${2:?Which machine?}" /sim/power disk ${3:-} ;;
+  addresses) addresses ;;
+  internet) shift; docker compose exec -T internet /internet/switch "$@" ;;
+  check) python3 check.py ;;
+  compare) python3 compare.py ;;
+  images) room 3000; images ;;
+  nightly) nightly ;;
+  impatient)
+    # Prometheus reads its rules at the start, and the chart does not restart it when they are the same as before
+    if [[ ${2:-} == off ]]; then
+      bin/qa install prometheus
+      control sh -c 'kubectl rollout restart deployment/prometheus -n monitoring && kubectl rollout status deployment/prometheus -n monitoring --timeout=4m'
+      exit
+    fi
+    control sh -c 'kubectl get configmap prometheus-config -n monitoring -o json |
+      jq ".data[\"alerts.yaml\"] |= (gsub(\"for: ([0-9]+h|1d|[2-9]m|[1-9][0-9]m)\"; \"for: 1m\") | gsub(\"interval: 5m\"; \"interval: 1m\") | gsub(\"received_timestamp_seconds > 1800\"; \"received_timestamp_seconds > 420\"))" |
+      kubectl apply --server-side --force-conflicts -f - && kubectl rollout restart deployment/prometheus -n monitoring && kubectl rollout status deployment/prometheus -n monitoring --timeout=4m' ;;
+  install) shift; room 3000; repo; docker compose exec -T -e REPO="$REPO" control /control/install "$@" ;;
+  on | off | state) docker compose exec -T "${2:?Which machine?}" /sim/power "$1" ;;
+  enter) machine=${2:?Which machine?}; shift 2; if (($#)); then docker compose exec -T "$machine" /sim/power enter "$@"; else docker compose exec "$machine" /sim/power enter bash; fi ;;
+  kubectl) shift; docker compose exec -T control kubectl "$@" ;;
+  down) COMPOSE_PROFILES=workers-3 docker compose down -v -t 3 ;;
+  *) sed -n '2,21s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
