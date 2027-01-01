@@ -1,0 +1,5 @@
+<% if request.headers["X-Poll"] %>
+  <%= render "commands/inside", command: @command if @command %>
+<% else %>
+  <turbo-frame id="tray"><%= render "commands/command", command: @command if @command %></turbo-frame>
+<% end %>

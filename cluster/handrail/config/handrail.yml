@@ -1,0 +1,33 @@
+# Used outside the cluster. In it, the chart writes this file: see "config" in
+# ../../helm/handrail/values.yaml, where each part is explained
+publicUrl: http://localhost:3000
+repositoryUrl: https://github.com/robronayne/HomeCloud
+urls:
+  kubernetes: http://localhost:8001
+  prometheus: http://localhost:9090
+  loki: http://localhost:3100
+  alertmanager: http://localhost:9093
+  proxy: ""
+  ntfy: http://localhost:8080
+  gitea: http://gitea.homecloud.internal
+machines:
+  master: {address: 10.77.0.10, kubernetes: k3s, backups: [kubernetes, ssd]}
+  worker1: {address: 10.77.0.11, kubernetes: k3s-agent}
+  worker2: {address: 10.77.0.12, kubernetes: k3s-agent}
+  worker3: {address: 10.77.0.13, kubernetes: k3s-agent}
+  postgres: {address: 10.77.0.20}
+vm: {address: vm.networking.svc.cluster.local, port: 2222, containers: [emby, ombi, qbittorrent], backups: [actual, settings], restoreTests: [immich]}
+ssh: {user: handrail, folder: /ssh}
+restart: {apps: [filebrowser], monitoring: [grafana, loki], networking: [networking-tailscale], vpn: [gluetun], vault: [cluster-secrets, vaultwarden]}
+stop: {apps: [], argo: [], monitoring: [glance, grafana], portainer: []}
+keys:
+  url: http://localhost:8088
+  items:
+    protonvpn-wireguard-cluster: {title: ProtonVPN key of the cluster, kind: wireguard, secrets: [vpn/protonvpn], credential: vpn/protonvpn}
+    protonvpn-wireguard-vm: {title: ProtonVPN key of the VM, kind: wireguard, machines: {vm: set-vpn-key}}
+    tailscale-auth-key: {title: Tailscale auth key, kind: tailscale, secrets: [networking/tailscale-auth]}
+    aws-vaultwarden-backup: {title: AWS key of the Vaultwarden backup, kind: aws, secrets: [vault/vaultwarden-backup-aws]}
+    aws-machines-backup: {title: AWS key of the machines, kind: aws, secrets: [monitoring/machine-backup-aws], machines: {master: set-backup-key, vm: set-backup-key}}
+    grafana-login: {title: Password of Grafana, kind: password, secrets: [monitoring/grafana-admin]}
+tailscale: {url: "http://localhost:8089", tag: "tag:homecloud"}
+family: {enabled: false, owner: The owner, topic: homecloud, services: []}

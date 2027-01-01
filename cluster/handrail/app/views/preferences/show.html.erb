@@ -1,0 +1,25 @@
+<% content_for :title, "Settings" %>
+<% content_for :corner, "HomeCloud" %>
+<div class="page-title"><h1>Settings</h1></div>
+<%= form_with url: settings_path, class: "prefs", data: { turbo: false } do |form| %>
+  <fieldset class="settings-group">
+    <legend>Incidents</legend>
+    <label>Sort by<%= form.select :order, [["Priority", "priority"], ["Newest", "newest"], ["Oldest", "oldest"]], selected: preferences["order"] %></label>
+    <label>Default snooze<%= form.select :minutes, NotificationSnooze::DURATIONS.invert, selected: preferences["minutes"] %></label>
+    <% [["trend", "Activity chart", "Show the last 24 hours above the inbox"], ["compact", "Compact inbox", "Hide summaries in the list"], ["log", "Expand short logs", "Show up to 12 lines under a check"]].each do |key, label, hint| %>
+      <label class="compact-setting"><span><%= label %><small><%= hint %></small></span><%= form.check_box key, checked: preferences[key], role: "switch" %></label>
+    <% end %>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>Display</legend>
+    <label>Time zone<%= form.select :zone, PreferencesController::ZONES, selected: preferences["zone"] %></label>
+    <label>Appearance<%= form.select :theme, PreferencesController::THEMES.map { |key| [key.capitalize, key] }, selected: preferences["theme"] %></label>
+  </fieldset>
+  <%= form.submit "Save preferences", class: "button" %>
+<% end %>
+<% if @sample %>
+  <p class="quiet">Reset sample incidents and snoozes on this device.</p>
+  <%= button_to "Reset sample alerts", root_path, class: "button plain" %>
+<% else %>
+  <%= button_to "Sign out", login_path, method: :delete, class: "button plain" %>
+<% end %>

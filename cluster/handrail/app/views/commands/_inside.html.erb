@@ -1,0 +1,20 @@
+<% usual = command.running? && command.respond_to?(:action) && command.action.is_a?(Class) ? Commands.usual_seconds(command.action) : nil %>
+<div class="state <%= command.state %>" <%= "data-final" unless command.running? %>>
+  <div class="line">
+    <i></i><b><%= command.title %></b>
+    <span><%= duration(command.seconds) %></span>
+    <button type="button" class="close" data-close aria-label="Hide">×</button>
+  </div>
+  <% if command.dry %><p><mark>Drill: nothing was changed</mark></p><% end %>
+  <% if usual %><p class="usual"><progress max="<%= usual %>" value="<%= [command.seconds, usual].min %>"></progress> Usually <%= duration(usual) %></p><% end %>
+  <% if command.verdict.present? %><p class="verdict" role="status"><%= command.verdict %></p><% end %>
+  <ol>
+    <% command.steps.each do |step| %>
+      <li class="<%= step.state %>"><i role="img" aria-label="<%= step.state %>"></i><span><%= step.label %><% if step.note.present? %><small><%= step.note %></small><% end %></span><time><%= duration(step.seconds) if step.seconds %></time></li>
+    <% end %>
+  </ol>
+  <% if command.error.present? %><p class="error" role="alert"><%= command.error %></p><% end %>
+  <% if command.output.present? %>
+    <details id="output-<%= command.id %>" open><summary>Command output</summary><pre data-tail><%= command.output %></pre></details>
+  <% end %>
+</div>

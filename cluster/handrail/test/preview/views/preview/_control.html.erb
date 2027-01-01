@@ -1,0 +1,12 @@
+<% if @scenario.started %>
+  <div class="<%= "recovered" if @scenario.finished? %>">
+    <div class="check-title part"><h2>Run output</h2><small><%= @scenario.finished? ? "Completed" : "Running" %> · <%= [@scenario.elapsed, 8].min %>s</small></div>
+    <pre class="console" data-tail><%= @scenario.log.join("\n") %></pre>
+    <% if @scenario.finished? %><span data-final></span><% end %>
+  </div>
+<% else %>
+  <div class="simulation-buttons">
+    <%= button_to @scenario.action, alert_path(@alert.fingerprint), params: { key: @scenario.primary }, class: "button", form: { class: "sim-action" } %>
+  </div>
+  <p class="demo-hint">Simulation only · No changes to HomeCloud</p>
+<% end %>

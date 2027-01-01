@@ -1,0 +1,97 @@
+#!/bin/bash
+# Runs the tests in Docker, all at the same time. Needs docker and helm.
+#   bin/test               all of them
+#   bin/test unit remote   only these
+#
+#   unit         the app by itself, with everything around it faked
+#   integration  the app with a real PostgreSQL, set up with the files that Ansible uses
+#   permissions  what the buttons may do in Kubernetes, on a real API
+#   remote       what its key may do on the Pis and the VM, with a real sshd
+#   image        the image itself, started as in the cluster
+#   security     known mistakes in the code (brakeman)
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+mkdir -p cluster/handrail/log cluster/handrail/tmp
+
+ID=handrail-test-$$
+OUTPUT=$(mktemp -d)
+SUITES=("$@")
+if [[ $# == 0 ]]; then SUITES=(unit integration permissions remote image security); fi
+
+clean() {
+  docker rm -f "$ID-postgres" "$ID-app" > /dev/null 2>&1 || true
+  docker network rm "$ID" > /dev/null 2>&1 || true
+  rm -rf "$OUTPUT"
+}
+trap clean EXIT
+
+in_app() {
+  docker run --rm -v "$PWD:/repo:ro" -w /repo/cluster/handrail \
+    --tmpfs /repo/cluster/handrail/tmp --tmpfs /repo/cluster/handrail/log "$@"
+}
+
+unit() { in_app -e DB_HOST=127.0.0.1 handrail-test bin/rails test test/unit; }
+
+integration() {
+  local file folder=cluster/postgres
+  docker network create "$ID" > /dev/null
+  docker run -d --name "$ID-postgres" --network "$ID" -e POSTGRES_PASSWORD=only-for-this-test "${POSTGRES_IMAGE:-postgres:17-alpine}" > /dev/null
+  # Over the network, because it restarts once while it sets itself up, and only listens there after that
+  for _ in $(seq 60); do
+    docker exec "$ID-postgres" pg_isready -q -h 127.0.0.1 && break
+    sleep 1
+  done
+  sql() { docker exec -i "$ID-postgres" psql -q -U postgres -v ON_ERROR_STOP=1 "$@" 2> >(grep -v NOTICE >&2); }
+  sql < $folder/databases/handrail/database.sql
+  for file in schemas/handrail tables/handrail.{alerts,commands}; do
+    sql -d handrail < "$folder/databases/handrail/$file.sql"
+  done
+  sed 's/{{.*}}/only-for-this-test/' $folder/users/service_accounts/handrail.sql | sql
+  { cat $folder/roles/service_accounts/handrail_write.sql; echo "GRANT handrail_write TO handrail;"; } | sql -d handrail
+  in_app --network "$ID" -e DB_HOST="$ID-postgres" -e DB_PASSWORD=only-for-this-test \
+    -e ADMIN_DATABASE_URL="postgres://postgres:only-for-this-test@$ID-postgres/handrail" \
+    handrail-test bin/rails test test/integration
+}
+
+permissions() { cluster/helm/handrail/tests/permissions.sh; }
+remote() { cluster/handrail/test/remote/run.sh; }
+image() {
+  docker build --quiet -t handrail-final ${RUBY_IMAGE:+--build-arg RUBY_IMAGE="$RUBY_IMAGE"} -f cluster/handrail/Dockerfile .
+  # With the settings that the chart gives it
+  helm template handrail cluster/helm/handrail -s templates/configmap.yaml | sed '1,/handrail.yml: |/d; s/^    //' > "$OUTPUT/handrail.yml"
+  docker run -d --name "$ID-app" -v "$OUTPUT/handrail.yml:/config/handrail.yml:ro" -e HANDRAIL_CONFIG=/config/handrail.yml --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 512m \
+    -e SECRET_KEY_BASE=only-for-this-test-only-for-this-test -e HANDRAIL_PASSWORD=only-for-this-test handrail-final > /dev/null
+  docker exec "$ID-app" kubectl version --client
+  docker exec -i "$ID-app" ruby - < cluster/handrail/test/image/check.rb || { docker logs "$ID-app"; return 1; }
+}
+security() { in_app handrail-test bundle exec brakeman --quiet --no-pager --no-summary; }
+
+for suite in "${SUITES[@]}"; do
+  if [[ ! $suite =~ ^(unit|integration|permissions|remote|image|security)$ ]]; then
+    echo "There is no \"$suite\". See the top of this file." >&2
+    exit 1
+  fi
+done
+
+if [[ " ${SUITES[*]} " =~ \ (unit|integration|security)\  ]]; then
+  docker build --quiet --target test -t handrail-test ${RUBY_IMAGE:+--build-arg RUBY_IMAGE="$RUBY_IMAGE"} -f cluster/handrail/Dockerfile . > /dev/null
+fi
+
+PIDS=()
+for suite in "${SUITES[@]}"; do
+  "$suite" > "$OUTPUT/$suite" 2>&1 &
+  PIDS+=($!)
+done
+FAILED=()
+for i in "${!SUITES[@]}"; do
+  if wait "${PIDS[$i]}"; then result=passed; else result=FAILED; FAILED+=("${SUITES[$i]}"); fi
+  echo "=== ${SUITES[$i]}: $result"
+  if [[ $result == FAILED ]]; then
+    cat "$OUTPUT/${SUITES[$i]}"
+    # Beside the check on GitHub, where the end says what is wrong
+    if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+      echo "::error title=${SUITES[$i]}::$({ grep FAILED "$OUTPUT/${SUITES[$i]}" || true; tail -n 15 "$OUTPUT/${SUITES[$i]}"; } | cut -c 1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+    fi
+  else tail -n 1 "$OUTPUT/${SUITES[$i]}"; fi
+done
+[[ ${#FAILED[@]} == 0 ]]

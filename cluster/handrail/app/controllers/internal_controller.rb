@@ -1,0 +1,25 @@
+# For the cluster itself, over http and without a login
+class InternalController < ActionController::Base
+  skip_forgery_protection
+
+  # Without the database it is still up, on purpose
+  def up = head(:ok)
+
+  def metrics
+    AlertClosure.sweep
+    Commands.save_again
+    render plain: Metrics.render, content_type: "text/plain; version=0.0.4"
+  end
+
+  def alertmanager
+    token = ENV["HANDRAIL_WEBHOOK_TOKEN"].to_s
+    given = request.authorization.to_s.delete_prefix("Bearer ")
+    return head(:unauthorized) unless token.length >= 20 && ActiveSupport::SecurityUtils.secure_compare(given, token)
+
+    # Alertmanager tries again later if this does not say 200
+    count = Database.try { SeenAlert.record(JSON.parse(request.raw_post)) }
+    head(count ? :ok : :service_unavailable)
+  rescue JSON::ParserError, ArgumentError, KeyError
+    head :bad_request
+  end
+end

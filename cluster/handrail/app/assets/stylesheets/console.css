@@ -1,0 +1,191 @@
+/* Shared surfaces for the inbox, timeline and incident detail. */
+:root {
+  --page:light-dark(#f6f6f8,#0c0d11); --panel:light-dark(#fff,#17181e);
+  --ink:light-dark(#15161b,#f4f4f7); --quiet:light-dark(#63636e,#a6a7b4);
+  --card:light-dark(#ebecf0,#23242c); --line:light-dark(#e2e2e8,#2c2d36);
+  --ruby:light-dark(#bd1230,#ff6379); --ok:light-dark(#007d60,#6adbb6);
+  --accent:light-dark(#fff0f2,#361a24); --on-ruby:white;
+  --nav:76px; --hair:1px solid var(--line);
+}
+body { font-family:-apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif; max-width:720px; padding-bottom:calc(var(--nav) + 8px + env(safe-area-inset-bottom)); -webkit-font-smoothing:antialiased }
+header { padding-top:calc(20px + env(safe-area-inset-top)); padding-bottom:15px }
+header .brand { gap:10px; font-size:21px; font-weight:680; letter-spacing:-.05em }
+header .brand img { width:33px; height:33px }
+.sample, header small { border:var(--hair); background:var(--panel); font-size:12px; font-weight:510; padding:5px 11px; border-radius:22px }
+.sample:before { background:#ffac68; box-shadow:0 0 9px #ffa65444 }
+nav { max-width:680px; inset:auto 12px calc(9px + env(safe-area-inset-bottom)); padding:5px; border:var(--hair); border-radius:26px; background:color-mix(in srgb,var(--panel) 94%,transparent); backdrop-filter:blur(22px); box-shadow:0 12px 36px #0003 }
+nav a { height:57px; border-radius:21px; gap:3px; font-weight:550; font-size:11.5px }
+nav a.here { background:var(--accent); color:var(--ruby); font-weight:600 }
+nav .glyph { width:21px; height:21px; stroke-width:1.75 }
+.page-title { margin:7px 0 18px }
+.page-title h1, h1 { font-weight:610; font-size:32px; letter-spacing:-.048em }
+.page-title button,.page-title .refresh { display:grid; place-items:center; margin:0; background:var(--panel); color:var(--ink); border:var(--hair); border-radius:50%; width:42px; height:42px }
+.page-title .glyph { width:19px; height:19px }
+#find-alert input { margin:0 0 14px }
+.activity-band,.signal,.settings-group,.revision,.rotation,.probes { background:var(--panel); border:var(--hair); border-radius:19px; overflow:hidden }
+.activity-band { padding:15px 18px 12px; background:radial-gradient(ellipse at 90% -15%,#ff355613,transparent 65%),var(--panel); margin-bottom:17px }
+.activity-title,.activity-title>span,.activity-count,.axis { display:flex; align-items:center; gap:7px }
+.activity-title { justify-content:space-between; font-weight:560; font-size:14px }
+.activity-title small,.axis,.activity-count { font-size:12px; color:var(--quiet); font-weight:480; font-variant-numeric:tabular-nums }
+.activity-title .glyph { width:17px; height:17px; color:var(--ruby) }
+.activity-count { align-items:baseline; margin:5px 0 6px; font-size:13px }
+.activity-count strong { color:var(--ink); font-size:28px; font-weight:560; line-height:1.2; letter-spacing:-.045em }
+.activity-count span { margin-left:auto; font-size:12px }
+.activity-plot { position:relative; height:65px; margin:0 4px }
+.activity-plot svg { width:100%; height:100%; overflow:visible; display:block }
+.activity-plot input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:crosshair }
+.activity-plot:focus-within { outline:1px dotted var(--quiet); outline-offset:4px }
+.activity-plot .guides { stroke:var(--line); stroke-dasharray:3 5; fill:none; vector-effect:non-scaling-stroke }
+.activity-plot .trace { stroke:var(--ruby); stroke-width:2; fill:none; vector-effect:non-scaling-stroke }
+.time-point circle { visibility:hidden; fill:var(--ruby); stroke:var(--panel); stroke-width:2; vector-effect:non-scaling-stroke }
+.time-point.chosen circle,.activity-plot:not(:has(.chosen)) .time-point:last-child circle { visibility:visible; filter:drop-shadow(0 0 5px #ff4564aa) }
+.axis { justify-content:space-between; font-size:10.5px; margin-top:6px }
+.filters { display:grid; grid-template-columns:repeat(3,1fr); border:var(--hair); background:var(--panel); padding:4px; gap:3px; border-radius:15px; margin:0 0 12px }
+.filters a { padding:10px 0; min-height:40px; border:0; line-height:1.45; font-size:13px; text-align:center; font-weight:570; border-radius:11px }
+.filters a[aria-current] { background:var(--accent); color:var(--ruby); border:0 }
+.filters span { font-size:12px; font-weight:600; margin-left:2px }
+.inbox,.changes { background:var(--panel); padding:0 16px; border-radius:18px; border:var(--hair); overflow:hidden }
+.incident { display:flex; align-items:flex-start; gap:13px; padding:17px 0; position:relative }
+.incident:last-of-type,.changes details:last-child { border-bottom:0 }
+.incident:hover .headline h2,.changes summary:hover b { color:var(--ruby) }
+.component { width:38px; height:38px; border-radius:13px; flex:none; display:grid; place-items:center; background:var(--card); color:var(--ink); border:1px solid color-mix(in srgb,var(--quiet) 12%,transparent); margin-top:2px }
+.component.p1 { background:var(--accent); color:var(--ruby) }
+.component .glyph { width:20px; height:20px }
+.incident-copy { flex:1 }
+.metadata { font-size:12px; color:var(--quiet); font-weight:500; gap:7px }
+.metadata time { font-size:11.5px; white-space:nowrap; flex:none }
+.metadata>span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+mark { padding:3px 6px; font-weight:680; font-size:11px; line-height:1.2; border-radius:6px }
+mark.p1 { background:var(--accent); color:var(--ruby) }
+mark.p2 { background:light-dark(#fff1db,#362b1e); color:light-dark(#924c13,#ffbb78) }
+mark.p3 { background:light-dark(#e6ebfe,#242c3d); color:light-dark(#344887,#b1c7ff) }
+.headline { margin:5px 0 3px }
+.headline h2 { font-size:16px; line-height:1.32; font-weight:610; letter-spacing:-.023em }
+.headline .glyph { flex:none; width:15px; height:15px }
+.summary { font-size:13px; line-height:1.45; letter-spacing:0 }
+.compact .incident { padding:12px 0 }
+.button:not(.plain) { color:white; background:#c91338; border-color:#c91338 }
+.button.plain { border:var(--hair); color:var(--ink); background:var(--card) }
+.detail-nav { margin:0 0 9px }
+.alert-title { font-size:28px; margin-bottom:12px; line-height:1.18 }
+.signal { background:radial-gradient(ellipse at 84% 0,#77213d44,transparent 72%),#191a22; border-color:#ffffff15 }
+.topology { padding-block:24px }
+.vertex { background:#242630; border-radius:13px }
+.vertex.bad { background:#401a26; border-color:#fc3b5c }
+.vertex .glyph { width:23px; height:23px; stroke-width:1.7 }
+.signal-heading,.finding b,.check-title h2,.part { font-weight:590 }
+.finding { margin:19px 3px; line-height:1.52 }
+.finding p { font-size:14px }
+.part,.check-title.part { margin:23px 0 12px }
+.part,h2,.check-title h2 { font-size:18px }
+.probes { padding:0 15px }
+.probes>div:last-child { border-bottom:0 }
+.probes>div:target { background:var(--card); padding-inline:10px }
+.probes .check { padding-block:16px }
+.probes .likely+.check { padding-top:6px }
+.probes b { font-weight:570 }
+.simulation-buttons { display:block }
+.simulation-buttons .button { width:100% }
+.likely { color:var(--ruby) }
+.muted-by { margin:0 0 16px; color:var(--quiet); font-size:13px }
+.muted-by>div { display:flex; align-items:center; gap:8px; min-height:42px; width:fit-content; list-style:none; font-weight:550; cursor:pointer }
+.snooze-form { padding:15px; border:var(--hair); border-radius:15px; background:var(--panel); display:grid; gap:12px }
+.snooze-form p { margin:0 }
+.snooze-form label,.settings-group>label:not(.compact-setting) { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:14px; color:var(--ink); font-weight:550; margin:0 }
+.snooze-form select,.settings-group>label select { width:auto; max-width:64%; margin:0; padding:9px; min-height:42px; border:var(--hair); background:var(--card); font:inherit; color:inherit; font-size:14px; border-radius:11px }
+.snooze-form .scope-note { color:var(--ruby); display:none }
+.snooze-form:has(option[value=type]:checked) .scope-note { display:block }
+.muted-by>div { width:100%; cursor:default }
+.muted-by form { margin-left:auto }
+.resume { border:var(--hair); background:var(--panel); color:var(--ruby); padding:12px; border-radius:13px; font-weight:600 }
+.flash-message,.saved { font-size:14px; background:var(--card); padding:13px; border-radius:14px }
+.revision { padding:16px 18px; margin-top:8px; background:radial-gradient(ellipse at 5% 0,#ff436714,transparent 75%),var(--panel) }
+.changes summary { padding-block:17px }
+.change-proof .console { background:light-dark(#22232b,#0e0f13) }
+.prefs { margin:21px 0; gap:18px }
+.prefs .settings-group { display:grid; padding:0 16px 4px; position:relative; overflow:visible }
+.settings-group>label { min-height:65px; padding-block:10px; border-bottom:var(--hair) }
+.settings-group>label:last-child { border-bottom:none }
+.compact-setting { gap:16px }
+.compact-setting small { font-size:12px; margin-top:3px }
+.compact-setting input { appearance:none; width:44px; height:26px; border-radius:22px; background:var(--line); padding:3px; border:0; margin:0; cursor:pointer }
+.compact-setting input:before { content:""; display:block; width:20px; height:20px; border-radius:50%; background:white; box-shadow:0 1px 4px #0002 }
+.compact-setting input:checked { background:#e52348 }
+.compact-setting input:checked:before { transform:translateX(18px) }
+@media(max-width:400px) {
+  .inbox,.changes { padding:0 13px }
+  .component { width:32px; height:32px; border-radius:10px }
+  .incident { gap:10px }
+  .filters a { font-size:12px }
+  .activity-band { padding:13px 15px 10px }
+  .activity-plot { height:58px }
+  .headline h2 { font-size:15px }
+  .check-title h2 { font-size:16px }
+  .check-title small { font-size:12px }
+}
+@media(min-width:820px) {
+  body { max-width:930px; padding:0 26px 45px }
+  header { min-height:98px; border-bottom:var(--hair); margin-bottom:22px }
+  nav { position:absolute; top:24px; bottom:auto; width:370px; box-shadow:none }
+  nav a { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; height:38px }
+  nav .glyph { width:17px; height:17px }
+  .activity-plot { height:95px }
+  .inbox,.changes { padding:0 23px }
+  .incident { gap:17px }
+  .headline h2 { font-size:18px }
+  .component { width:44px; height:44px }
+  .summary { font-size:14px }
+  .metadata { font-size:13px }
+  .vertex { padding:18px 5px }
+  .settings-group>label select { min-width:185px }
+}
+.settings-group>legend { font-weight:620; background:transparent; float:left; width:100%; font-size:17px; padding:16px 0 6px; letter-spacing:-.02em }
+.settings-group>label { width:100% }
+.settings-group>label:not(.compact-setting) { padding:10px 0 }
+.prefs .settings-group { border:var(--hair) }
+.activity-plot:has(.chosen) .time-point.chosen circle { visibility:visible }
+.check.bad i { color:white }
+@media(min-width:820px) {
+  .activity-plot { margin-inline:6px }
+  nav { bottom:auto; margin:0 auto }
+}
+.inbox-row { display:flex; align-items:center; gap:5px; border-bottom:var(--hair) }
+.inbox-row[hidden] { display:none }
+.inbox-row:last-of-type { border-bottom:0 }
+.inbox-row .incident { flex:1; border:0 }
+.inbox-row .metadata time { font-variant-numeric:tabular-nums }
+.close-all { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin:0 3px 8px }
+.close-all .quiet { margin-right:auto; font-size:13px }
+.close-all form { margin:0 }
+.close-all button { width:auto; min-height:44px; margin:0; padding:0 8px; background:none; border:0; color:var(--ruby); font-size:14px; font-weight:570; cursor:pointer }
+.dismiss { flex:none; margin:0 }
+.snooze-open,.close-sheet,.dismiss button { flex:none; display:grid; place-items:center; width:44px; height:44px; background:none; border:0; border-radius:50%; color:var(--quiet); margin-right:-8px; cursor:pointer }
+.snooze-open:hover,.close-sheet:hover,.dismiss button:hover { background:var(--card); color:var(--ruby) }
+.snooze-open .glyph,.dismiss .glyph { width:18px; height:18px }
+.snooze-dialog { width:min(410px,calc(100% - 24px)); padding:22px; border-radius:22px; background:var(--panel); color:var(--ink); border:var(--hair); box-shadow:0 22px 80px #0006 }
+.snooze-dialog::backdrop { background:#03040aca; backdrop-filter:blur(5px) }
+.snooze-dialog h2 { margin:4px 28px 7px 0 }
+.close-sheet { position:absolute; top:10px; right:18px; font-size:24px }
+.snooze-dialog .snooze-form { border:0; padding:12px 0 0; font-size:14px; color:var(--quiet) }
+.snooze-dialog .button { margin:4px 0 0 }
+.snooze-dialog .muted-by { margin-bottom:0 }
+.snooze-dialog .muted-by>div { justify-content:space-between }
+@media(max-width:500px) {
+  .snooze-dialog { margin:auto auto max(10px,env(safe-area-inset-bottom)); padding:19px }
+  .inbox-row .metadata { gap:4px; font-size:11.5px }
+  .inbox-row .metadata time { font-size:11px }
+  .inbox-row .summary { font-size:12.5px }
+}
+/* The bar starts below the title, so that it stays clear of the round corners. Chrome ignores the first part once the standard properties are set, and Firefox only knows those */
+.command .line { border-bottom:0 }
+.command .line:after { content:""; position:absolute; inset:auto 18px 0; border-bottom:1px solid var(--line) }
+.command::-webkit-scrollbar,.command pre::-webkit-scrollbar { width:12px; height:12px }
+.command::-webkit-scrollbar-track,.command pre::-webkit-scrollbar-track { background:none; margin:10px 0 }
+.command::-webkit-scrollbar-track { margin:60px 0 14px }
+.command::-webkit-scrollbar-thumb,.command pre::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--quiet) 50%,transparent); background-clip:padding-box; border:3px solid transparent; border-radius:6px; min-height:36px }
+.command::-webkit-scrollbar-thumb:hover,.command pre::-webkit-scrollbar-thumb:hover { background-color:var(--quiet) }
+.command::-webkit-scrollbar-corner,.command pre::-webkit-scrollbar-corner { background:none }
+.command pre { --quiet:#a6a7b4 } /* It is dark in both themes */
+@supports not selector(::-webkit-scrollbar) {
+  .command,.command pre { scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--quiet) 50%,transparent) transparent }
+}

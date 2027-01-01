@@ -1,0 +1,71 @@
+<% if @alert.over? && !@sample %>
+  <p data-final>Resolved <%= ago(@alert.ends_at) %> ago. <%= link_to "Back to incidents", root_path %></p>
+<% else %>
+  <% complete = @results.values.none? { |result| result.state == :loading } %>
+  <% verdict = @decision&.verdict %>
+  <section class="signal">
+    <div class="signal-heading"><span><%= glyph(:network) %> Service map</span><small><%= @sample ? "Simulated" : "Live" %></small></div>
+    <%= render "now/map", layout: @map || IncidentMap.new(@alert, @results).layout %>
+  </section>
+  <div class="finding">
+    <b><%= @finding || (complete ? "Diagnostic findings" : "Investigating") %></b>
+    <p><%= @description || verdict&.text || @alert.summary %></p>
+    <% if (guide = verdict&.guide) %><p class="quiet">By hand: <%= link_to guide.title, guide.url, target: "_blank", rel: "noopener noreferrer" %></p><% end %>
+  </div>
+  <% metrics, probes = @results.partition { |_, r| r.graph.present? } %>
+  <% primary = @sample ? @scenario.primary : @decision&.primary %>
+  <% fixes = @decision&.fixes || {} %>
+  <% if @sample && @scenario.started %><%= render "preview/control" %><% end %>
+  <div class="part check-title"><h2>Automatic checks</h2><small><%= probes.count { |_, r| r.state != :loading } %> / <%= probes.length %></small></div>
+  <section class="probes">
+    <% IncidentDecision.ranked(probes, primary).each do |key, result| %>
+      <% option = fixes[key] %>
+      <div id="probe-<%= key %>">
+        <% if key == primary && result.state != :ok && !(@sample && @scenario.started) %>
+          <div class="likely"><%= result.state == :bad ? "Likely cause" : "Check first" %></div>
+        <% end %>
+        <%= render "checks/results", results: [result] %>
+        <% if key == primary && @sample && @scenario.action %>
+          <% if @scenario.rotation %><%= render "now/rotation", guide: @scenario.rotation %><% end %>
+          <%= render "preview/control" %>
+        <% elsif option && @last_action&.running? %>
+          <p class="dependency" role="status">Running · <%= @last_action.title %></p>
+        <% elsif option %>
+          <div class="remedy" data-recommendation="<%= [@alert.starts_at.to_f, key, option.action.key, option.params].to_json %>">
+            <% guide = RotationGuide.for(option, @incident_response) %>
+            <% if guide %><%= render "now/rotation", guide: guide %><% end %>
+            <% if !guide || guide.automatic?(request) %>
+              <%= render "commands/button", action: option.action, given: option.params, check: key %>
+              <% unless guide %><small><%= option.action.about %></small><% end %>
+            <% end %>
+          </div>
+        <% elsif !@sample && complete && key != primary && %i[bad waiting].include?(result.state) && @results[primary]&.state == :bad %>
+          <p class="dependency">Check <%= @results[primary].label %> first. This result refreshes automatically.</p>
+        <% elsif @sample && (note = @scenario.dependency(key)) %>
+          <p class="dependency"><%= note %></p>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+  <% if !@sample && complete %>
+    <% if fixes.empty? && @incident_response.is_a?(Responses::KeyRotation) && !@incident_response.chore? && @results[:expires]&.state == :bad %>
+      <p class="quiet">Use the provider’s control panel to rotate this credential. Update its matching item in <%= link_to "Vaultwarden", RotationGuide::VAULT, target: "_blank", rel: "noopener noreferrer" %> and verify service health.</p>
+    <% end %>
+    <% if @decision&.settling %><p class="quiet" role="status">Action completed. Waiting for updated measurements.</p>
+    <% elsif fixes.empty? %>
+      <p class="quiet">No automated repair matches these results.<%= " Its notifications are snoozed." if @alert.silenced %></p>
+      <% unless @alert.silenced || @last_action&.running? %>
+        <button class="button plain" type="button" aria-haspopup="dialog" aria-controls="snooze-<%= @alert.fingerprint %>">Snooze</button>
+        <%= render "now/snooze", item: @alert %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% if metrics.any? %>
+    <h2 class="part">Signals</h2>
+    <section class="signal telemetry">
+      <% metrics.each do |key, result| %>
+        <div id="probe-<%= key %>"><b><%= result.label %></b><% Array(result.graph).each do |line| %><%= graph(@last_action && @last_action.started_at.to_i.between?(line.from, line.to) ? line.with(mark: @last_action.started_at.to_i) : line) %><% end %></div>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>

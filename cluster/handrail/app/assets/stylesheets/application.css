@@ -1,0 +1,173 @@
+/* Made for a phone held in one hand. The colors follow the phone's own light or dark setting */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fffaf7, #1a1113);
+  --ink: light-dark(#221315, #f9ece8);
+  --card: light-dark(#f6e6e2, #2f1f22);
+  --quiet: light-dark(#6f5757, #c7aaa8);
+  --line: light-dark(#e6d1cc, #47323a);
+  --ruby: light-dark(#b8122a, #ff7d86);
+  --on-ruby: light-dark(#fff, #33060c);
+  --ok: light-dark(#23804a, #7ccb95);
+  --bad: light-dark(#c22f12, #ff9d75);
+  --mark: light-dark(#fff, #1a1113);
+  --nav: 62px;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto; max-width: 640px; min-height: 100dvh; display: flex; flex-direction: column;
+  background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom));
+}
+a { color: var(--ruby); }
+:focus-visible { outline: 3px solid var(--ruby); outline-offset: 2px; }
+h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; margin: 8px 0 12px; text-wrap: balance; }
+h2 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; }
+h3 { font-size: 17px; margin: 20px 0 4px; }
+p { margin: 0 0 12px; }
+code, pre { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { overflow-wrap: anywhere; background: var(--card); border-radius: 5px; padding: 1px 4px; }
+pre { background: var(--card); border-radius: 12px; padding: 12px; overflow-x: auto; margin: 0 0 12px; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+mark { background: var(--ruby); color: var(--on-ruby); border-radius: 6px; padding: 1px 7px; font-weight: 600; font-size: 14px; }
+mark.p1 { background: var(--bad); color: var(--mark); }
+mark.p3, mark.maintenance, mark.key-rotation { background: var(--quiet); color: var(--mark); }
+.quiet, .part + .quiet { color: var(--quiet); font-size: 15px; }
+.hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+/* ---------------------------------------------------------------- Frame */
+header { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 18px 6px; }
+header small { margin-left: auto; color: var(--quiet); font-weight: 600; font-size: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 800; font-size: 20px; }
+main { flex: 1; padding: 8px 18px 24px; }
+nav {
+  position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); max-width: 640px; margin: auto;
+  background: var(--page); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+}
+nav a { display: grid; place-items: center; height: var(--nav); text-decoration: none; color: var(--quiet); font-weight: 600; font-size: 15px; }
+nav a.here { color: var(--ruby); box-shadow: inset 0 3px var(--ruby); }
+.foot {
+  position: sticky; bottom: calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 1;
+  background: var(--page); border-top: 1px solid var(--line); padding: 12px 18px;
+}
+.pair { display: flex; gap: 10px; }
+.pair > * { flex: 1; }
+.pair .button { margin: 0; }
+
+/* ---------------------------------------------------------------- Buttons */
+.button {
+  display: grid; place-content: center; width: 100%; min-height: 54px; padding: 13px 16px; margin: 0 0 10px; border: 0; border-radius: 16px;
+  background: var(--ruby); color: var(--on-ruby); font: inherit; font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none;
+  cursor: pointer; touch-action: manipulation; position: relative; overflow: hidden;
+}
+.button.plain { background: var(--card); color: var(--ink); }
+.card .button.plain { background: none; box-shadow: inset 0 0 0 2px var(--line); }
+.button[disabled] { opacity: .55; }
+.button:active { filter: brightness(.92); }
+.link { border: 0; background: none; padding: 12px 0; min-height: 44px; color: var(--quiet); font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; }
+label { display: block; font-weight: 600; font-size: 15px; margin: 0 0 12px; }
+input[type=password], input[type=text], select, textarea {
+  display: block; width: 100%; min-height: 50px; margin: 4px 0 12px; padding: 10px 12px; font: inherit; font-size: 17px;
+  color: var(--ink); background: var(--page); border: 2px solid var(--line); border-radius: 12px;
+}
+label select { margin-bottom: 0; }
+label small { display: block; color: var(--quiet); font-weight: 500; }
+
+/* ---------------------------------------------------------------- Cards and lists */
+.card { background: var(--card); border-radius: 20px; padding: 16px; margin: 0 0 14px; }
+.card form:last-child .button { margin-bottom: 0; }
+.card.critical { box-shadow: inset 0 0 0 3px var(--bad); }
+.card.silenced { opacity: .75; }
+.card code, .card pre { background: var(--page); }
+.calm { text-align: center; padding: 34px 0 26px; }
+.calm h2 { font-size: 26px; margin-top: 12px; }
+.notice, .refused { background: var(--card); border-radius: 14px; padding: 12px 14px; font-size: 15px; }
+.refused { color: var(--bad); font-weight: 600; }
+.part { margin: 26px 0 4px; }
+.rows { list-style: none; margin: 0 0 14px; padding: 0; }
+.rows li > * { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 13px 0; min-height: 48px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); }
+.rows b { font-weight: 600; overflow-wrap: anywhere; }
+.rows span { color: var(--quiet); font-size: 15px; text-align: right; flex: 0 1 auto; max-width: 55%; }
+.rows .late { color: var(--bad); font-weight: 600; }
+.action { border-bottom: 1px solid var(--line); }
+.action summary { list-style: none; padding: 13px 0; cursor: pointer; }
+.action summary::-webkit-details-marker { display: none; }
+.action summary b, .action summary span { display: block; }
+.action summary span { color: var(--quiet); font-size: 15px; }
+.action[open] { background: var(--card); border: 0; border-radius: 18px; padding: 0 14px 6px; margin: 6px 0; }
+
+.scroll { overflow-x: auto; margin: 0 -18px 12px; padding: 0 18px; }
+table { border-collapse: collapse; font-size: 15px; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); min-width: 110px; }
+
+/* ---------------------------------------------------------------- Checks, and the steps of a command */
+.checks { margin: 0 0 16px; border: solid var(--line); border-width: 2px 0; }
+.check + .check { border-top: 1px solid var(--line); }
+.check { display: flex; gap: 12px; padding: 10px 0; margin: 0; }
+.check b { font-weight: 600; }
+.check div > span { display: block; color: var(--quiet); font-size: 15px; }
+.check div { flex: 1; }
+.check pre { margin: 6px 0 0; font-size: 13px; max-height: 260px; }
+.settled { color: var(--ok); font-weight: 700; margin: 6px 0 0; }
+summary { cursor: pointer; }
+.check summary, .command summary { font-size: 15px; font-weight: 600; padding: 6px 0; }
+.check i, .command i { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; border: 3px dashed var(--quiet); }
+.check i::after, .command i::after { font: 800 14px/1 system-ui, sans-serif; color: var(--mark); }
+.check.ok i, .command .done > i { border: 0; background: var(--ok); }
+.check.ok i::after, .command .done > i::after { content: "✓"; }
+.check.bad i, .command .failed > i { border: 0; background: var(--bad); }
+.check.bad i::after, .command .failed > i::after { content: "!"; }
+.check.unknown i, .command .interrupted > i { border: 0; background: var(--quiet); }
+.check.unknown i::after, .command .interrupted > i::after { content: "?"; }
+.check.info i { border: 0; background: none; }
+.check.info i::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--quiet); }
+.check.loading, .offline { opacity: .6; }
+.command .running > i, .check.loading i { border: 3px solid var(--line); border-top-color: var(--ruby); animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* ---------------------------------------------------------------- Graphs */
+.graph { margin: 6px 0 4px; }
+.graph figcaption, .graph small { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.graph figcaption span, .graph small { color: var(--quiet); font-size: 13px; }
+.graph figcaption b { font-size: 17px; }
+.graph svg { display: block; width: 100%; height: 64px; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.graph output { color: var(--ink); font-variant-numeric: tabular-nums; }
+.graph polyline { fill: none; stroke: var(--ruby); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.graph circle { fill: var(--ruby); }
+.graph .mark { stroke: var(--quiet); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+
+/* ---------------------------------------------------------------- What runs now, above everything */
+#tray { position: fixed; inset: auto 0 calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 2; max-width: 640px; margin: auto; display: block; }
+.command { background: var(--page); border: 2px solid var(--ruby); border-bottom: 0; border-radius: 22px 22px 0 0; padding: 12px 18px 14px; max-height: 66dvh; overflow: auto; box-shadow: 0 -10px 40px #0004; }
+.command:has(.state.done) { border-color: var(--ok); }
+.command:has(.state.failed), .command.failed { border-color: var(--bad); }
+.command .offline::after { content: "Handrail does not answer. It tries again"; display: block; font-weight: 600; font-size: 15px; }
+/* Stays in sight while the rest scrolls. It sticks only inside its parent, so the two around it must not be boxes */
+.command > [data-poll]:first-child, .command .state { display: contents; }
+.command .line { display: flex; align-items: center; gap: 10px; position: sticky; top: -12px; z-index: 1; margin: -12px -18px 0; padding: 12px 18px 8px; background: var(--page); border-bottom: 1px solid var(--line); }
+.command .line > i { display: none; }
+.command .line b { flex: 1; font-size: 18px; line-height: 1.25; }
+.command .line span, .command time, .usual { color: var(--quiet); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.close { flex: none; width: 44px; height: 44px; margin: -6px -12px -6px 0; border: 0; background: none; color: var(--quiet); font-size: 28px; line-height: 1; cursor: pointer; }
+.command ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.command li { display: flex; gap: 12px; padding: 5px 0; }
+.command li span { flex: 1; }
+.command li small { display: block; color: var(--quiet); font-size: 14px; overflow-wrap: anywhere; }
+.command li.waiting, .command li.skipped { color: var(--quiet); }
+.command pre { max-height: 30dvh; font-size: 13px; margin: 4px 0 0; }
+.verdict { background: var(--card); border-left: 5px solid var(--ruby); border-radius: 4px 12px 12px 4px; padding: 10px 14px; margin: 10px 0; font-weight: 600; white-space: pre-line; }
+.evidence { border-top: 2px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.evidence h3 { margin: 4px 0; }
+.command .error { color: var(--bad); font-weight: 600; margin: 8px 0 0; }
+.usual { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }
+progress { flex: 1; height: 7px; appearance: none; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--ruby); }
+progress::-moz-progress-bar { background: var(--ruby); }
+/* What it covers can be scrolled to */
+body:has(.command) { padding-bottom: 60dvh; }
+body:has(.command) .foot { position: static; }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 3s !important; } }

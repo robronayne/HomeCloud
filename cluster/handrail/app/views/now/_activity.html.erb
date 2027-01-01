@@ -1,0 +1,29 @@
+<% values = @activity %>
+<% ceiling = [values.max, 2].max.to_f %>
+<% points = values.each_with_index.map { |v, i| [i * 20, (76 - 64 * v / ceiling).round(2)] } %>
+<% path = "M#{points.first.join(" ")} " + points.each_cons(2).map { |(x, y), (x2, y2)| "C#{x+9} #{y} #{x2-9} #{y2} #{x2} #{y2}" }.join(" ") %>
+<section class="activity-band" aria-label="Active incidents over the last 24 hours">
+  <div class="activity-title"><span><%= glyph(:activity) %> Incident activity</span><small>Last 24h</small></div>
+  <div class="activity-count"><strong><%= values.last %></strong> active <span>Peak <%= values.max %></span></div>
+  <div class="activity-plot">
+    <svg viewBox="0 0 480 82" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="signal-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ff455f" stop-opacity=".32"/><stop offset="100%" stop-color="#ff455f" stop-opacity=".015"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 12H480 M0 44H480 M0 76H480" class="guides"/>
+      <path d="<%= path %> L480 82 H0Z" fill="url(#signal-fill)"/>
+      <path d="<%= path %>" class="trace"/>
+      <% points.each_with_index do |(x, y), i| %>
+        <g class="time-point">
+          <rect x="<%= x-10 %>" y="0" width="20" height="82" fill="transparent"/>
+          <circle cx="<%= x %>" cy="<%= y %>" r="4"/>
+          <title><%= i == 24 ? "Now" : "#{24-i}h ago" %> · <%= "up to " unless i == 24 %><%= values[i] %> active</title>
+        </g>
+      <% end %>
+    </svg>
+    <input type="range" min="0" max="24" value="24" aria-label="Inspect active incidents by hour" data-activity="<%= values.to_json %>">
+  </div>
+  <div class="axis"><span>24h ago</span><span>18h</span><span>12h</span><span>6h</span><span>Now</span></div>
+</section>

@@ -1,0 +1,4 @@
+<div <%= "data-final" if @final %>>
+  <h3><%= @command.running? ? "Recovery checks" : "Recovery results" %></h3>
+  <%= render "checks/results", results: @results %>
+</div>

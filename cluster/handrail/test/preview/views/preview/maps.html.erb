@@ -1,0 +1,10 @@
+<% content_for :title, "Service Maps" %>
+<h1>Service Maps</h1>
+<p class="quiet">These examples use simulated results. Open a sample incident to follow links to its checks.</p>
+<% ServiceMaps::EXAMPLES.each_with_index do |example, index| %>
+  <section class="signal" id="<%= example.first.parameterize %>">
+    <div class="signal-heading"><span><%= glyph(:network) %> <%= map_label(example.first) %></span><small><%= index + 1 %> / <%= ServiceMaps::EXAMPLES.size %></small></div>
+    <%= render "now/map", layout: ServiceMaps.layout(example) %>
+  </section>
+  <br>
+<% end %>

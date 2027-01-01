@@ -1,0 +1,30 @@
+<dialog class="snooze-dialog" id="snooze-<%= item.fingerprint %>" aria-labelledby="title-<%= item.fingerprint %>">
+  <form method="dialog" data-turbo="false"><button aria-label="Close" class="close-sheet" type="submit">×</button></form>
+  <h2 id="title-<%= item.fingerprint %>"><%= item.silenced ? "Resume notifications" : "Snooze notifications" %></h2>
+  <p class="quiet"><%= item.headline %></p>
+<% if item.silenced %>
+  <div class="muted-by">
+    <% if @snoozes_unavailable %>
+      <p>Alertmanager could not load snoozes. Please retry.</p>
+    <% elsif @snoozes&.dig(item.fingerprint).present? %>
+      <% @snoozes[item.fingerprint].each do |entry| %>
+        <div><%= glyph(:muted) %>
+          <span><%= entry.scope == "type" ? "All #{item.name} alerts" : "This incident" %> snoozed until <%= entry.ends_at.in_time_zone(preferences["zone"]).strftime("%H:%M %Z") %></span>
+          <%= button_to "Resume", alert_snooze_path(item.fingerprint), params: { resume: entry.id, occurrence: item.starts_at.utc.iso8601(6) }, class: "resume" %>
+        </div>
+      <% end %>
+    <% else %>
+      <p>Notifications are suppressed in Alertmanager. No Handrail snooze is available to remove.</p>
+    <% end %>
+  </div>
+<% else %>
+    <%= form_with url: alert_snooze_path(item.fingerprint), class: "snooze-form" do |form| %>
+      <%= form.hidden_field :occurrence, value: item.starts_at.utc.iso8601(6) %>
+      <label>Scope<%= form.select :scope, [["This incident only", "incident"], ["All #{item.name} alerts", "type"]] %></label>
+      <label>Duration<%= form.select :minutes, NotificationSnooze::DURATIONS.invert, selected: preferences["minutes"] %></label>
+      <p><%= @sample ? "Simulation only. Real ntfy notifications stay on." : "Pauses matching notifications for everyone, including ntfy and the Handrail webhook. Monitoring continues." %></p>
+      <p class="scope-note">All <%= item.name %> alerts on every host will be muted, including new ones.</p>
+      <%= form.submit "Snooze", class: "button" %>
+    <% end %>
+<% end %>
+</dialog>

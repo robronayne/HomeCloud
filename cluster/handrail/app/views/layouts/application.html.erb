@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" class="<%= preferences["theme"] %>">
+  <head>
+    <title><%= [content_for(:title), "Handrail"].compact.join(" · ") %></title>
+    <%= render "shared/head" %>
+    <%= javascript_importmap_tags %>
+  </head>
+  <body class="<%= "compact" if preferences["compact"] %>">
+    <header>
+      <%= link_to root_path, class: "brand" do %><%= image_tag "icon.svg", alt: "", width: 32, height: 32 %><span>Handrail</span><% end %>
+      <% if @sample %>
+        <span class="sample">Simulation</span>
+      <% else %>
+        <small><%= content_for :corner %></small>
+      <% end %>
+    </header>
+    <main class="<%= content_for :main_class %>">
+      <% if notice || flash[:alert] %><p class="flash-message" role="status"><%= notice || flash[:alert] %></p><% end %>
+      <%= yield %>
+    </main>
+    <% if logged_in? %>
+      <%= content_for :foot %>
+      <%= render "commands/tray" if @alert && !@sample %>
+      <nav aria-label="Main">
+        <%= nav_link "Incidents", root_path, %r{\A/(\z|alerts/)} %>
+        <%= nav_link "History", runs_path, %r{\A/runs} %>
+        <%= nav_link "Settings", settings_path, %r{\A/settings} %>
+      </nav>
+    <% end %>
+  </body>
+</html>

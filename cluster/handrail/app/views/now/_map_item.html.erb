@@ -1,0 +1,29 @@
+<% if item.is_a?(IncidentMap::Node) %>
+  <%= render "now/vertex", node: item %>
+<% else %>
+  <% title = item.title %>
+  <div class="map-<%= item.type %>" role="group" aria-label="<%= map_label(title.is_a?(IncidentMap::Node) ? title.name : title) if title %>">
+    <% if title && item.type != :bridge %>
+      <div class="map-title">
+        <% if title.is_a?(IncidentMap::Node) %>
+          <%= render "now/vertex", node: title %>
+        <% else %>
+          <%= map_label(title) %>
+        <% end %>
+      </div>
+    <% end %>
+    <% if item.type == :fork %><span class="map-fork-lines" aria-hidden="true"></span><% end %>
+    <% item.children.each_with_index do |child, index| %>
+      <% if index == 1 && item.type == :bridge %>
+        <% if title.is_a?(IncidentMap::Node) %>
+          <span class="map-caption <%= title.state %>"><%= title.name %></span>
+        <% else %>
+          <span class="map-caption"><%= title %></span>
+        <% end %>
+      <% elsif index == 1 && item.type == :link %>
+        <span class="wire" aria-hidden="true"></span>
+      <% end %>
+      <%= render "now/map_item", item: child %>
+    <% end %>
+  </div>
+<% end %>

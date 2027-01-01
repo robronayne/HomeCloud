@@ -1,0 +1,45 @@
+<% content_for :title, "History" %>
+<% content_for :corner, "HomeCloud" %>
+<% zone = preferences["zone"] %>
+<div class="page-title"><h1>History</h1><%= link_to runs_path(filter: params[:filter]), class: "refresh", aria: { label: "Refresh history" } do %><%= glyph(:reset) %><% end %></div>
+<% if (commit = @history.commit) %>
+  <article class="revision">
+    <div><%= glyph(:commit) %> Latest commit <%= tag.time commit.at.in_time_zone(zone).strftime("%b %-d · %H:%M %Z"), datetime: commit.at.iso8601 %></div>
+    <%= link_to history_link(commit).first, target: "_blank", rel: "noopener noreferrer" do %><b><%= commit.title %></b><%= glyph(:right) %><% end %>
+    <% if commit.evidence.present? %><p><%= commit.evidence %></p><% end %>
+  </article>
+<% end %>
+<% if @history.problems.any? %>
+  <details class="feed-note"><summary>Partial history · <%= @history.problems.length %> sources unavailable</summary><%= @history.problems.to_sentence %></details>
+<% end %>
+<% events = @history.events %>
+<% filters = { "all" => events, "failed" => events.select { |r| r.state == :failed }, "success" => events.select { |r| r.state == :success } } %>
+<% selected = filters.key?(params[:filter]) ? params[:filter] : "all" %>
+<div class="check-title part"><h2>Infrastructure changes</h2><small>Last 72 hours</small></div>
+<div class="filters history-tabs">
+  <% filters.each do |key, list| %>
+    <%= link_to runs_path(filter: key), aria: { current: (key == selected ? "page" : nil) } do %><%= key.capitalize %> <span><%= list.size %></span><% end %>
+  <% end %>
+</div>
+<section class="changes">
+  <% filters[selected].each do |row| %>
+    <details>
+      <summary>
+        <div>
+          <div class="change-meta"><%= row.source %> · <%= tag.time row.at.in_time_zone(zone).strftime("%b %-d, %H:%M"), datetime: row.at.iso8601 %></div>
+          <b><%= row.title %></b>
+        </div>
+        <span class="outcome <%= row.state %>"><%= row.state.to_s.capitalize %></span>
+        <%= glyph(:right) %>
+      </summary>
+      <div class="change-proof">
+        <small><%= @sample ? "Simulated evidence" : "Reported evidence" %> · <%= row.at.in_time_zone(zone).strftime("%b %-d, %Y · %H:%M:%S %Z") %></small>
+        <pre class="console"><%= row.evidence %></pre>
+        <% if (link = history_link(row)) %>
+          <%= link_to link.last, link.first, target: "_blank", rel: "noopener noreferrer" %>
+        <% end %>
+      </div>
+    </details>
+  <% end %>
+  <% if filters[selected].empty? %><p class="empty">No matching changes in the last 72 hours.</p><% end %>
+</section>

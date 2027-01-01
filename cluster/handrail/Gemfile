@@ -1,0 +1,17 @@
+source "https://rubygems.org"
+
+ruby ">= 3.4"
+
+gem "rails", "~> 8.1.0"
+gem "propshaft"
+gem "importmap-rails"
+gem "turbo-rails"
+gem "puma"
+gem "pg"
+gem "bootsnap", require: false
+
+group :test do
+  gem "minitest", "~> 5.25"
+  gem "webmock"
+  gem "brakeman", require: false
+end

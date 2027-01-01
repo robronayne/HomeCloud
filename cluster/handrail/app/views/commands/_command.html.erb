@@ -1,0 +1,8 @@
+<section class="command">
+  <div data-poll="<%= command_path(command.id) %>" data-every="1" <%= "data-final" unless command.running? %>>
+    <%= render "commands/inside", command: %>
+  </div>
+  <% if command.is_a?(Command) && !command.dry && command.evidence.any? %>
+    <div class="evidence" data-poll="<%= evidence_command_path(command.id) %>" data-every="5"><p class="check loading"><i></i><span>Running recovery checks</span></p></div>
+  <% end %>
+</section>

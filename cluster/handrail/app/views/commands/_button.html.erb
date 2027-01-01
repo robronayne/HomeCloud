@@ -1,0 +1,23 @@
+<% style = local_assigns[:style] %>
+<% missing = action.params.reject { |param| given.key?(param.name) } %>
+<% typed, chosen = missing.partition(&:typed?) %>
+<% choices = chosen.to_h { |param| [param, options_of(param)] } %>
+<% if (failure = choices.values.grep(String).first) %>
+  <p class="notice"><%= action.title %>: <%= failure %>. No choices available.</p>
+<% else %>
+  <%= form_with url: alert_commands_path(@alert.fingerprint), class: "press", autocomplete: "off", data: { turbo_frame: "tray" } do |form| %>
+    <%= form.hidden_field :key, value: action.key, id: nil %>
+    <%= form.hidden_field :check, value: local_assigns[:check], id: nil %>
+    <%= form.hidden_field :occurrence, value: @alert.starts_at.utc.iso8601(6), id: nil %>
+    <% given.each do |name, value| %><%= hidden_field_tag "with[#{name}]", value, id: nil %><% end %>
+    <% choices.each do |param, options| %>
+      <label><%= param.label %><%= select_tag "with[#{param.name}]", options_for_select(options), id: nil %></label>
+    <% end %>
+    <% typed.each do |param| %>
+      <label><%= param.label %><% if param.hint %><small><%= param.hint %></small><% end %>
+        <%= text_field_tag "with[#{param.name}]", nil, id: nil, type: param.secret ? "password" : "text", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: false %></label>
+    <% end %>
+    <% if action.careful_reason %><small><%= action.careful_reason %></small><% end %>
+    <button type="submit" class="button <%= style %>"><%= action.title_for(given) %></button>
+  <% end %>
+<% end %>

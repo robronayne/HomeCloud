@@ -1,0 +1,28 @@
+<% if @unavailable %>
+  <section class="card bad"><h2><%= @unavailable %></h2><p>Current alerts are unavailable. Check connectivity to Alertmanager.</p>
+    <%= link_to "Retry", root_path, class: "button" %></section>
+<% end %>
+<% groups = { "open" => @alerts.reject(&:silenced), "quiet" => @alerts.select(&:silenced), "closed" => @resolved } %>
+<% counts = groups.transform_values(&:size).merge("closed" => @resolved_count || @resolved.size) %>
+<% selected = groups.key?(params[:filter]) ? params[:filter] : "open" %>
+<% rows = groups[selected] %>
+<% rows = rows.sort_by { |row| row.ends_at || row.starts_at } if preferences["order"] != "priority" %>
+<% rows = rows.reverse if preferences["order"] == "newest" %>
+<% if @activity && preferences["trend"] %><%= render "now/activity" %><% end %>
+<div class="filters">
+  <% incident_tabs.each do |key, title| %>
+    <%= link_to root_path(filter: key), aria: { current: (key == selected ? "page" : nil) } do %>
+      <%= title %> <span><%= counts[key] %></span>
+    <% end %>
+  <% end %>
+</div>
+<% if selected == "closed" && @resolved.any? %>
+  <div class="close-all">
+    <% if counts["closed"] > rows.size %><span class="quiet">The latest <%= rows.size %> of <%= counts["closed"] %></span><% end %>
+    <%= button_to "Close all", alert_closures_path, params: { until: @resolved.map(&:ends_at).max.utc.iso8601(6) }, form: { data: { turbo_confirm: "Close all #{counts['closed']} resolved alerts?" } } %>
+  </div>
+<% end %>
+<section class="inbox">
+  <%= render partial: "now/alert", collection: rows %>
+  <p class="empty" <%= "hidden" if groups[selected].any? || @unavailable %>><%= groups[selected].empty? ? "No #{incident_tabs[selected].downcase} incidents" : "No matching incidents" %></p>
+</section>

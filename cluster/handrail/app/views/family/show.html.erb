@@ -1,0 +1,10 @@
+<h1>What is not working?</h1>
+<% if notice %><p class="notice" role="status"><%= notice %></p><% end %>
+<% if alert %><p class="refused" role="alert"><%= alert %></p><% end %>
+<% @services.each do |service| %>
+  <section class="card">
+    <h2><%= service[:name] %></h2>
+    <p><%= { true => "It looks fine from here.", false => "It is not answering." }.fetch(@up[service[:check] || service[:name]], "Nobody knows how it is.") %></p>
+    <%= button_to "Tell #{owner}", family_path, params: { service: service[:name], do: "tell" }, class: "button plain" %>
+  </section>
+<% end %>

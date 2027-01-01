@@ -1,0 +1,15 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :title, @alert.headline %>
+<% content_for :corner, "HomeCloud" %>
+<div class="detail-nav">
+  <%= link_to root_path do %><%= glyph(:back) %> Incidents<% end %>
+  <span><mark class="<%= @alert.priority.parameterize %>"><%= @alert.priority %></mark> <%= ago(@alert.starts_at) %> ago</span>
+</div>
+<h1 class="alert-title"><%= @alert.headline %></h1>
+<% if @incident_response || @sample %>
+  <div data-poll="<%= alert_path(@alert.fingerprint) %>" data-every="<%= @sample ? 1 : 3 %>" class="diagnostics" <%= "data-final" if @sample && (!@scenario.started || @scenario.finished?) %>>
+    <%= render "now/diagnostics" %>
+  </div>
+<% else %>
+  <p class="quiet"><%= @alert.over? ? "Resolved #{ago(@alert.ends_at)} ago" : @alert.summary %></p>
+<% end %>
