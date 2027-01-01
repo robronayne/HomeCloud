@@ -105,6 +105,29 @@ jobs:
             exit 1
           fi
 
+  # Its tests are in test-handrail.yml
+  handrail-version:
+    name: Handrail Version Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # To compare with main
+
+      - name: Check that a change has a new version
+        run: |
+          if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- cluster/handrail \
+            ':!cluster/handrail/test' ':!cluster/handrail/bin/test' ':!cluster/handrail/README.md' ':!cluster/handrail/HandrailShowcase.*'; then
+            exit 0
+          fi
+          chart=cluster/helm/handrail/Chart.yaml
+          before=$(git show "origin/$GITHUB_BASE_REF:$chart" 2> /dev/null | grep '^appVersion:' || true)
+          if [ "$before" = "$(grep '^appVersion:' "$chart")" ]; then
+            echo "::error::Handrail changed. Raise the appVersion in $chart, or your phone keeps showing the old one."
+            exit 1
+          fi
+
   image-updates:
     name: Image Update Tests
     runs-on: ubuntu-latest
@@ -181,6 +204,7 @@ jobs:
             ! -path '*.svg' \
             ! -path '*.gif' \
             ! -path '*.webp' \
+            ! -path '*.mp4' \
             ! -path '*.woff' \
             ! -path '*.woff2' \
             ! -path '*.ttf' \

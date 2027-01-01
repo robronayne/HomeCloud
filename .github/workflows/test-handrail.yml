@@ -1,0 +1,42 @@
+name: Test Handrail
+# Every test of the app, each time something changes that it is made of or works with. A push to any
+# branch starts it, so a pull request shows the result too. On main, docker-build-handrail.yml runs
+# it, and builds no image unless all of it passes.
+on:
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - 'cluster/handrail/**'
+      - 'cluster/helm/handrail/**'
+      - 'cluster/ansible/roles/handrail/**'
+      - 'vm/ansible/roles/handrail/**'
+      - 'cluster/postgres/**/*handrail*'
+      - 'cluster/postgres/databases/handrail/**'
+      - 'cluster/helm/cluster-secrets/values.yaml'   # The chores with a date
+      - 'cluster/helm/prometheus/files/alerts.yaml'
+      - 'cluster/helm/loki/files/rules.yaml'
+      - 'cluster/helm/homecloud-operator/crds/**'
+      - '.github/workflows/test-handrail.yml'
+  workflow_call:
+  workflow_dispatch:   # Allow manual trigger
+
+permissions:
+  contents: read
+
+jobs:
+  # Each suite is a job of its own, so that they run at the same time
+  suites:
+    name: Handrail ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, integration, permissions, remote, image, security]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run the tests
+        run: cluster/handrail/bin/test ${{ matrix.suite }}
