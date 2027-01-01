@@ -6,12 +6,14 @@
 #   bin/qa up [machine ...]     starts the machines, all of them unless you name some
 #   bin/qa play <playbook> ...  runs playbooks of cluster/ansible on them, such as deploy_postgres
 #   bin/qa images               builds the operator and the tools, for the cluster to pull
+#   bin/qa handrail [branch]     builds and installs Handrail, from this working copy unless you name a branch
 #   bin/qa install [chart ...]  installs the real charts, all of them unless you name some
 #   bin/qa vm [tag]             runs the real playbook of the VM on the simulated one
 #   bin/qa disk <machine> [out|in|broken]   the SSD of master, the drive of postgres, or the disk image of the vm
 #   bin/qa internet [vpn|aws|home off|on]   turns a part of the internet off, or shows what it received
 #   bin/qa nightly               runs the backups, the restore test and the scan of the disks now
 #   bin/qa impatient [off]       lets every alert fire after a minute, instead of up to a day
+#   bin/qa lab                   a page in the browser to break something, and to watch Handrail repair it
 #   bin/qa check                 tries the connections between the parts, also those that have to fail
 #   bin/qa compare               lists what differs from the real cluster, which it only reads
 #   bin/qa on|off|state <machine>   puts its plug in, pulls it out, or looks
@@ -37,7 +39,7 @@ room() {
   free=$(df -m / | awk 'END {print $4}')
   ((free > ${1:-2000})) || fail "Only $free MB is free on this computer. Make room first: docker system df"
 }
-running() { docker compose ps --services --status running | grep -vxE "registry|cache|control|internet|laptop|vm" | paste -sd: -; }
+running() { docker compose ps --services --status running | grep -vxE "registry|cache|control|internet|laptop|vm|window" | paste -sd: -; }
 control() { docker compose exec -T control "$@"; }
 # What git knows or would add. Files that it ignores can hold real passwords, so they never get in, and neither
 # do the encrypted ones
@@ -120,6 +122,31 @@ SQL
   return $failed
 }
 
+# The app of this working copy, of a branch, or of another working copy with all that is not committed yet:
+# "bin/qa handrail my-branch" or "bin/qa handrail ../../HomeCloud-my-branch". Its chart
+# and the alerts are always those of this working copy
+handrail() {
+  local v image from=..
+  v=$(sed -nE 's/^appVersion: "?([^"]+)"?/\1/p' ../cluster/helm/handrail/Chart.yaml)
+  image="127.0.0.1:5077/robronayne/handrail:$v"
+  if [[ -n $1 ]]; then
+    from=$(mktemp -d)
+    if [[ -d $1/cluster/handrail ]]; then
+      (cd "$1" && git ls-files -z -co --exclude-standard cluster/handrail | tar --null -T - -cf -) | tar -xf - -C "$from"
+    else
+      git -C .. archive "$1" cluster/handrail | tar -xf - -C "$from"
+    fi
+  fi
+  docker build -q --build-arg RUBY_IMAGE=mirror.gcr.io/library/ruby:3.4.13-slim-trixie -t "$image" -f "$from/cluster/handrail/Dockerfile" "$from"
+  docker push -q "$image" || { sleep 3; docker push -q "$image"; }
+  bin/qa install handrail
+  bin/qa play deploy_handrail
+  bin/qa vm handrail
+  # The tag stays the same, so the machines would keep the old image
+  bin/qa kubectl set image deployment/handrail -n monitoring "handrail=robronayne/handrail@$(docker inspect "$image" --format '{{index .RepoDigests 0}}' | cut -d@ -f2)"
+  bin/qa kubectl rollout status deployment/handrail -n monitoring --timeout=5m
+}
+
 images() {
   local v
   v=$(sed -nE 's/^appVersion: "?([^"]+)"?/\1/p' ../cluster/helm/homecloud-operator/Chart.yaml)
@@ -185,8 +212,8 @@ case ${1:-} in
     step vm base,storage,docker,tailscale
     step install
     # What needs a secret or an address from the cluster
-    step play deploy_patch deploy_backups deploy_disk_health deploy_fluent_bit
-    step vm stacks,gitea,proxy,monitoring,heartbeat,backups,patching
+    step play deploy_patch deploy_handrail deploy_backups deploy_disk_health deploy_fluent_bit
+    step vm stacks,gitea,proxy,monitoring,heartbeat,backups,patching,handrail
     step nightly
     ready; retest
     step check
@@ -213,6 +240,9 @@ case ${1:-} in
   compare) python3 compare.py ;;
   images) room 3000; images ;;
   nightly) nightly ;;
+  lab)
+    docker compose up -d --no-deps window
+    exec python3 -u lab/lab.py ;;
   impatient)
     # Prometheus reads its rules at the start, and the chart does not restart it when they are the same as before
     if [[ ${2:-} == off ]]; then
@@ -223,10 +253,11 @@ case ${1:-} in
     control sh -c 'kubectl get configmap prometheus-config -n monitoring -o json |
       jq ".data[\"alerts.yaml\"] |= (gsub(\"for: ([0-9]+h|1d|[2-9]m|[1-9][0-9]m)\"; \"for: 1m\") | gsub(\"interval: 5m\"; \"interval: 1m\") | gsub(\"received_timestamp_seconds > 1800\"; \"received_timestamp_seconds > 420\"))" |
       kubectl apply --server-side --force-conflicts -f - && kubectl rollout restart deployment/prometheus -n monitoring && kubectl rollout status deployment/prometheus -n monitoring --timeout=4m' ;;
+  handrail) room 3000; handrail "${2:-}" ;;
   install) shift; room 3000; repo; docker compose exec -T -e REPO="$REPO" control /control/install "$@" ;;
   on | off | state) docker compose exec -T "${2:?Which machine?}" /sim/power "$1" ;;
   enter) machine=${2:?Which machine?}; shift 2; if (($#)); then docker compose exec -T "$machine" /sim/power enter "$@"; else docker compose exec "$machine" /sim/power enter bash; fi ;;
   kubectl) shift; docker compose exec -T control kubectl "$@" ;;
   down) COMPOSE_PROFILES=workers-3 docker compose down -v -t 3 ;;
-  *) sed -n '2,21s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,23s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
