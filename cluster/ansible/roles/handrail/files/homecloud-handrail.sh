@@ -27,7 +27,7 @@
 #   backup-state <job>             prints "running", "ok" or "failed"
 #   backup-logs <job>              the newest lines of that backup
 #   set-backup-key                 reads a new AWS key for the backups, as two lines
-set -euo pipefail
+set -Eeuo pipefail
 
 JOBS=/etc/homecloud-backup/jobs
 AWS_KEY=/etc/homecloud-backup/aws
@@ -37,9 +37,44 @@ RESCUE=$SSD/rescue
 # When each check was started from here, to find what it said
 STARTED=/run/homecloud-handrail
 
+# ------------------------------------------------------------------------------
+# The log of this machine. Fluent Bit sends it to Loki, beside the log of Handrail itself
+# ------------------------------------------------------------------------------
+BROKE=''
+# What "fail" ends with, which has written its reason already
+REFUSED=3
+
+# In one line of JSON. Nothing that arrives on stdin, such as a key, is ever in it
+write_log() {
+  local text request
+  text=$(printf '%s' "${2:0:400}" | tr '\n\t' '  ' | tr -d '\000-\037')
+  request=$(printf '%s' "${REQUEST:0:150}" | tr '\n\t' '  ' | tr -d '\000-\037')
+  text=${text//\\/\\\\}
+  request=${request//\\/\\\\}
+  logger -t homecloud-handrail -p "user.$1" -- \
+    "{\"level\":\"$1\",\"event\":\"host.$3\",\"message\":\"${text//\"/\\\"}\",\"request\":\"${request//\"/\\\"}\",\"exit\":$4,\"seconds\":$SECONDS}" 2> /dev/null || true
+}
+
+# What only reads is asked all the time, so it is written down when it fails
+ended() {
+  if [[ $1 != 0 && $1 != "$REFUSED" ]]; then
+    write_log err "${REQUEST:-nothing} ended with $1. ${BROKE:-It said why on its output}" failed "$1"
+  elif [[ $1 == 0 ]]; then
+    case $REQUEST in
+      boot-id | health | certificates | damaged-files | disk-log | rescue-list | neighbor\ * | logs\ * | *-state* | *-logs\ *) ;;
+      *) write_log info "$REQUEST worked" "done" 0 ;;
+    esac
+  fi
+}
+
+REQUEST=${1:-}
+trap 'BROKE="Line $LINENO: $BASH_COMMAND"' ERR
+trap 'ended $?' EXIT
+
 fail() {
+  write_log err "${REQUEST:-nothing} was refused or failed: $1" failed "$REFUSED"
   echo "ERROR $1" >&2
-  exit 1
+  exit "$REFUSED"
 }
 
 # "Job" is there from the moment that something was asked to start
@@ -228,7 +263,7 @@ diagnostic() {
   "$@"
 }
 
-request=${1:-}
+request=$REQUEST
 case $request in
   boot-id) cat /proc/sys/kernel/random/boot_id ;;
   # In a moment, so that this answer still gets out

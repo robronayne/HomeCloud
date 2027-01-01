@@ -10,7 +10,7 @@ module Commands
 
   module_function
 
-  def start(action, params, dry: false, by: nil, incident: nil)
+  def start(action, params, dry: false, by: nil, incident: nil, alert: nil)
     params = action.check(params)
     command = @lock.synchronize do
       # Pressing a button twice shows the first command again
@@ -20,29 +20,42 @@ module Commands
       raise Busy, "This incident already has a command in progress" if incident && running.any? { |item| item.incident == incident }
       raise Busy, "#{MOST_AT_ONCE} commands are running already. Wait for one of them" if running.size >= MOST_AT_ONCE
 
-      Command.new(action:, params:, dry:, by:, incident:).tap do |new|
+      Command.new(action:, params:, dry:, by:, incident:, alert:).tap do |new|
         @all[new.id] = new
         @all.delete(@all.find { |_, old| !old.running? }&.first) if @all.size > REMEMBER
       end
     end
-    log(command, "Started")
+    log(command, :info, "command.started", "Started", incident_since: incident&.last)
     save(command)
     Thread.new { Rails.application.executor.wrap { perform(command) } }
     command
   end
 
+  # Everything that is written down meanwhile says which command it was for
   def perform(command)
+    Events.with(command: command.id, action: command.action.key, alert: command.alert, fingerprint: command.incident&.first, drill: command.dry || nil,
+                secrets: command.given.values_at(*command.action.secrets)) { attempt(command) }
+  end
+
+  def attempt(command)
     command.action.new(command).perform
     command.finish("done")
   rescue Shell::Failed, Unavailable, Actions::Base::Stop => error
+    details = { failed_at: "handrail", reason: "stopped by a step" }.merge(error.details)
     command.add("ERROR #{error.message}")
     command.finish("failed", error.message)
   rescue StandardError => error
-    Rails.logger.error("#{error.class}: #{error.message} #{error.backtrace&.first}")
+    details = { failed_at: "handrail", reason: "an error in the code" }
+    Events.crash("command.crashed", "#{command.title} has an error", error)
     command.finish("failed", "Something in Handrail itself went wrong: #{error.class}")
   ensure
     command.finish("interrupted", "It was stopped halfway") if command.running?
-    log(command, command.state.capitalize)
+    if command.state == "done"
+      log(command, :info, "command.done", "Done")
+    else
+      step = command.steps.find { |item| item.state == command.state }
+      log(command, :error, "command.failed", command.state.capitalize, step: step&.label, step_note: step&.note, error: command.error, output: Events.tail(command.output), **details.to_h)
+    end
     save(command)
   end
 
@@ -63,7 +76,8 @@ module Commands
 
   # At the start of the app, nothing of before still runs
   def forget_unfinished
-    Database.try { CommandRecord.where(state: "running").update_all(state: "interrupted", finished_at: Time.current, error: "Handrail restarted meanwhile, so nobody watched the rest") }
+    count = Database.try { CommandRecord.where(state: "running").update_all(state: "interrupted", finished_at: Time.current, error: "Handrail restarted meanwhile, so nobody watched the rest") }
+    Events.warn("command.forgotten", "Handrail restarted while #{count} of its commands ran, so nobody knows how they ended", count:) if count.to_i.positive?
   end
 
   # What ran while the database was away is kept, since it may be what repaired the database
@@ -79,10 +93,11 @@ module Commands
   def save_again = @lock.synchronize { @unsaved.values }.each { |command| save(command) }
 
   # Ends up in Loki, so there is a record even without the database
-  def log(command, what)
-    level = command.state == "failed" ? :error : :info
-    Rails.logger.public_send(level, "#{what}: #{command.title}#{' (drill)' if command.dry} [#{command.action.key}] by #{command.by || 'unknown'}" \
-                                    "#{" after #{command.seconds}s" if command.finished_at}#{": #{command.error}" if command.error}")
+  def log(command, level, event, what, **fields)
+    Events.write(level, event, "#{what}: #{command.title}#{' (drill)' if command.dry} by #{command.by || 'unknown'}" \
+                               "#{" after #{command.seconds}s" if command.finished_at}#{": #{command.error}" if command.error}",
+                 command: command.id, action: command.action.key, title: command.title, params: command.params, by: command.by, alert: command.alert,
+                 fingerprint: command.incident&.first, state: command.state, seconds: (command.seconds if command.finished_at), **fields)
   end
 
   def reset! = @lock.synchronize { [@all, @unsaved].each(&:clear) }

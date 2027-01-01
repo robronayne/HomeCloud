@@ -10,10 +10,11 @@ class Command
   # What the page shows for each state of a step or a command
   STATES = %w[waiting running done failed skipped interrupted].freeze
 
-  attr_reader :incident, :id, :action, :given, :params, :dry, :by, :started_at, :finished_at, :state, :steps, :error, :verdict, :fixes
+  attr_reader :incident, :alert, :id, :action, :given, :params, :dry, :by, :started_at, :finished_at, :state, :steps, :error, :verdict, :fixes
 
-  def initialize(action:, params:, dry: false, by: nil, incident: nil)
+  def initialize(action:, params:, dry: false, by: nil, incident: nil, alert: nil)
     @incident = incident
+    @alert = alert # Its name, for the log
     @id = SecureRandom.uuid
     @action = action
     # A key that was pasted stays in memory until the command ends, and is never shown or saved
@@ -54,9 +55,13 @@ class Command
     step = steps[index]
     step.state = "running"
     step.started_at = Time.current
-    yield
-    step.finished_at = Time.current
-    step.state = "done"
+    Events.with(step: step.label) do
+      Events.info("step.started", "Step #{index + 1} of #{steps.size}: #{step.label}")
+      yield
+      step.finished_at = Time.current
+      step.state = "done"
+      Events.info("step.done", "Done: #{[step.label, step.note].compact.join('. ')}", seconds: step.seconds)
+    end
   end
 
   # Saved at once, because Handrail can restart before the command ends

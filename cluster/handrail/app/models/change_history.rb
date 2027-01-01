@@ -24,7 +24,7 @@ class ChangeHistory
           Rails.cache.fetch("automation/v3/#{method}", expires_in: ttl, race_condition_ttl: 5) { ChangeSources.new.public_send(method) }
         end
       rescue Unavailable, ArgumentError, KeyError, TypeError => e
-        Rails.logger.warn("History #{label}: #{e.class}")
+        Events.warn("history.failed", "The history has no #{label}: #{e.class}: #{e.message}", error: e.class.name)
         label
       end
     end

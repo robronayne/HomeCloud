@@ -20,7 +20,8 @@ class FamilyController < ApplicationController
     else
       head :unprocessable_content
     end
-  rescue Unavailable, Actions::Base::Invalid, Commands::Busy
+  rescue Unavailable, Actions::Base::Invalid, Commands::Busy => error
+    Events.error("family.failed", "Somebody at home asked for help, and the message was not sent: #{error.message}", service: service&.fetch(:name), by: device)
     redirect_to family_path, alert: "That did not work. Please tell #{owner} in person."
   end
 

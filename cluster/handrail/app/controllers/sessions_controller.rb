@@ -14,6 +14,7 @@ class SessionsController < ApplicationController
     target = session[:return_to]
     reset_session
     session[:login] = Login.fingerprint
+    Events.info("login.done", "Signed in from #{device}", by: device)
     redirect_to target.to_s.start_with?("/") && !target.start_with?("//") ? target : root_path
   end
 
@@ -26,6 +27,7 @@ class SessionsController < ApplicationController
 
   def refuse(text, status)
     @refused = text
+    Events.warn("login.refused", "No sign-in from #{device}: #{text}", by: device)
     render :new, status:
   end
 end

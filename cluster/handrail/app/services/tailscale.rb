@@ -38,7 +38,7 @@ module Tailscale
   def token
     Rails.cache.fetch("tailscale/token", expires_in: 50.minutes) do
       HttpJson.form("#{Settings[:tailscale][:url]}/api/v2/oauth/token", { client_id: ENV["TAILSCALE_CLIENT_ID"], client_secret: ENV["TAILSCALE_CLIENT_SECRET"] },
-                    name: "Tailscale", proxy: Settings.url(:proxy), timeout: 12).fetch("access_token")
+                    name: "Tailscale", proxy: Settings.url(:proxy), timeout: 12, secret_answer: true).fetch("access_token")
     end
   end
 end

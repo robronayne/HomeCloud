@@ -106,6 +106,9 @@ config:
 # For the dates and times on the pages
 timeZone: America/Los_Angeles
 
+# debug also logs each command, question and page that worked. They are many while a page is open
+logLevel: info
+
 # The PostgreSQL Pi. Without it the pages and the buttons still work, and nothing is remembered
 database:
   host: postgres

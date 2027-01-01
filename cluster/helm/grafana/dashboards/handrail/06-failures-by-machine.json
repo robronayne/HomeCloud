@@ -1,0 +1,62 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "palette-classic"
+      },
+      "custom": {
+        "drawStyle": "bars",
+        "fillOpacity": 80,
+        "lineWidth": 0,
+        "barAlignment": 0,
+        "showPoints": "never",
+        "stacking": {
+          "mode": "normal",
+          "group": "A"
+        }
+      },
+      "decimals": 0,
+      "min": 0,
+      "unit": "short"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 12,
+    "y": 4
+  },
+  "id": 6,
+  "options": {
+    "legend": {
+      "calcs": [],
+      "displayMode": "list",
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "none"
+    }
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "sum by (machine) (count_over_time({service=\"handrail\", job=\"handrail\"} | json | drop __error__, __error_details__ | event=~\"(program|http|database)[.]failed|.*[.]crashed\" | machine!=\"\" [$__interval]))",
+      "queryType": "range",
+      "refId": "A",
+      "legendFormat": "{{`{{machine}}`}}"
+    }
+  ],
+  "title": "Failures by Machine",
+  "type": "timeseries",
+  "description": "Commands over SSH that did not work, and those that did not get there"
+}

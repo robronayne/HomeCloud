@@ -22,7 +22,15 @@ module Actions
     end
     StepDefinition = Data.define(:label, :work)
     Invalid = Class.new(StandardError)
-    Stop = Class.new(StandardError)
+    # "details" says what it waited for when the time was over, for the log
+    class Stop < StandardError
+      attr_reader :details
+
+      def initialize(message = nil, **details)
+        super(message)
+        @details = details
+      end
+    end
 
     class << self
       def key = name.demodulize.underscore
@@ -116,14 +124,14 @@ module Actions
     end
 
     def fix(key, **values) = Responses::Button.new(action: Actions.find!(key), params: values)
-    def stop!(text) = raise(Stop, text)
+    def stop!(text, **details) = raise(Stop.new(text, **details))
 
     def kubectl(*arguments, **options) = run("kubectl", *arguments, **options)
 
     def on_machine(name, request, **options) = run(*ssh(name, request), show: "ssh #{name} #{request}", **options)
 
     def answers?(machine)
-      on_machine(machine, "boot-id", quiet: true, timeout: 12).present?
+      Events.with(expected: true) { on_machine(machine, "boot-id", quiet: true, timeout: 12).present? }
     rescue Shell::Failed
       false
     end
@@ -153,10 +161,12 @@ module Actions
       @command.prompt(show) unless quiet
       return "" if dry
 
-      Shell.run(*argv, **options) do |line|
-        next if quiet
+      Events.with(quiet:) do
+        Shell.run(*argv, **options) do |line|
+          next if quiet
 
-        line.start_with?("\x1e") ? @command.prompt(line.delete_prefix("\x1e").strip) : @command.add(line)
+          line.start_with?("\x1e") ? @command.prompt(line.delete_prefix("\x1e").strip) : @command.add(line)
+        end
       end
     end
 
@@ -165,15 +175,23 @@ module Actions
       return if dry
 
       deadline = Database.monotonic + timeout
+      last = nil
       loop do
         result = begin
-          yield
+          # Each failure on the way is normal. Only a new one gets a line
+          Events.with(expected: true) { yield }
         rescue Unavailable, Shell::Failed => error
           note(error.message)
+          Events.info("step.waiting", "Not yet: #{error.message}", **error.details) if error.message != last&.message
+          last = error
           nil
         end
         return result if result
-        stop!("Timed out after #{(timeout / 60.0).ceil} minutes. #{what.upcase_first}") if Database.monotonic > deadline
+
+        if Database.monotonic > deadline
+          stop!("Timed out after #{(timeout / 60.0).ceil} minutes. #{what.upcase_first}", failed_at: "handrail", **last&.details.to_h,
+                reason: "timeout while waiting", last_problem: last&.message)
+        end
 
         sleep(every)
       end

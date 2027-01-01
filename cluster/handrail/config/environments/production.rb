@@ -1,3 +1,5 @@
+require_relative "../../lib/json_lines"
+
 Rails.application.configure do
   config.enable_reloading = false
   config.eager_load = true
@@ -8,10 +10,13 @@ Rails.application.configure do
   config.force_ssl = true
   config.ssl_options = { redirect: { exclude: ->(request) { Handrail::INTERNAL_PATHS.match?(request.path) } }, hsts: false }
 
-  # Fluent Bit sends these lines to Loki, which keeps them in Garage. The word at the start is the level
+  # Fluent Bit sends these lines to Loki, which keeps them in Garage. See app/services/events.rb
   config.logger = ActiveSupport::Logger.new($stdout).tap do |logger|
-    logger.formatter = ->(severity, _time, _program, message) { message.to_s.strip.empty? ? "" : "#{severity} #{message}\n" }
+    logger.formatter = JsonLines.new
   end
+  # request_log.rb writes one line for each instead
+  config.middleware.delete Rails::Rack::Logger
+  config.action_dispatch.log_rescued_responses = false
   config.log_level = ENV.fetch("LOG_LEVEL", "info")
   config.cache_store = :memory_store, { size: 8.megabytes }
   config.active_record.attributes_for_inspect = [:id]

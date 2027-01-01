@@ -8,7 +8,7 @@ module Checks
     rescue Unavailable => error
       Result.new(state: :unknown, label:, text: error.message)
     rescue StandardError => error
-      Rails.logger.error("The check #{self.class.name} failed: #{error.class}: #{error.message}")
+      Events.crash("check.crashed", "The check \"#{label}\" has an error", error, check_type: self.class.name.demodulize)
       Result.new(state: :unknown, label:, text: "The diagnostic check failed.")
     end
 

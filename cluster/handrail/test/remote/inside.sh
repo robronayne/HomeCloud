@@ -30,6 +30,13 @@ esac
 FAKE
   chmod 755 "/usr/local/bin/$command"
 done
+# What the machine writes down itself, which Fluent Bit sends to Loki
+cat > /usr/local/bin/logger << 'FAKE'
+#!/bin/bash
+echo "${@: -1}" >> /tmp/log
+FAKE
+chmod 755 /usr/local/bin/logger
+apt-get install -y -q --no-install-recommends jq > /dev/null 2>&1
 state() { printf 'ActiveState=%s\nResult=%s\nJob=%s\n' "$1" "$2" "${3:-}" > "$ANSWERS/show"; }
 state inactive success
 echo "all is fine" > "$ANSWERS/journal"
@@ -74,6 +81,10 @@ called() {
 called_nothing() {
   if [[ ! -s $CALLS ]]; then echo "ok      ... and ran nothing"; else echo "FAILED  it ran:"; cat "$CALLS"; FAILED=1; fi
 }
+# logs <what> <jq expression about the last line>
+logs() {
+  if tail -n 1 /tmp/log | jq -e "$2" > /dev/null; then echo "ok      logged: $1"; else echo "FAILED  logged: $1: $(tail -n 1 /tmp/log)"; FAILED=1; fi
+}
 no() { says "no: $1" "${3:-ERROR This key cannot do that}" "$2"; called_nothing; }
 
 # ------------------------------------------------------------------------------
@@ -88,6 +99,7 @@ says "restart" "restarting" restart
 called "systemd-run --quiet --collect --on-active=3 systemctl reboot"
 says "restart Kubernetes" "restarted k3s-agent" restart-kubernetes
 called "systemctl restart k3s-agent"
+logs "what worked" '.level == "info" and .request == "restart-kubernetes" and .exit == 0'
 says "health" "systemctl list-units --failed --plain --no-legend" health
 says "journal prompt" $'\036journalctl -u k3s-agent' "logs kubernetes"
 says "second disk prompt" $'\036journalctl -k' disk-log
@@ -95,6 +107,7 @@ says "the metrics service" "does not answer" exporter-state
 called "systemctl is-active node_exporter"
 says "restart only that" "restarted node_exporter" restart-exporter
 called "systemctl restart node_exporter"
+logs "no line for what only reads" '.request == "restart-exporter"'
 says "which start this is" "$(cat /proc/sys/kernel/random/boot_id)" boot-id
 says "check a disk" "started" "disk-check write"
 called "systemctl start --no-block homecloud-disk-check@write.service"
@@ -112,11 +125,19 @@ called "systemctl start --no-block homecloud-backup@photos.service"
 says "how it went" "ok" "backup-state photos"
 no "a backup that is not there" "backup other" "ERROR This machine has no backup named other"
 
+logs "why it was refused" '.level == "err" and .exit == 3 and .request == "backup other" and (.message | contains("no backup named other"))'
+# shellcheck disable=SC2016
+sed -i 's/^case "$name $1" in/if [[ "$name $1" == "systemctl restart" ]]; then echo "Job failed"; exit 5; fi\n&/' /usr/local/bin/systemctl
+says "a command that fails" "Job failed" restart-exporter
+logs "which line failed" '.exit == 5 and (.message | contains("systemctl restart node_exporter"))'
+
 no "a shell" ""
 no "another command" "id"
 no "a second command" "restart; id"
 no "a second line" $'restart\nid'
 no "a command in a command" "backup \$(id)"
+no "a quote" "backup \"x\\"
+logs "a quote" '.level == "err"'
 no "a file somewhere else" "backup ../../passwd"
 no "another check" "disk-check format"
 OPTIONS=(-tt)

@@ -3,6 +3,7 @@ class ApplicationController < ActionController::Base
 
   rescue_from Actions::Base::Invalid, Commands::Busy do |error|
     render "commands/refused", status: :unprocessable_content, locals: { reason: error.message }
+    Events.warn("command.refused", "Nothing was started: #{error.message}", action: params[:key], fingerprint: params[:fingerprint], by: device)
   end
   rescue_from ActiveRecord::RecordNotFound do
     render "shared/not_found", status: :not_found

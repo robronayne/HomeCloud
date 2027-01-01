@@ -13,12 +13,13 @@ module Database
     return fallback if @failed_at && monotonic - @failed_at < PAUSE
 
     result = yield
+    Events.info("database.back", "The database answers again") if @failed_at
     @failed_at = nil
     result
   rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid
     raise
   rescue *ERRORS => error
-    Rails.logger.warn("The database does not answer: #{error.class}: #{error.message.lines.first&.strip}")
+    Events.warn("database.failed", "The database does not answer: #{error.class}: #{error.message.lines.first&.strip}", failed_at: "database", error: error.class.name)
     @failed_at = monotonic
     fallback
   end

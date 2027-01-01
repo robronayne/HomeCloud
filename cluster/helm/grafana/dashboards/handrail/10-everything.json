@@ -1,0 +1,39 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 14,
+    "w": 24,
+    "x": 0,
+    "y": 41
+  },
+  "id": 10,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=\"handrail\", job=\"handrail\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{if .event}}[{{.event}}] {{end}}{{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`}}\"",
+      "queryType": "range",
+      "refId": "A",
+      "maxLines": 500
+    }
+  ],
+  "title": "Everything",
+  "type": "logs",
+  "description": "Also pages, sign-ins, snoozes and what the checks found"
+}

@@ -31,13 +31,13 @@ class Diagnosis
   # answer stays until the new one is there, but nothing is recommended because of it
   def refresh
     @lock.synchronize do
-      @entries.each_value do |entry|
+      @entries.each do |key, entry|
         next if entry.running || (entry.at && entry.at > entry.check.fresh.seconds.ago && !outdated?(entry))
 
         entry.running = true
         Thread.new do
           asked = Time.current
-          result = Rails.application.executor.wrap { entry.check.result }
+          result = Rails.application.executor.wrap { ask(key, entry) }
           @lock.synchronize { entry.result, entry.at, entry.asked, entry.running = result, Time.current, asked, false }
         end
       end
@@ -57,6 +57,20 @@ class Diagnosis
   def verdict = response.verdict(results)
 
   private
+
+  # A check that says the same again is not worth a line
+  def ask(key, entry)
+    alert = response.alert
+    Events.with(alert: alert&.name, fingerprint: alert&.fingerprint, check: key.to_s) do
+      started = Database.monotonic
+      entry.check.result.tap do |result|
+        next if entry.result && entry.result.state == result.state
+
+        Events.write(result.state == :unknown ? :warn : :info, "check.result", "#{result.label}: #{[result.state, result.text].compact.join(', ')}",
+                     state: result.state, before: entry.result&.state, seconds: Shell.seconds_since(started))
+      end
+    end
+  end
 
   # Asked before the last command for this incident ended
   def outdated?(entry) = entry.asked && changed && entry.asked < changed

@@ -23,6 +23,7 @@ pipeline:
         - _SYSTEMD_UNIT=postgres_exporter.service
         - _SYSTEMD_UNIT=homecloud-patch-run.service
         - _TRANSPORT=kernel
+        - SYSLOG_IDENTIFIER=homecloud-handrail
       systemd_filter_type: or
       db: /var/lib/fluent-bit/journal.db
       read_from_tail: true

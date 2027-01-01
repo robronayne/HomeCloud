@@ -34,7 +34,7 @@ Every line gets these, so you can search by them:
 | Label | Example |
 |---|---|
 | `service` | `vaultwarden`, `k3s`, `ssh`, `postgresql` |
-| `job` | The container, or `access` for Traefik's log of web requests |
+| `job` | The container, `access` for Traefik's log of web requests, or `host` for what [Handrail](../../handrail/README.md#logs) did on a Pi or the VM |
 | `level` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `UNKNOWN` if the line has none |
 | `node` | `worker1`, or `vm` for the WSL VM |
 | `namespace` | `vault`. Pods only |

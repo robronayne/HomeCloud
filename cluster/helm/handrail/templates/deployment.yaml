@@ -54,6 +54,8 @@ spec:
               value: /config/handrail.yml
             - name: TZ_NAME
               value: {{ .Values.timeZone | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
             - name: NODE_NAME
               valueFrom:
                 fieldRef:

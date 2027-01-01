@@ -6,7 +6,7 @@ Grafana monitoring dashboards for the Raspberry Pi Kubernetes cluster.
 
 This chart deploys Grafana with:
 - Pre-configured Prometheus and Loki datasources
-- Eight custom dashboards
+- Nine custom dashboards
 - Access at https://grafana.homecloud.internal
 - Persistent storage for dashboard configurations
 
@@ -77,7 +77,7 @@ config:
 
 ### Dashboards
 
-Eight dashboards are included:
+Nine dashboards are included:
 
 1. **Raspberry Pi - Machine Metrics**
    - CPU temperature
@@ -166,11 +166,12 @@ kubectl get svc -n monitoring
 
 1. Access Grafana UI
 2. Navigate to Dashboards
-3. You should see eight dashboards:
+3. You should see nine dashboards:
    - Raspberry Pi - Machine Metrics
    - Kubernetes - Cluster Metrics
    - PostgreSQL - Database Metrics
    - Services - Logs
+   - Services - Handrail
    - Services - Health
    - Network - Traffic
    - VM - Health

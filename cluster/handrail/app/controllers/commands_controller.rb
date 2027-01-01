@@ -16,7 +16,7 @@ class CommandsController < ApplicationController
     if option.params.any? { |name, value| values[name].to_s != value.to_s }
       raise Actions::Base::Invalid, "The target changed. Review the incident again."
     end
-    @command = Commands.start(action, values.merge(option.params), by: device, incident: [alert.fingerprint, alert.starts_at])
+    @command = Commands.start(action, values.merge(option.params), by: device, incident: [alert.fingerprint, alert.starts_at], alert: alert.name)
     render :show
   rescue Unavailable => error
     raise Actions::Base::Invalid, "#{error.message}, so nothing was started"

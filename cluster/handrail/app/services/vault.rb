@@ -16,7 +16,7 @@ module Vault
   end
 
   def store(item, password:, username: nil)
-    raise Unavailable, "Secure vault writer unavailable" unless writer_configured? && items.key?(item)
-    HttpJson.post("#{writer_url}/items/#{ERB::Util.url_encode(item)}", { username:, password: }.compact, name: "Vaultwarden writer", timeout: 60, ca_file: ENV["HANDRAIL_VAULT_CA_FILE"])
+    raise Unavailable.new("Secure vault writer unavailable", failed_at: "handrail", reason: "not set up") unless writer_configured? && items.key?(item)
+    HttpJson.post("#{writer_url}/items/#{ERB::Util.url_encode(item)}", { username:, password: }.compact, name: "Vaultwarden writer", timeout: 60, secret_answer: true, ca_file: ENV["HANDRAIL_VAULT_CA_FILE"])
   end
 end

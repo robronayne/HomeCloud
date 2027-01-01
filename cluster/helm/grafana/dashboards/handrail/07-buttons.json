@@ -1,0 +1,39 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 10,
+    "w": 24,
+    "x": 0,
+    "y": 11
+  },
+  "id": 7,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=\"handrail\", job=\"handrail\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | event=~\"(command|step)[.].*\" | line_format \"{{`{{.level}} {{.message}}{{if .failed_at}} | failed at: {{.failed_at}}{{end}}{{if .machine}} | machine: {{.machine}}{{end}}{{if .ran}} | ran: {{.ran}}{{end}}{{if .step}} | step: {{.step}}{{end}}{{if .check}} | check: {{.check}}{{end}}{{if .command}} | command: {{.command}}{{end}}`}}\"",
+      "queryType": "range",
+      "refId": "A",
+      "maxLines": 500
+    }
+  ],
+  "title": "Buttons, Step by Step",
+  "type": "logs",
+  "description": "Who pressed what, each step, and how it ended. Put the ID of a command in Search to see only that one"
+}
