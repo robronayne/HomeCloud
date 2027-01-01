@@ -124,11 +124,21 @@ run() {
 # ------------------------------------------------------------------------------
 # What the key of the workflow may ask for
 # ------------------------------------------------------------------------------
+# Only if systemd says so. While systemd itself is being updated, systemctl fails for a few seconds
+# without an answer, and that does not mean that the patching has stopped
+stopped() {
+  # Not with =~, which would replace the BASH_REMATCH that "request" still needs
+  case $(systemctl is-active "$UNIT" 2> /dev/null || true) in
+    inactive | failed) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 request() {
   local text=$1
   if [[ $text =~ ^start\ (all|k3s)\ ($VERSION)$ ]]; then
     mkdir -p "$STATE"
-    if systemctl is-active --quiet "$UNIT"; then fail "This Pi is being patched already"; fi
+    if ! stopped; then fail "This Pi is being patched already"; fi
     echo running > "$STATE/result"
     systemd-run --quiet --collect --unit "$UNIT" /usr/local/sbin/homecloud-patch run "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
     echo started
@@ -136,7 +146,7 @@ request() {
     local result
     result=$(cat "$STATE/result" 2> /dev/null || echo none)
     # A power cut in the middle leaves "running" behind
-    if [[ $result == running ]] && ! systemctl is-active --quiet "$UNIT"; then
+    if [[ $result == running ]] && stopped; then
       result=$(cat "$STATE/result")
       if [[ $result == running ]]; then result=failed; fi
     fi

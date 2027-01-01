@@ -16,6 +16,8 @@ const (
 	// What sync.js used before there was an operator. These are taken over once something wants
 	// them, which keeps their history, and are never deleted before that.
 	oldMark = "Managed by Helm"
+	// Marks what this paused, and so may resume. Something that was paused by hand stays paused
+	pausedMark = mark + ", which paused it during maintenance"
 )
 
 // Monitor has settings by the names Uptime Kuma uses.
@@ -26,7 +28,9 @@ type Check struct {
 	Name  string
 	Group string
 	// Send Uptime Kuma's own alert when it is down
-	Alert   bool
+	Alert bool
+	// Do not check it for now
+	Paused  bool
 	Monitor Monitor
 }
 
@@ -191,11 +195,11 @@ func (s *session) saveChecks(ctx context.Context, options Options, checks []Chec
 	var problems []error
 	for _, check := range checks {
 		if _, exists := groups[check.Group]; !exists {
-			id, err := s.save(ctx, check.Group, options.Defaults, Monitor{"type": "group"})
+			group, err := s.save(ctx, check.Group, options.Defaults, Monitor{"type": "group"})
 			if err != nil {
 				return err
 			}
-			groups[check.Group] = id
+			groups[check.Group] = group["id"]
 			keep[check.Group] = true
 		}
 		// Even if saving fails, or a mistake would delete its history
@@ -205,14 +209,18 @@ func (s *session) saveChecks(ctx context.Context, options Options, checks []Chec
 			wanted["notificationIDList"] = map[string]bool{alert: true}
 		}
 		maps.Copy(wanted, check.Monitor)
-		if _, err := s.save(ctx, check.Name, options.Defaults, wanted); err != nil {
+		monitor, err := s.save(ctx, check.Name, options.Defaults, wanted)
+		if err == nil {
+			err = s.pause(ctx, monitor, check.Paused)
+		}
+		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", check.Name, err))
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.monitors)) {
 		old := s.monitors[id]
 		name, _ := old["name"].(string)
-		if old["description"] != mark || keep[name] {
+		if old["description"] != mark && old["description"] != pausedMark || keep[name] {
 			continue
 		}
 		if _, err := s.call(ctx, "deleteMonitor", old["id"], false); err != nil {
@@ -224,8 +232,47 @@ func (s *session) saveChecks(ctx context.Context, options Options, checks []Chec
 	return errors.Join(problems...)
 }
 
-// save adds or changes one monitor, and returns its number.
-func (s *session) save(ctx context.Context, name string, defaults, settings Monitor) (any, error) {
+// pause stops or resumes one monitor. Uptime Kuma only sends an alert when something goes down, so
+// without its alert but still checked, something that stays down would never be reported. After a
+// pause it compares with the last result from before.
+func (s *session) pause(ctx context.Context, monitor Monitor, paused bool) error {
+	name, _ := monitor["name"].(string)
+	ours := monitor["description"] == pausedMark
+	// A new one has no "active" yet, and runs
+	active, known := monitor["active"].(bool)
+	describe := func(description string) error {
+		changed := maps.Clone(monitor)
+		// It runs both before a pause and after resuming
+		changed["description"], changed["active"] = description, true
+		_, err := s.call(ctx, "editMonitor", changed)
+		return err
+	}
+	switch {
+	case paused && (active || !known):
+		// Marked first and unmarked last, so that it is never left paused without a mark
+		if !ours {
+			if err := describe(pausedMark); err != nil {
+				return err
+			}
+		}
+		if _, err := s.call(ctx, "pauseMonitor", monitor["id"]); err != nil {
+			return err
+		}
+		s.log("Paused " + name)
+	case !paused && ours:
+		if _, err := s.call(ctx, "resumeMonitor", monitor["id"]); err != nil {
+			return err
+		}
+		if err := describe(mark); err != nil {
+			return err
+		}
+		s.log("Resumed " + name)
+	}
+	return nil
+}
+
+// save adds or changes one monitor, and returns it.
+func (s *session) save(ctx context.Context, name string, defaults, settings Monitor) (Monitor, error) {
 	wanted := Monitor{"type": "http"}
 	maps.Copy(wanted, defaults)
 	maps.Copy(wanted, settings)
@@ -233,11 +280,14 @@ func (s *session) save(ctx context.Context, name string, defaults, settings Moni
 	wanted["description"] = mark
 
 	for _, current := range s.monitors {
-		if current["name"] != name || (current["description"] != mark && current["description"] != oldMark) {
+		if current["name"] != name || (current["description"] != mark && current["description"] != pausedMark && current["description"] != oldMark) {
 			continue
 		}
+		if current["description"] == pausedMark {
+			wanted["description"] = pausedMark
+		}
 		if includes(current, wanted) {
-			return current["id"], nil
+			return current, nil
 		}
 		changed := maps.Clone(current)
 		maps.Copy(changed, wanted)
@@ -245,7 +295,7 @@ func (s *session) save(ctx context.Context, name string, defaults, settings Moni
 			return nil, err
 		}
 		s.log("Updated " + name)
-		return current["id"], nil
+		return changed, nil
 	}
 
 	added := required()
@@ -261,7 +311,8 @@ func (s *session) save(ctx context.Context, name string, defaults, settings Moni
 		return nil, err
 	}
 	s.log("Added " + name)
-	return reply.MonitorID, nil
+	added["id"] = reply.MonitorID
+	return added, nil
 }
 
 // includes tells whether current already has every wanted setting.

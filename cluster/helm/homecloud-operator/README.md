@@ -80,6 +80,7 @@ END
 
 - **Silenced**: that Pi being down, Kubernetes on it being down, and Falco's alert about changed startup files. Everything else still reaches you
 - **Paused**: the scheduled scrapers and Flux's image updates, unless you set `keepWorkflows` or `keepImageUpdates`. What you paused yourself stays paused
+- **Not checked**: Prometheus, if its volume is on one of these Pis. Uptime Kuma sends that alert itself, so a silence does not stop it. The same goes for every service with `alert: true` in its `check`. If it is still down when the window ends, you get the alert a few minutes later
 - **Your phone** says when it starts and ends
 
 It ends by itself. To end it early, delete it: `kubectl delete maintenancewindow worker1-ssd`. To plan one, add `start: "2027-01-03T03:00:00-08:00"`.

@@ -122,7 +122,7 @@ func manager(ctx context.Context, args []string) error {
 		SetupWithManager(ctrl.Manager) error
 	}{
 		&controller.HomeServiceReconciler{Shared: shared},
-		&controller.HouseReconciler{Shared: shared},
+		&controller.HouseReconciler{Shared: shared, Now: time.Now},
 		&controller.ExpiringCredentialReconciler{Shared: shared, Now: time.Now, Exec: exec, HomeAddress: controller.FindHomeAddress(settings.HomeAddressURLs)},
 		&controller.MaintenanceWindowReconciler{Shared: shared, Now: time.Now},
 		&controller.VolumeBudgetReconciler{Shared: shared, Now: time.Now, Measure: controller.AskAgents(shared)},
