@@ -1,4 +1,5 @@
 name: Build the Handrail Image
+# Tests the app on main first, also when only something changed that it works with, such as an alert.
 # The tag is the appVersion of its Helm chart. A version that exists is never replaced, so the
 # Pis always run what the chart says.
 on:
@@ -7,7 +8,17 @@ on:
       - main
     paths:
       - 'cluster/handrail/**'
-      - 'cluster/helm/handrail/Chart.yaml'
+      - 'cluster/helm/handrail/**'
+      - 'cluster/ansible/roles/handrail/**'
+      - 'vm/ansible/roles/handrail/**'
+      - 'cluster/postgres/**/*handrail*'
+      - 'cluster/postgres/databases/handrail/**'
+      - 'cluster/helm/cluster-secrets/values.yaml'   # The chores with a date
+      - 'cluster/helm/prometheus/files/alerts.yaml'
+      - 'cluster/helm/loki/files/rules.yaml'
+      - 'cluster/helm/homecloud-operator/crds/**'
+      - 'qa/**'
+      - '.github/workflows/test-handrail.yml'
       - '.github/workflows/docker-build-handrail.yml'
   workflow_dispatch:   # Allow manual trigger
 

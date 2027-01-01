@@ -191,7 +191,7 @@ export RUBY_IMAGE=mirror.gcr.io/library/ruby:3.4.13-slim-trixie POSTGRES_IMAGE=m
 export DEBIAN_IMAGE=mirror.gcr.io/library/debian:trixie-slim K3S_IMAGE=mirror.gcr.io/rancher/k3s:v1.37.4-k3s1
 ```
 
-**On GitHub**, [`test-handrail.yml`](../../.github/workflows/test-handrail.yml) runs every suite on each push that changes the app, its chart, its access to the machines, its tables, the chores with a date or an alert. On `main`, [no image is built](../../.github/workflows/docker-build-handrail.yml) unless all of them pass.
+**On GitHub**, [`test-handrail.yml`](../../.github/workflows/test-handrail.yml) runs every suite on each pull request to `main` that changes the app, its chart, its access to the machines, its tables, the chores with a date or an alert. After the merge they [run again on `main`](../../.github/workflows/docker-build-handrail.yml), and no image is built unless all of them pass.
 
 **From the alert to the recovery**, the [simulation](sim/README.md) causes every alert in a small simulated HomeCloud, and walks through Handrail as a person would:
 

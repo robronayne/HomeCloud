@@ -1,10 +1,10 @@
 name: Test Handrail
-# Every test of the app, each time something changes that it is made of or works with. A push to any
-# branch starts it, so a pull request shows the result too. On main, docker-build-handrail.yml runs
-# it, and builds no image unless all of it passes.
+# Every test of the app, each time something changes that it is made of or works with. On a pull
+# request it tests the change together with main. On main, docker-build-handrail.yml runs it, and
+# builds no image unless all of it passes. Both have the same paths.
 on:
-  push:
-    branches-ignore:
+  pull_request:
+    branches:
       - main
     paths:
       - 'cluster/handrail/**'
@@ -19,6 +19,7 @@ on:
       - 'cluster/helm/homecloud-operator/crds/**'
       - 'qa/**'
       - '.github/workflows/test-handrail.yml'
+      - '.github/workflows/docker-build-handrail.yml'
   workflow_call:
   workflow_dispatch:   # Allow manual trigger
 
