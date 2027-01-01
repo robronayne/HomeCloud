@@ -1,0 +1,5 @@
+---
+# The public keys that may log in as "mobile", one for each phone. To shut a phone out, remove its
+# key and run deploy_mobile_user.yaml again.
+mobile_user_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBn+ib9pw6uz7XuGPUv3UBHhnnutyR00oo5VharLXt1B iphone

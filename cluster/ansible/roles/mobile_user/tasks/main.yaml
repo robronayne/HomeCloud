@@ -1,0 +1,43 @@
+---
+# A login for kubectl on a phone, without the welcome message of the other users, which is too wide
+- name: Create the user
+  user:
+    name: mobile
+    shell: /bin/bash
+    create_home: true
+    password: '*'  # No password works, only the keys
+
+- name: Allow the phones, and nothing else
+  authorized_key:
+    user: mobile
+    key: "{{ mobile_user_keys | join('\n') }}"
+    exclusive: true
+
+# Whoever can use kubectl as the admin controls the cluster, and through it the Pi. This keeps
+# mistakes small, it does not hold back a thief.
+- name: Let it run kubectl as root
+  copy:
+    dest: /etc/sudoers.d/homecloud-mobile
+    content: |
+      # Managed by Ansible
+      mobile ALL=(root) NOPASSWD: /usr/local/bin/kubectl
+    owner: root
+    group: root
+    mode: '0440'
+    validate: visudo -cf %s
+
+- name: Turn off the wide welcome message
+  copy:
+    dest: /home/mobile/.hushlogin
+    content: ""
+    owner: mobile
+    group: mobile
+    mode: '0644'
+
+- name: Set up kubectl without typing sudo, and a logo that fits a phone
+  copy:
+    src: bash_aliases
+    dest: /home/mobile/.bash_aliases
+    owner: mobile
+    group: mobile
+    mode: '0644'
