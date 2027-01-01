@@ -108,7 +108,7 @@ config:
 
 ### Alerts
 
-Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). They cover the Pis, disks, certificates, security, and the backups of the [WSL VM](../../../vm/photos/README.md#watching-the-backups) and [Vaultwarden](../vaultwarden/README.md#backups). The rules are in [`files/alerts.yaml`](./files/alerts.yaml).
+Alertmanager, in this chart, sends alerts to your phone through [ntfy](../ntfy/README.md). They cover the Pis, disks, certificates, security, and the backups of the [WSL VM](../../../vm/photos/README.md#watching-the-backups) and [Vaultwarden](../vaultwarden/README.md#backups). The rules are in [`files/alerts.yaml`](./files/alerts.yaml). It also sends each alert to [Handrail](../../handrail/README.md), which keeps the history.
 
 Reminders about passwords and keys that expire, and alerts about full volumes and the VPN lockdown, come from [homecloud-operator](../homecloud-operator/README.md).
 

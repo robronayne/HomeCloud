@@ -20,11 +20,13 @@ groups:
             {service="kernel"}
               |~ `I/O error,? (on )?dev(ice)? (mmcblk|sd)|EXT4-fs (error|\(.*\): (Remounting|failed))|JBD2: .*[Ee]rror|mmc[0-9]+: .*(error|[Tt]imeout)|USB disconnect`
             [15m])) > 0
+        # Not P1: the disk still works. Once it does not, DiskReadOnly or DiskTestFailed say so
         labels:
-          severity: critical
+          severity: warning
+          priority: P2
         annotations:
-          title: "A disk of {{ $labels.node }} gives errors"
-          message: "Linux logged {{ $value }} of them in 15 minutes. Open the Logs dashboard in Grafana and choose the service kernel. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          title: "Disk errors logged on {{ $labels.node }}"
+          message: "Linux logged {{ $value }} of them in 15 minutes. Open the Logs dashboard in Grafana and choose the service kernel. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "No new disk errors on {{ $labels.node }}"
 
   - name: logins
@@ -56,5 +58,5 @@ groups:
           severity: warning
         annotations:
           title: "{{ $value }} wrong passwords on {{ $labels.page }}"
-          message: "In 10 minutes, from {{ $labels.ip }}. If that was not you, find that address and remove the device: https://login.tailscale.com/admin/machines Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/failed-logins.md"
+          message: "In 10 minutes, from {{ $labels.ip }}. If that was not you, find that address and remove the device: https://login.tailscale.com/admin/machines"
           resolved: "No more wrong passwords on {{ $labels.page }} from {{ $labels.ip }}"

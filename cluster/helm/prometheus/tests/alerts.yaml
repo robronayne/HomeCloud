@@ -40,7 +40,7 @@ tests:
           - exp_labels: {severity: critical, node: worker2, instance: "worker2:9100", mountpoint: /}
             exp_annotations:
               title: worker2 can no longer write to /
-              message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+              message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
               resolved: worker2 can write to / again
       - eval_time: 5m
         alertname: DiskTestFailed
@@ -48,7 +48,7 @@ tests:
           - exp_labels: {severity: critical, node: worker3, instance: "worker3:9100", mount: /}
             exp_annotations:
               title: / on worker3 is failing
-              message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+              message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
               resolved: / on worker3 passes its test again
 
   - name: errors, damage, and a drive that is gone
@@ -60,6 +60,20 @@ tests:
       - {series: 'homecloud_disk_smart_healthy{instance="master:9100", disk="sda"}', values: '0x10'}
       - {series: 'homecloud_disk_damaged_files{instance="worker3:9100", kind="databases"}', values: '2x10'}
       - {series: 'homecloud_disk_mounted{instance="master:9100", mount="/mnt/ssd"}', values: '0x10'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DiskErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, node: master, instance: "master:9100", mount: /, what: errors in the file system on /}
+            exp_annotations:
+              title: master has errors in the file system on /
+              message: "3 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
+              resolved: The disk of master has no errors any more
+          - exp_labels: {severity: warning, node: master, instance: "master:9100", disk: mmcblk0, what: spots on mmcblk0 that cannot be read}
+            exp_annotations:
+              title: master has spots on mmcblk0 that cannot be read
+              message: "7 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
+              resolved: The disk of master has no errors any more
     promql_expr_test:
       - expr: count by (alertname, node) (ALERTS{alertstate="firing"})
         eval_time: 5m
@@ -166,3 +180,52 @@ tests:
         exp_samples:
           - {labels: '{alertname="PatchLate", node="vm"}', value: 1}
           - {labels: '{alertname="RestoreTestLate", test="Immich"}', value: 1}
+
+  - name: Handrail loses its database for an hour
+    interval: 1m
+    input_series:
+      - {series: 'handrail_database_up{job="handrail"}', values: '1x60 0x60 1x180'}
+      - {series: 'up{job="handrail"}', values: '1x300'}
+    alert_rule_test:
+      - {eval_time: 80m, alertname: HandrailNoDatabase, exp_alerts: []}
+      - eval_time: 100m
+        alertname: HandrailNoDatabase
+        exp_alerts:
+          - exp_labels: {severity: warning, job: handrail}
+            exp_annotations:
+              title: Handrail cannot reach its database
+              message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
+              resolved: Handrail reaches its database again
+      - {eval_time: 200m, alertname: HandrailDown, exp_alerts: []}
+
+  - name: Handrail has no database because the postgres Pi is down, which is one alert and not two
+    interval: 1m
+    input_series:
+      - {series: 'handrail_database_up{job="handrail"}', values: '1x10 0x120'}
+      - {series: 'up{job="raspberry-pi-nodes", instance="postgres:9100"}', values: '1x10 0x60 1x60'}
+      - {series: 'up{job="raspberry-pi-nodes", instance="master:9100"}', values: '1x130'}
+    alert_rule_test:
+      - {eval_time: 65m, alertname: HandrailNoDatabase, exp_alerts: []}
+      # The Pi is back, but the database is not
+      - eval_time: 110m
+        alertname: HandrailNoDatabase
+        exp_alerts:
+          - exp_labels: {severity: warning, job: handrail}
+            exp_annotations:
+              title: Handrail cannot reach its database
+              message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
+              resolved: Handrail reaches its database again
+
+  - name: Handrail is gone
+    interval: 1m
+    input_series:
+      - {series: 'up{job="handrail"}', values: '1x30 0x60'}
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: HandrailDown
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              title: Handrail is down
+              message: "The alerts still arrive, but without its checks and buttons. Run: kubectl describe pod -n monitoring -l app.kubernetes.io/name=handrail"
+              resolved: Handrail is back

@@ -24,8 +24,15 @@ data:
         - matchers: ['alertname="Watchdog"']
           receiver: nobody
         {{- end }}
+        {{- if .Values.alertmanager.handrail.url }}
+        # "continue", so that the two after it still send it to your phone
+        - receiver: handrail
+          continue: true
+        {{- end }}
         - matchers: ['severity="critical"']
+          receiver: phone
           repeat_interval: 1h
+        - receiver: phone
     receivers:
       {{- if .Values.alertmanager.heartbeatUrl }}
       - name: heartbeat
@@ -34,6 +41,14 @@ data:
             send_resolved: false
       {{- else }}
       - name: nobody
+      {{- end }}
+      {{- if .Values.alertmanager.handrail.url }}
+      - name: handrail
+        webhook_configs:
+          - url: {{ .Values.alertmanager.handrail.url }}
+            http_config:
+              authorization:
+                credentials_file: /etc/handrail/token
       {{- end }}
       - name: phone
         webhook_configs:

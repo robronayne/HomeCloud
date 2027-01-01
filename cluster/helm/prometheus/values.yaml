@@ -262,6 +262,13 @@ config:
       honorLabels: true
       keepMetrics: homecloud_.*
 
+    # Whether its database answers, and which buttons were pressed
+    - jobName: handrail
+      namespace: monitoring
+      podLabel: app.kubernetes.io/name=handrail
+      port: 3000
+      keepMetrics: handrail_.*
+
 # ==============================================================================
 # ALERTS
 # ==============================================================================
@@ -271,13 +278,19 @@ alertmanager:
     repository: prom/alertmanager
     tag: v0.35.1 # Flux uses the version in flux/releases/releases.yaml
     pullPolicy: IfNotPresent
-  # The topic, and the template in the ntfy chart that writes the message
-  ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud
+  # The topic, the template in the ntfy chart that writes the message, and what opens when you tap it
+  ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud&click=https://handrail.homecloud.internal
   # Created by the ntfy chart
   tokenSecretName: ntfy-login
   # The VM sends a message when this sign of life stops, since the cluster cannot. See "Heartbeat"
   # in ../../../vm/README.md. Empty turns it off
   heartbeatUrl: http://vm.networking.svc.cluster.local:9095/heartbeat
+  # Handrail keeps the history of the alerts. Your phone does not wait for it. An empty url turns
+  # it off
+  handrail:
+    url: http://handrail.monitoring.svc.cluster.local/hooks/alertmanager
+    # Created by the handrail chart
+    tokenSecretName: handrail-internal
   resources:
     limits:
       cpu: "100m"
