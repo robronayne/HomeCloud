@@ -1,0 +1,4 @@
+# The scrapers fill a dashboard, and their image is private
+workflows:
+  hourly:
+    enabled: false

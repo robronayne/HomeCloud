@@ -1,0 +1,40 @@
+# The VM of the simulation. The settings are the real ones of vm/ansible, but for these.
+# They belong to the machine and not to the group, since they would lose from group_vars/all.yaml otherwise
+wsl:
+  hosts:
+    vm:
+      ansible_host: 192.168.77.20
+      ansible_user: homecloud
+      ansible_ssh_private_key_file: /login/key
+      ansible_python_interpreter: /usr/bin/python3
+      # Headscale. The role puts this in its command as it is. The key has the tag already, and unlike Tailscale,
+      # Headscale refuses a device that also asks for it
+      tailscale_authkey: "{{ lookup('file', '/login/internet/tailscale-vm') }} --login-server=http://login.sim:8080"
+      tailscale_tags: []
+      dns_upstream: [192.168.77.7]
+      # It would copy the code from GitHub, and start the real apps
+      updates_enabled: false
+      # The same containers, with next to nothing in them. Only Gluetun is the real one
+      stacks:
+        - name: movies
+          compose: /inventory-vm/stacks/movies.yaml
+          env_file: /login/vm/movies.env
+          env_secrets: [WIREGUARD_PRIVATE_KEY]
+          env: {CONFIG_DIR: "{{ config_root }}/movies", MEDIA_DIR: "{{ media_root }}"}
+          dirs: [gluetun]
+        - name: photos
+          compose: /inventory-vm/stacks/photos.yaml
+          env_file: /login/vm/photos.env
+          env_secrets: [DB_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+          env: {CONFIG_DIR: "{{ config_root }}/photos", MEDIA_DIR: "{{ media_root }}", METRICS_DIR: "{{ metrics_dir }}"}
+          dirs: [db-backup]
+        - name: actual
+          compose: /inventory-vm/stacks/actual.yaml
+          env: {CONFIG_DIR: "{{ config_root }}/actual"}
+          dirs: [data]
+        - name: papra
+          compose: /inventory-vm/stacks/papra.yaml
+          env_file: /login/vm/papra.env
+          env_secrets: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+          env: {CONFIG_DIR: "{{ config_root }}/papra", METRICS_DIR: "{{ metrics_dir }}"}
+          dirs: [data, backup]

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Turns parts of the internet off and on, or shows what the websites received. Used by "bin/qa internet"
+set -euo pipefail
+house=$(ip -4 -o address show | awk '$4 ~ /^10\.77\.0\./ {print $2}')
+case "${1:-show} ${2:-}" in
+  "vpn off") ip link set wg0 down ;;
+  "vpn on") ip link set wg0 up ;;
+  "aws off") touch /tmp/aws-refuses ;;
+  "aws on") if [[ -f /tmp/aws-refuses ]]; then unlink /tmp/aws-refuses; fi ;;
+  # Names, Tailscale, the VPN and the websites. Machines cannot find anything without names
+  "home off") iptables -C INPUT -i "$house" -j DROP 2> /dev/null || iptables -I INPUT -i "$house" -j DROP ;;
+  "home on") iptables -D INPUT -i "$house" -j DROP 2> /dev/null || true ;;
+  "show ")
+    echo "Messages to ntfy.sh:"; curl -s http://127.0.0.1/sim/messages | jq -r '.[] | if .title == null and .body == "" then "  (the ntfy of the cluster wakes iPhones for an alert)" else "  \(.title): \(.body)" end'
+    echo "Backups at AWS:"; curl -s http://127.0.0.1/sim/backups | jq -r 'to_entries[] | "  \(.key)  \(.value.bytes) bytes, \(.value.at | todate)"'
+    exit ;;
+  *) echo "vpn, aws or home, then off or on. Or show" >&2; exit 1 ;;
+esac
+echo "$1 is $2"

@@ -127,6 +127,8 @@ spec:
               value: {{ .Values.heartbeatUrl | quote }}
             - name: BACKUPS
               value: {{ join "\n" .Values.backups | quote }}
+            - name: GUARDS
+              value: {{ join " " .Values.guards | quote }}
             - name: MACHINES
               value: {{ join " " $machines | quote }}
             - name: WINDOW_DURATION

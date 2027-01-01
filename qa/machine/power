@@ -1,0 +1,139 @@
+#!/bin/bash
+# The plug of a machine. Runs its Linux in namespaces of its own, so that it can restart, turn itself off, and
+# lose its power, while the container stays. From outside:
+#
+#   docker exec <machine> /sim/power off     pulls the plug
+#   docker exec <machine> /sim/power on      puts it back
+#   docker exec <machine> /sim/power state   on or off
+#   docker exec <machine> /sim/power disk out|in|broken    pulls its drive out, puts it back, or damages the middle of it
+#   docker exec <machine> /sim/power enter <command>   runs something inside, as root
+set -euo pipefail
+STATE=/sim/state
+init() { cat "$STATE/init" 2> /dev/null; }
+
+# The drive is a file, behind a layer of Linux that can be told to answer with errors. /drives/sda is the drive as
+# the machine sees it. It is not in /dev, since systemd waits there for hardware that a container does not have
+IMAGE=/disk/drive.img DRIVE=sim-$(cat /etc/hostname)
+table() {  # in, out or broken
+  local loop size
+  read -r loop size < "$STATE/loop"
+  case $1 in
+    in) echo "0 $size linear $loop 0" ;;
+    out) echo "0 $size error" ;;
+    broken) printf '%s\n' "0 $((size / 4)) linear $loop 0" "$((size / 4)) $((size / 2)) error" "$((size * 3 / 4)) $((size - size * 3 / 4)) linear $loop $((size * 3 / 4))" ;;
+  esac
+}
+node() {
+  rm -f /drives/sda
+  if [[ $1 != out ]]; then mkdir -p /drives; mknod /drives/sda b $(dmsetup info -c --noheadings --separator ' ' -o major,minor "$DRIVE"); fi
+}
+detach() {
+  local old
+  old=$(dmsetup deps -o blkdevname "$DRIVE" 2> /dev/null | sed -nE 's/.*\((loop[0-9]+)\).*/\1/p') || true
+  dmsetup remove --force --noudevsync "$DRIVE" 2> /dev/null || true
+  if [[ -n $old ]]; then losetup -d "/dev/$old" 2> /dev/null || true; fi
+}
+attach() {
+  local loop
+  [[ -f $IMAGE ]] || return 0
+  detach
+  for i in $(seq 0 63); do [[ -e /dev/loop$i ]] || mknod "/dev/loop$i" b 7 "$i"; done
+  loop=$(losetup --find --show "$IMAGE")
+  echo "$loop $(blockdev --getsz "$loop")" > "$STATE/loop"
+  [[ -s $STATE/disk ]] || echo in > "$STATE/disk"
+  table "$(cat "$STATE/disk")" | dmsetup create --noudevsync --noudevrules "$DRIVE"
+  node "$(cat "$STATE/disk")"
+}
+
+case ${1:-run} in
+  disk)
+    [[ -s $STATE/loop ]] || { echo "This machine has no drive" >&2; exit 1; }
+    if [[ -z ${2:-} ]]; then cat "$STATE/disk"; exit; fi
+    [[ $2 =~ ^(in|out|broken)$ ]] || { echo "in, out or broken?" >&2; exit 1; }
+    echo "$2" > "$STATE/disk"
+    dmsetup suspend --noflush --nolockfs --noudevsync "$DRIVE"
+    table "$2" | dmsetup load "$DRIVE"
+    dmsetup resume --noudevsync "$DRIVE"
+    node "$2"
+    exit ;;
+  off) echo off > "$STATE/plug"; kill -KILL "$(init)" 2> /dev/null || true; exit ;;
+  on) echo on > "$STATE/plug"; exit ;;
+  state) if [[ -n $(init) && -d /proc/$(init) ]]; then echo on; else echo off; fi; exit ;;
+  enter) shift; exec nsenter -t "$(init)" -m -u -i -p -C -- "$@" ;;
+esac
+
+# The disks of the computer that runs Docker are visible in a privileged container. Nothing here may ever see them
+find /dev -maxdepth 1 -type b ! -name 'loop*' -delete
+rm -rf /dev/disk /dev/mapper; mkdir /dev/mapper; mknod /dev/mapper/control c 10 236
+mkdir -p "$STATE"
+echo on > "$STATE/plug"
+/sim/prepare
+
+# This script stays outside the part of the tree that the machine manages
+CG=/sys/fs/cgroup
+mkdir -p $CG/plug $CG/machine
+for pid in $(cat $CG/cgroup.procs); do echo "$pid" > $CG/plug/cgroup.procs 2> /dev/null || true; done
+for controller in $(cat $CG/cgroup.controllers); do echo "+$controller" > $CG/cgroup.subtree_control 2> /dev/null || true; done
+
+child=
+trap 'echo off > $STATE/plug; [[ -n $child ]] && kill -KILL "$(init)" 2> /dev/null; sleep 0.5; detach; exit 0' TERM INT
+links() { for link in /sys/class/net/eth*; do ip link set "${link##*/}" "$1"; done; }
+ip -4 route show default > "$STATE/route"
+
+while true; do
+  if [[ $(cat "$STATE/plug") == off ]]; then sleep 1; continue; fi
+  links up
+  attach
+  while read -r route; do ip route replace $route 2> /dev/null || true; done < "$STATE/route"
+  cat /proc/sys/kernel/random/uuid > "$STATE/boot_id"
+  # The groups of the last start are in the way of the next
+  if [[ -d $CG/machine ]]; then
+    echo 1 > $CG/machine/cgroup.kill
+    for _ in $(seq 50); do find $CG/machine -depth -type d -exec rmdir {} \; 2> /dev/null || true; [[ -d $CG/machine ]] || break; sleep 0.1; done
+  fi
+  mkdir -p $CG/machine
+  (
+    echo $BASHPID > $CG/machine/cgroup.procs
+    exec unshare --cgroup --mount --pid --uts --ipc --fork --kill-child --propagation private /bin/bash -c '
+      mount -t proc proc /proc
+      mount --bind /sim/state/boot_id /proc/sys/kernel/random/boot_id
+      umount /sys/fs/cgroup && mount -t cgroup2 cgroup2 /sys/fs/cgroup
+      # Linux gives a group nothing to divide while a process from outside, shown as 0, is in it
+      while grep -qx 0 /sys/fs/cgroup/cgroup.procs; do sleep 0.05; done
+      mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /run
+      mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+      # All machines share one Linux, whose log goes on through a power cut. A real one starts with an empty log, so
+      # this tells journald to skip what was said before. Otherwise old disk errors look new after each start
+      last=$(timeout 2 dd if=/dev/kmsg iflag=nonblock bs=8192 2> /dev/null | grep -aE "^[0-9]+,[0-9]+,[0-9]+," | tail -n 1 | cut -d, -f2)
+      if [ -n "$last" ]; then
+        mkdir -p /run/systemd/journal
+        next=$((last + 1)) bytes=
+        for _ in 1 2 3 4 5 6 7 8; do bytes+=$(printf "\\x%02x" $((next & 255))); next=$((next >> 8)); done
+        printf "$bytes" > /run/systemd/journal/kernel-seqnum
+      fi
+      # What belongs to the simulation is no disk of this machine
+      umount /sim/power /sim/prepare /sim/login
+      # Names come from the router, and not from Docker
+      umount /etc/resolv.conf && cp /etc/router-dns.conf /etc/resolv.conf
+      # The playbooks replace these two. What they wrote is still there after a power cut
+      for file in hosts hostname; do
+        cp "/etc/$file" "/run/$file.first"; umount "/etc/$file"; [ -s "/etc/$file" ] || cp "/run/$file.first" "/etc/$file"
+      done
+      mount --make-rshared /
+      export container=docker
+      exec /sbin/init --log-target=journal --show-status=no'
+  ) &
+  child=$!
+  for _ in $(seq 50); do pgrep -P "$child" > "$STATE/init" && break; sleep 0.1; done
+  echo "$child" > $CG/plug/cgroup.procs
+  code=0
+  wait "$child" || code=$?
+  : > "$STATE/init"
+  links down
+  # What a pod left in the network of the machine goes with the power
+  for link in $(ip -o link | awk -F': ' '{print $2}' | sed 's/@.*//' | grep -E '^(cni|flannel|veth|docker|br-)' || true); do ip link delete "$link" 2> /dev/null || true; done
+  detach
+  # Linux ends with 129 for a restart, and with 130 when it turned itself off
+  if [[ $(cat "$STATE/plug") == on && $code == 130 ]]; then echo off > "$STATE/plug"; fi
+  echo "$(date -u +%FT%TZ) stopped with $code, the plug is $(cat "$STATE/plug")"
+done

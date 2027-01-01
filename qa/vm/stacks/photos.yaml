@@ -1,0 +1,106 @@
+# A stand-in for vm/photos/docker: the same names and ports, and next to nothing behind them
+name: immich
+services:
+  immich-server:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: immich_server
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["busybox", "nc", "-lk", "-p", "2283", "-e", "sh", "/answer"]
+    configs: [{source: answer, target: /answer}]
+    mem_limit: 32m
+    ports: ["2283:2283"]
+  s3-sync:
+    image: robronayne/homecloud-tools:1.1.0
+    container_name: immich_s3_sync
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    command: ["sh", "/job"]
+    configs: [{source: s3-sync, target: /job}]
+    volumes: ["${METRICS_DIR:?}:/metrics"]
+    environment: {AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID}", AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY}", HOME: /tmp, AWS_EC2_METADATA_DISABLED: "true"}
+    mem_limit: 128m
+  # The restore test puts its dump back into an empty database of the same version
+  database:
+    image: postgres:17-alpine
+    container_name: immich_postgres
+    restart: unless-stopped
+    environment: {POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_DB: immich}
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=20"]
+    volumes: ["${CONFIG_DIR:?}/postgres:/var/lib/postgresql/data"]
+    configs: [{source: asset, target: /docker-entrypoint-initdb.d/asset.sql}]
+    mem_limit: 128m
+  db-backup:
+    image: postgres:17-alpine
+    container_name: immich_db_backup
+    restart: unless-stopped
+    init: true
+    entrypoint: ["sh", "/job"]
+    environment: {PGPASSWORD: "${DB_PASSWORD}"}
+    configs: [{source: db-backup, target: /job}]
+    volumes: ["${CONFIG_DIR:?}/db-backup:/db-backup", "${METRICS_DIR:?}:/metrics"]
+    mem_limit: 64m
+networks:
+  default:
+    name: immich_network
+configs:
+  answer:
+    content: |
+      while IFS= read -r line; do line=$$(printf %s "$$line" | tr -d '\r'); [ -z "$$line" ] && break; done
+      printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n'
+  s3-sync:
+    content: |
+      report() {
+        now=$$(date +%s)
+        {
+          echo "homecloud_backup_success{backup=\"$$2\"} 1"
+          echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$3"
+        } > "/metrics/$$1.new"
+        chmod 644 "/metrics/$$1.new"
+        mv "/metrics/$$1.new" "/metrics/$$1.prom"
+      }
+      while true; do
+        for number in 1 2; do
+          region=us-west-$$number
+          dd if=/dev/urandom of=/tmp/photos bs=1k count=64 2> /dev/null
+          if aws --region "$$region" s3 cp --no-progress /tmp/photos "s3://homecloud-prod-vault-$$number-700ceef7/photos/photos"; then
+            report "immich-upload-$$number" "Immich upload to $$region" 65536
+            echo "INFO Backup to $$region succeeded"
+          else
+            echo "ERROR Backup to $$region failed"
+          fi
+        done
+        sleep 3600
+      done
+  asset:
+    content: |
+      CREATE TABLE asset (id serial PRIMARY KEY, name text);
+      INSERT INTO asset (name) SELECT 'photo ' || n FROM generate_series(1, 25) n;
+  db-backup:
+    content: |
+      report() {
+        now=$$(date +%s)
+        {
+          echo "homecloud_backup_success{backup=\"$$2\"} 1"
+          echo "homecloud_backup_last_run_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_last_success_timestamp_seconds{backup=\"$$2\"} $$now"
+          echo "homecloud_backup_size_bytes{backup=\"$$2\"} $$3"
+        } > "/metrics/$$1.new"
+        chmod 644 "/metrics/$$1.new"
+        mv "/metrics/$$1.new" "/metrics/$$1.prom"
+      }
+      while true; do
+        until pg_isready -q -h database -U postgres; do sleep 2; done
+        if pg_dump -h database -U postgres immich > /db-backup/immich-db.sql.tmp; then
+          mv /db-backup/immich-db.sql.tmp /db-backup/immich-db.sql
+          report immich-database "Immich database dump" "$$(stat -c %s /db-backup/immich-db.sql)"
+          echo "INFO Database dump succeeded"
+        else
+          echo "ERROR Database dump failed"
+        fi
+        sleep 3600
+      done
