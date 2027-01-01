@@ -23,6 +23,9 @@
 - name: Deploy Kubernetes
   import_playbook: deploy_kubernetes.yaml
 
+- name: Create the login for a phone
+  import_playbook: deploy_mobile_user.yaml
+
 - name: Set how much each container may log
   import_playbook: deploy_log_limits.yaml
 

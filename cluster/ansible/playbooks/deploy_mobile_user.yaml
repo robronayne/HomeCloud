@@ -1,0 +1,6 @@
+---
+- name: Create a login for kubectl on a phone
+  hosts: master_node
+  become: true
+  roles:
+    - mobile_user

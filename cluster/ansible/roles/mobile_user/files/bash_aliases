@@ -1,0 +1,28 @@
+# Managed by Ansible
+
+# sudo reads the login of k3s itself, which k3s renews. A copy would expire after a year
+alias kubectl='sudo kubectl'
+alias k='sudo kubectl'
+
+PS1='\h \$ ' # Short, for a narrow screen
+
+# The logo of the welcome message, without the words next to it. Not again in each tmux window
+if shopt -q login_shell && [ -z "$TMUX" ]; then
+  printf '\033[32m'
+  cat <<'LEAVES'
+   .~~.   .~~.
+  '. \ ' ' / .'
+LEAVES
+  printf '\033[31m'
+  cat <<'BERRY'
+   .~ .~~~..~.
+  : .~.'~'.~. :
+ ~ (   ) (   ) ~
+( : '~'.~.'~' : )
+ ~ .~ (   ) ~. ~
+  (  : '~' :  )
+   '~ .~~~. ~'
+       '~'
+BERRY
+  printf '\033[0m\n'
+fi

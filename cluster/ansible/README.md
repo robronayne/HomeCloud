@@ -93,6 +93,7 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_docker.yaml` | Installs Docker CE on all nodes |
 | `deploy_helm.yaml` | Installs Helm package manager on master node |
 | `deploy_kubernetes.yaml` | Deploys K3s master and worker nodes. [Moves its data to the SSD](#kubernetes-on-the-ssd) once |
+| `deploy_mobile_user.yaml` | Creates the user `mobile` on the master, for [`kubectl` on a phone](#kubectl-on-a-phone) |
 | `deploy_log_limits.yaml` | Sets how much each container on the Pis may log. Restarts k3s on one Pi at a time |
 | `deploy_node_exporter.yaml` | Installs Prometheus Node Exporter for metrics |
 | `deploy_postgres.yaml` | Installs and configures PostgreSQL database |
@@ -122,6 +123,7 @@ Each playbook uses modular roles located in the `roles/` directory:
 - **k3s_master**: K3s master node setup
 - **k3s_worker**: K3s worker node configuration
 - **log_limits**: Size limit for the logs of each container on the Pis
+- **mobile_user**: Login for `kubectl` on a phone
 - **node_exporter**: Prometheus Node Exporter installation
 - **patch**: What the monthly patching may do on a Pi
 - **release_binary**: Downloads one program, and checks its checksum
@@ -184,6 +186,16 @@ ansible all -m command -a "fail2ban-client unban <address>"
 ```
 
 If your own computer gets blocked at home, connect through Tailscale instead: `ssh pi@master.homecloud.internal`
+
+## kubectl on a Phone
+
+`deploy_mobile_user.yaml` creates the user `mobile` on the master. Its welcome message is only the logo, which fits a narrow screen, and `kubectl` and `k` work without `sudo`.
+
+1. Make a key in an SSH app, such as Termius, and add its public half to `mobile_user_keys` in [`roles/mobile_user/defaults/main.yaml`](./roles/mobile_user/defaults/main.yaml)
+2. Run `ansible-playbook playbooks/deploy_mobile_user.yaml`
+3. Turn on Tailscale on the phone, and connect to `mobile@master.homecloud.internal`
+
+**Such a phone controls the whole cluster.** If you lose it, remove its key, run the playbook again, and remove the phone from Tailscale.
 
 ## Playbook Details
 
