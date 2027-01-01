@@ -74,6 +74,8 @@ Kubernetes stops when the SSD goes away, because its database is on it. Services
 
 **k3s never starts without the SSD.** It would create a new and empty cluster on the card. If `journalctl -u k3s` mentions `.homecloud-ssd`, the drive is what is missing.
 
+If `sudo dmesg | grep uas_eh` shows lines, the USB adapter of the drive hangs in its faster mode, UAS. Look up its ID with `lsusb`, and set it in `extra_boot_settings` in [host_vars/master.yaml](../cluster/ansible/host_vars/master.yaml). Then run `deploy_cluster.yaml` with `--limit master`, which also restarts the master.
+
 If the drive does not appear in `lsblk` with another cable and port either, it is dead: [The SSD Is Dead](./replace-card.md#the-ssd-is-dead).
 
 ## Damaged Files

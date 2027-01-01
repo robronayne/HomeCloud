@@ -1,5 +1,14 @@
 ---
 # ==============================================================================
+# BOOT
+# ==============================================================================
+# Turns off UAS, the faster way to talk to a USB drive, for the adapter of the SSD. With kernel
+# 6.18 the adapter kept hanging, until the SSD disappeared and Kubernetes stopped. The numbers are
+# the ID of the adapter in "lsusb". With another adapter, change or remove this
+extra_boot_settings:
+  - usb-storage.quirks=7825:a2a4:u
+
+# ==============================================================================
 # BACKUPS
 # ==============================================================================
 # Uses the space of the SSD, not of the card
