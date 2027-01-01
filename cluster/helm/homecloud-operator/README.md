@@ -59,7 +59,7 @@ spec:
     mustNotEqual: homeAddress
 ```
 
-They are in the [cluster-secrets values](../cluster-secrets/values.yaml), next to the secret. Something that is not in Vaultwarden, or a [chore with a runbook](../../../runbooks/README.md), can have a date instead, as `expires: "2027-06-30"`. After doing it, change the date. You get an alert 30 days ahead, or whatever `remindBefore` says.
+They are in the [cluster-secrets values](../cluster-secrets/values.yaml), next to the secret. Something that is not in Vaultwarden, or a chore such as the [restore drill](../../../backups/restore-drill.md), can have a date instead, as `expires: "2027-06-30"`. After doing it, change the date. You get an alert 30 days ahead, or whatever `remindBefore` says.
 
 **Save a key on the day you create it**, or the reminder comes late. Only a new password starts the year again. A new name or note does not.
 

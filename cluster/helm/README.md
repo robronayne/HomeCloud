@@ -16,6 +16,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Uptime Kuma Chart](./uptime-kuma/README.md)** - Checks that every service is up
 - **[ntfy Chart](./ntfy/README.md)** - Sends alerts to your phone
 - **[Glance Chart](./glance/README.md)** - Home page with the health of everything
+- **[Handrail Chart](./handrail/README.md)** - Explains alerts on your phone, with checks and buttons
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
 - **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
@@ -80,6 +81,11 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 **Namespace:** `monitoring`  
 **Description:** Home page with the health of the cluster, Tailscale, and every service  
 **Documentation:** [glance/README.md](./glance/README.md)
+
+### Handrail
+**Namespace:** `monitoring`  
+**Description:** Explains alerts on your phone, with checks for the cause and buttons for the repair  
+**Documentation:** [handrail/README.md](./handrail/README.md)
 
 ### Argo Workflows
 **Namespace:** `argo`  
@@ -296,7 +302,7 @@ Tailscale, the `homecloud.internal` names, and HTTPS with cert-manager. Vaultwar
 
 #### 8. Deploy Vaultwarden and Cluster Secrets
 
-Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md). To bring back the passwords of an earlier cluster, follow [Getting the Passwords Back](../../runbooks/vaultwarden-restore.md) in between.
+Follow the [Vaultwarden README](./vaultwarden/README.md), then the [Cluster Secrets README](./cluster-secrets/README.md). To bring back the passwords of an earlier cluster, follow [Getting the Passwords Back](vaultwarden/restore.md) in between.
 
 #### 9. Deploy Pi-hole
 
@@ -350,6 +356,7 @@ kubectl apply -k ./helm/argo-workflows/.crds/
 | Service | Address |
 |---|---|
 | Glance, the home page | https://glance.homecloud.internal |
+| Handrail, for alerts | https://handrail.homecloud.internal |
 | Uptime Kuma | https://uptime-kuma.homecloud.internal |
 | ntfy | https://ntfy.homecloud.internal |
 | Vaultwarden | https://vaultwarden.homecloud.internal |
