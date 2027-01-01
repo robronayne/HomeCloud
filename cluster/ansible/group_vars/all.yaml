@@ -3,7 +3,7 @@
 # VERSIONS
 # ==============================================================================
 # Everything the playbooks install that apt does not. Renovate opens a pull request when one of
-# these has a new release, see ../../../runbooks/manual-updates.md. Merging it changes nothing
+# these has a new release, see cluster/flux/manual-updates.md. Merging it changes nothing
 # yet: the monthly patching installs k3s, and a run of site.yaml installs the rest.
 
 # The monthly patching has the same number, in ../../helm/patching/values.yaml. CI checks that

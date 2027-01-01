@@ -137,7 +137,7 @@ kubectl get externalsecrets -A        # Every row should say SecretSynced, withi
 kubectl get expiringcredentials -A    # Whatever got another secret is restarted, and the VPN key is tested
 ```
 
-On a rebuilt cluster, first create `vaultwarden-login` again, as in the [cluster-secrets README](../cluster/helm/cluster-secrets/README.md#3-store-the-cluster-accounts-login). It is not in the backup, but the API key is still in the cluster's account.
+On a rebuilt cluster, first create `vaultwarden-login` again, as in the [cluster-secrets README](../cluster-secrets/README.md#3-store-the-cluster-accounts-login). It is not in the backup, but the API key is still in the cluster's account.
 
 ## With No Cluster
 
@@ -147,9 +147,9 @@ Steps 1, from AWS, and 2. Then, with Docker running:
 docker run --rm -p 127.0.0.1:8080:80 -v "$PWD/data:/data" vaultwarden/server:1.38.0
 ```
 
-Open http://localhost:8080 and sign in with your master password. Use the version in [`releases.yaml`](../cluster/flux/releases/releases.yaml) or newer. `Ctrl+C` stops it.
+Open http://localhost:8080 and sign in with your master password. Use the version in [`releases.yaml`](../../flux/releases/releases.yaml) or newer. `Ctrl+C` stops it.
 
-Rebuild the cluster, following the [Helm README](../cluster/helm/README.md#fresh-install), and come back to step 4.
+Rebuild the cluster, following the [Helm README](../README.md#fresh-install), and come back to step 4.
 
 ## An Older Backup
 
@@ -170,5 +170,5 @@ aws s3api get-object --region us-west-1 --bucket homecloud-prod-vault-1-700ceef7
 2. **Look for what the backup missed.** Anything saved since that night is gone. If you replaced a key in that time, the vault has the old one again. Compare the dates in `kubectl get expiringcredentials -A` with what you remember. For the cluster's VPN key you get an alert by itself
 3. **Sync each app**, on your phone and computers
 4. **Back up again**: `kubectl create job -n vault --from=cronjob/vaultwarden-backup vaultwarden-backup-now`
-5. **If something was stolen, not just broken**, replace every secret the cluster could read, starting with the [ProtonVPN](./vpn-keys.md) and [Tailscale](./tailscale.md) keys, then your master passwords
-6. **Write down how long it took**, in the table of the [restore drill](./restore-drill.md#how-long-it-took)
+5. **If something was stolen, not just broken**, replace every secret the cluster could read, starting with the [ProtonVPN](../gluetun/vpn-keys.md) and [Tailscale](../../../tailscale/sign-ins-and-keys.md) keys, then your master passwords
+6. **Write down how long it took**, in the table of the [restore drill](../../../backups/restore-drill.md#how-long-it-took)

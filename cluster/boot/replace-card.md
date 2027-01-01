@@ -1,6 +1,6 @@
 # Replacing a microSD Card or the SSD
 
-For a disk that is dead, or about to be. An alert that brought you here is explained in [A Disk That Fails](./disk-health.md).
+For a disk that is dead, or about to be. An alert that brought you here is explained in [A Disk That Fails](../ansible/roles/disk_health/README.md).
 
 | What broke | Go to | Time |
 |---|---|---|
@@ -34,7 +34,7 @@ The new card needs at least as many bytes as the old one. Two cards of "32 GB" c
    ```
 
 5. Put it in the Pi and turn it on. Linux uses the rest of a larger card after `sudo raspi-config nonint do_expand_rootfs` and a restart
-6. Look for files that the old card damaged: `sudo systemctl start homecloud-disk-check@files`, and then [here](./disk-health.md#damaged-files)
+6. Look for files that the old card damaged: `sudo systemctl start homecloud-disk-check@files`, and then [here](../ansible/roles/disk_health/README.md#damaged-files)
 7. **Delete the copy**, which holds secrets: `sudo rm ~/card.img ~/card.map`
 
 If `ddrescue` could not read more than a few KB, do not trust the copy. Use the steps below instead.
@@ -43,7 +43,7 @@ If `ddrescue` could not read more than a few KB, do not trust the copy. Use the 
 
 The sections below start with this:
 
-1. Follow steps 1 to 3 of [Boot Configurations](../cluster/boot/README.md), with the same name as before
+1. Follow steps 1 to 3 of [Boot Configurations](./README.md), with the same name as before
 2. The Pi has a new SSH identity, so your Mac must forget the old one first:
 
    ```bash
@@ -72,10 +72,10 @@ kubectl get pvc -A -o json | jq -r --arg pi $PI '.items[] | select(.metadata.ann
    ```bash
    cd cluster/ansible
    ansible-playbook playbooks/site.yaml --limit master,$PI
-   ansible-playbook playbooks/deploy_patch.yaml            # Without --limit: tells Argo about the new SSH identity
+   ansible-playbook playbooks/deploy_patch.yaml playbooks/deploy_handrail.yaml   # Without --limit: tells Argo and Handrail about the new SSH identity
    ```
 
-4. The services from the list wait for a folder that is gone. For **Vaultwarden**, follow [Getting the Passwords Back](./vaultwarden-restore.md#3-if-its-pi-is-dead), from step 1. For each of the others, replace the claim with an empty one:
+4. The services from the list wait for a folder that is gone. For **Vaultwarden**, follow [Getting the Passwords Back](../helm/vaultwarden/restore.md#3-if-its-pi-is-dead), from step 1. For each of the others, replace the claim with an empty one:
 
    ```bash
    cd ~/Documents/Git/HomeCloud
@@ -87,7 +87,7 @@ kubectl get pvc -A -o json | jq -r --arg pi $PI '.items[] | select(.metadata.ann
    kubectl scale -n $NS deploy/$NAME --replicas=1
    ```
 
-   What you lose: the metrics of the last 15 days, the logs of the last hours, the history of Uptime Kuma, and the statistics of Pi-hole. If you [saved](./disk-health.md#save-what-you-can) the folder, scale the service to 0, copy the files into the new folder, and scale it back to 1
+   What you lose: the metrics of the last 15 days, the logs of the last hours, the history of Uptime Kuma, and the statistics of Pi-hole. If you [saved](../ansible/roles/disk_health/README.md#save-what-you-can) the folder, scale the service to 0, copy the files into the new folder, and scale it back to 1
 
 5. Check: `kubectl get nodes`, `kubectl get pods -A | grep -v -e Running -e Completed`, and `kubectl get vpnegress -A`, which should say `Safe`
 
@@ -114,7 +114,7 @@ Kubernetes, the apps and Garage are on the SSD, so nothing is lost. **Leave the 
 
 ## postgres
 
-The surf data has no backup and is gone. The scrapers fill the new database every hour.
+The surf data has no backup and is gone. The scrapers fill the new database every hour. The history of [Handrail](../handrail/README.md) is gone too.
 
 1. [Prepare the new card](#a-new-card-for-any-pi), with `PI=postgres`
 2. Install everything. This also creates the users, and an empty database:
@@ -122,14 +122,14 @@ The surf data has no backup and is gone. The scrapers fill the new database ever
    ```bash
    cd cluster/ansible
    ansible-playbook playbooks/site.yaml --limit master,postgres
-   ansible-playbook playbooks/deploy_patch.yaml playbooks/deploy_fluent_bit.yaml
+   ansible-playbook playbooks/deploy_patch.yaml playbooks/deploy_handrail.yaml playbooks/deploy_fluent_bit.yaml
    ```
 
 ## The SSD Is Dead
 
-Only if it does not appear with another cable and port, see [The SSD Is Missing](./disk-health.md#the-ssd-is-missing). Meanwhile, services on the workers keep running.
+Only if it does not appear with another cable and port, see [The SSD Is Missing](../ansible/roles/disk_health/README.md#the-ssd-is-missing). Meanwhile, services on the workers keep running.
 
-You need a new SSD, and two backups: `kubernetes` and `ssd`. [Fetch both](../backups/README.md#restoring) from AWS with `MACHINE=master`, first with `NAME=kubernetes` and then with `NAME=ssd`.
+You need a new SSD, and two backups: `kubernetes` and `ssd`. [Fetch both](../../backups/README.md#restoring) from AWS with `MACHINE=master`, first with `NAME=kubernetes` and then with `NAME=ssd`.
 
 **It must be a drive with nothing you need on it.** The playbook takes the largest one on the master, and formats it if it is empty.
 

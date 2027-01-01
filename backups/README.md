@@ -52,7 +52,7 @@ If it fails, the log says why. The most common:
 | It says | Do this |
 |---|---|
 | `There is no AWS key` | Step 2 to 4 above |
-| `is damaged` | The original is damaged, not only the copy. **Keep the backups you have**, and look at the [disk](../runbooks/disk-health.md#damaged-files) |
+| `is damaged` | The original is damaged, not only the copy. **Keep the backups you have**, and look at the [disk](../cluster/ansible/roles/disk_health/README.md#damaged-files) |
 | `the limit is 5120 MB` | FileBrowser or Syncthing has grown. Raise `backup_max_mb` in the [role's settings](./roles/backup/defaults/main.yaml), or keep the large files somewhere else |
 
 ## Restoring
@@ -80,7 +80,7 @@ Then put it back. Afterwards, delete the copy: `rm -r ~/restore`.
 
 ### Kubernetes
 
-See [The SSD Is Dead](../runbooks/replace-card.md#the-ssd-is-dead).
+See [The SSD Is Dead](../cluster/boot/replace-card.md#the-ssd-is-dead).
 
 ### FileBrowser and Syncthing
 
@@ -129,7 +129,7 @@ journalctl -u homecloud-restore-test@immich -n 30
 - **`could not be restored`**: the lines above it say which part of the dump. Make a new dump first, and test again. If that fails too, keep the older ones, and do not upgrade the database until it works
 - **`is empty`**: look at the real database before anything else. It may be empty as well
 
-These show that a dump works. That you can get it back **from AWS**, with your key, is what the [restore drill](../runbooks/restore-drill.md) is for.
+These show that a dump works. That you can get it back **from AWS**, with your key, is what the [restore drill](restore-drill.md) is for.
 
 ## Adding a Backup
 

@@ -16,11 +16,11 @@ Linux's own messages about disks also go to Loki, and send an alert within minut
 
 | Alert | What it means | Do this |
 |---|---|---|
-| **can no longer write to** | The disk had an error, and Linux stopped writing to protect it | [Save what you can](#save-what-you-can), then [replace it](./replace-card.md) today |
+| **can no longer write to** | The disk had an error, and Linux stopped writing to protect it | [Save what you can](#save-what-you-can), then [replace it](../../../boot/replace-card.md) today |
 | **is missing** | The drive is not there. Mostly a loose cable | [The SSD Is Missing](#the-ssd-is-missing) |
-| **is failing** | What was written did not come back the same | [Save what you can](#save-what-you-can), then [replace it](./replace-card.md) within days |
+| **is failing** | What was written did not come back the same | [Save what you can](#save-what-you-can), then [replace it](../../../boot/replace-card.md) within days |
 | **says that it will fail** | The SSD's own opinion. It is usually right | The same |
-| **is wearing out** | Some spots cannot be read, or there were errors before | [Look closer](#look-closer), and order a new one |
+| **has errors in the file system**, **bad sectors**, or **spots that cannot be read** | Something went wrong before. A cable, weak power, or a worn disk | [Look closer](#look-closer), and order a new one if it is the disk |
 | **Disk errors**, from the logs | Linux had to try something again | [Look closer](#look-closer) |
 | **Damaged files** | The disk works, but some files have changed by themselves | [Damaged Files](#damaged-files) |
 | **are not being checked** | A check stopped, or takes too long | On that Pi: `journalctl -u 'homecloud-disk-check@*' -n 50` |
@@ -74,9 +74,9 @@ Kubernetes stops when the SSD goes away, because its database is on it. Services
 
 **k3s never starts without the SSD.** It would create a new and empty cluster on the card. If `journalctl -u k3s` mentions `.homecloud-ssd`, the drive is what is missing.
 
-If `sudo dmesg | grep uas_eh` shows lines, the USB adapter of the drive hangs in its faster mode, UAS. Look up its ID with `lsusb`, and set it in `extra_boot_settings` in [host_vars/master.yaml](../cluster/ansible/host_vars/master.yaml). Then run `deploy_cluster.yaml` with `--limit master`, which also restarts the master.
+If `sudo dmesg | grep uas_eh` shows lines, the USB adapter of the drive hangs in its faster mode, UAS. Look up its ID with `lsusb`, and set it in `extra_boot_settings` in [host_vars/master.yaml](../../host_vars/master.yaml). Then run `deploy_cluster.yaml` with `--limit master`, which also restarts the master.
 
-If the drive does not appear in `lsblk` with another cable and port either, it is dead: [The SSD Is Dead](./replace-card.md#the-ssd-is-dead).
+If the drive does not appear in `lsblk` with another cable and port either, it is dead: [The SSD Is Dead](../../../boot/replace-card.md#the-ssd-is-dead).
 
 ## Damaged Files
 
@@ -90,9 +90,9 @@ sudo journalctl -u homecloud-disk-check@files --since -8d | grep Damaged
 |---|---|
 | `system` | Install its package again: `dpkg -S <file>` says which, then `sudo apt install --reinstall <package>` |
 | `images` | `sudo k3s crictl images --no-trunc` lists the images. Remove the one with that checksum with `sudo k3s crictl rmi <image>`, and restart the service, which downloads it again. If none has it, it is a part of one: `sudo k3s crictl rmi --prune` |
-| `databases` | **Stop the service first**, so that a damaged database does not replace the good backups. Then restore it: [Vaultwarden](./vaultwarden-restore.md), [FileBrowser and Syncthing](../backups/README.md#filebrowser-and-syncthing). Pi-hole, Uptime Kuma, Grafana and Portainer have no backup, but their settings come from the charts: delete the claim, and Flux creates an empty one |
-| `files` | Under `/usr/local` or `/boot/firmware`: delete the file and run `ansible-playbook playbooks/site.yaml`. On the SSD: restore that file from [the backup](../backups/README.md#filebrowser-and-syncthing) |
+| `databases` | **Stop the service first**, so that a damaged database does not replace the good backups. Then restore it: [Vaultwarden](../../../helm/vaultwarden/restore.md), [FileBrowser and Syncthing](../../../../backups/README.md#filebrowser-and-syncthing). Pi-hole, Uptime Kuma, Grafana and Portainer have no backup, but their settings come from the charts: delete the claim, and Flux creates an empty one |
+| `files` | Under `/usr/local` or `/boot/firmware`: delete the file and run `ansible-playbook playbooks/site.yaml`. On the SSD: restore that file from [the backup](../../../../backups/README.md#filebrowser-and-syncthing) |
 
 Then check again, and the alert goes away: `sudo systemctl start homecloud-disk-check@files`
 
-**One damaged file can be bad luck. Two in different places, or another one a week later, is the disk.** [Replace it](./replace-card.md).
+**One damaged file can be bad luck. Two in different places, or another one a week later, is the disk.** [Replace it](../../../boot/replace-card.md).

@@ -8,7 +8,7 @@ For the alert **The Tailscale sign-in of the Windows device is about to expire**
 | A device you trust should stay signed in | [Turn Expiry Off](#turn-expiry-off) |
 | The cluster or the VM joins from scratch | [A New Auth Key](#a-new-auth-key) |
 
-A device stays signed in for 180 days. The cluster and the VM have the tag `tag:homecloud`, so theirs never expires. The 180 days are set in [`tailscale/`](../tailscale/README.md). Expiry can be off for others too. For the dates, open [Machines](https://login.tailscale.com/admin/machines).
+A device stays signed in for 180 days. The cluster and the VM have the tag `tag:homecloud`, so theirs never expires. The 180 days are set in [`tailscale/`](./README.md). Expiry can be off for others too. For the dates, open [Machines](https://login.tailscale.com/admin/machines).
 
 ## Sign In Again
 
@@ -20,7 +20,7 @@ It keeps its address and name. A device that was removed gets a new address.
 
 ## Turn Expiry Off
 
-Only for a device with a screen lock and an encrypted disk that never leaves your hands. If it is lost, it stays on your network until you [remove it](./failed-logins.md#remove-the-device).
+Only for a device with a screen lock and an encrypted disk that never leaves your hands. If it is lost, it stays on your network until you remove it, with **⋯ → Remove** on the same page.
 
 1. On [Machines](https://login.tailscale.com/admin/machines), choose **⋯ → Disable key expiry** next to the device
 2. If no other device expires, remove the `tailscale-sign-in` entry from the [cluster-secrets values](../cluster/helm/cluster-secrets/values.yaml), and push it to `main`

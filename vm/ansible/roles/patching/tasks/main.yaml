@@ -1,6 +1,6 @@
 ---
 # Updates the VM itself, on the first of each month. The Pis do the same two hours earlier.
-# See runbooks/monthly-patching.md.
+# See cluster/helm/patching/monthly-patching.md.
 - name: Install the patch script
   copy:
     src: homecloud-patch.sh

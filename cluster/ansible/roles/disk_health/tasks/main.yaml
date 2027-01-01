@@ -1,6 +1,6 @@
 ---
 # Finds a failing microSD card or SSD before it takes a Pi with it. The alerts are in
-# ../../../../helm/prometheus/files/alerts.yaml, and what to do in runbooks/disk-health.md.
+# ../../../../helm/prometheus/files/alerts.yaml, and what to do in cluster/ansible/roles/disk_health/README.md.
 
 - name: Install what the checks need
   apt:

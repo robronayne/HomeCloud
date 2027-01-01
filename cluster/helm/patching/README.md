@@ -1,6 +1,6 @@
 # Patching Helm Chart
 
-Updates the five Pis on the first of each month, one at a time. What it does, how it stays safe, and what to do when it stops is in the [runbook](../../../runbooks/monthly-patching.md).
+Updates the five Pis on the first of each month, one at a time. What it does, how it stays safe, and what to do when it stops is in [Monthly Patching](monthly-patching.md).
 
 | Part | What it is |
 |---|---|

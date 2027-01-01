@@ -2,7 +2,7 @@
 
 For the alert **The Kubernetes login of your Mac is about to expire**, or when `kubectl` says `certificate has expired`. It takes about 5 minutes.
 
-The certificates last a year. k3s renews its own when it restarts within about 3 months of the end, and the [monthly patching](./monthly-patching.md) restarts every Pi, so those take care of themselves. **The copy on your Mac is never renewed**, only replaced.
+The certificates last a year. k3s renews its own when it restarts within about 3 months of the end, and the [monthly patching](../helm/patching/monthly-patching.md) restarts every Pi, so those take care of themselves. **The copy on your Mac is never renewed**, only replaced.
 
 ## 1. Look at the Dates
 
@@ -55,7 +55,7 @@ If you keep other clusters in `~/.kube/config`, skip its line and copy only the 
 
 ## 4. Set the Next Date
 
-Set `expires` of `kubernetes-certificate` in the [cluster-secrets values](../cluster/helm/cluster-secrets/values.yaml) to the new date from step 1, and push it to `main`.
+Set `expires` of `kubernetes-certificate` in the [cluster-secrets values](../helm/cluster-secrets/values.yaml) to the new date from step 1, and push it to `main`.
 
 ## If It Does Not Work
 

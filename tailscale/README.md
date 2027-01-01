@@ -56,6 +56,6 @@ If `plan` says that `homecloud.internal` cannot be imported, the tailnet has no 
 
 ## Good to Know
 
-- **Some things stay in the console**: removing a device, turning off its key expiry, and auth keys. They are about one device and not the tailnet, see [Sign-Ins and Keys](../runbooks/tailscale.md)
+- **Some things stay in the console**: removing a device, turning off its key expiry, and auth keys. They are about one device and not the tailnet, see [Sign-Ins and Keys](sign-ins-and-keys.md)
 - **What Terraform remembers** is in `terraform.tfstate`, on your computer only. If you lose it, nothing is lost: the `import` blocks read everything again
 - **The addresses** in `policy.hujson` are the same as in the [networking chart](../cluster/helm/networking/values.yaml). Change both

@@ -2,7 +2,7 @@
 
 For the alert **The half-year proof that the backups can be restored is about to expire**. A backup that nobody has restored is a guess.
 
-The database of Immich is [tested every month](../backups/README.md#restore-tests) by itself. This is for the rest, and for the way back from AWS, which needs your key and so cannot be automatic.
+The database of Immich is [tested every month](./README.md#restore-tests) by itself. This is for the rest, and for the way back from AWS, which needs your key and so cannot be automatic.
 
 Each part goes to a copy. **Nothing here changes a running service.** All of it takes about 45 minutes, plus up to two days of waiting for the photo, so start with [that one](#4-a-photo-from-glacier).
 
@@ -12,8 +12,8 @@ Write the times in the [table](#how-long-it-took) at the end.
 
 From AWS, with the key on your Mac, and without the cluster:
 
-1. Do steps [1, from AWS](./vaultwarden-restore.md#1-fetch-the-backup), and [2](./vaultwarden-restore.md#2-open-and-check-it) of Getting the Passwords Back
-2. Start it [on your Mac](./vaultwarden-restore.md#with-no-cluster), sign in at http://localhost:8080, and look for the newest item you remember saving
+1. Do steps [1, from AWS](../cluster/helm/vaultwarden/restore.md#1-fetch-the-backup), and [2](../cluster/helm/vaultwarden/restore.md#2-open-and-check-it) of Getting the Passwords Back
+2. Start it [on your Mac](../cluster/helm/vaultwarden/restore.md#with-no-cluster), sign in at http://localhost:8080, and look for the newest item you remember saving
 3. Stop it with `Ctrl+C`, and run `rm -r ~/vault-restore`
 
 ## 2. A Database From Gitea
@@ -60,7 +60,7 @@ If it does not, `docker logs k3s-drill` says why. Then clean up:
 docker rm -fv k3s-drill; cd && rm -r ~/k3s-drill
 ```
 
-**For real**, see [The SSD Is Dead](./replace-card.md#the-ssd-is-dead).
+**For real**, see [The SSD Is Dead](../cluster/boot/replace-card.md#the-ssd-is-dead).
 
 ## 4. A Photo From Glacier
 
@@ -92,4 +92,4 @@ docker rm -fv k3s-drill; cd && rm -r ~/k3s-drill
 
 Commit the new row. Then set `expires` of `restore-drill` in the [cluster-secrets values](../cluster/helm/cluster-secrets/values.yaml) to 6 months from now, and push it to `main`.
 
-**If something did not work, that is what the drill is for.** Fix the runbook in the same commit.
+**If something did not work, that is what the drill is for.** Fix the steps in the same commit.

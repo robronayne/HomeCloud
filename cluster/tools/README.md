@@ -10,6 +10,6 @@ GitHub [builds it](../../.github/workflows/docker-build-tools.yml) when this fol
 2. Raise the number in [`VERSION`](./VERSION). A version that exists is never replaced
 3. Set the same number as the tag in [`vaultwarden/values.yaml`](../helm/vaultwarden/values.yaml), [`patching/values.yaml`](../helm/patching/values.yaml), and the [`backup` role](../../backups/roles/backup/defaults/main.yaml). CI checks that they agree
 
-**Nothing updates it by itself.** Renovate only tells you about a new Alpine. Build a new version every few months, as in the [runbook](../../runbooks/manual-updates.md).
+**Nothing updates it by itself.** Renovate only tells you about a new Alpine. Build a new version every few months, as in [the steps](../flux/manual-updates.md).
 
 To build it here: `docker build -t robronayne/homecloud-tools:test cluster/tools`

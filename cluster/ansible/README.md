@@ -72,7 +72,7 @@ worker3 | SUCCESS => {
    ansible-playbook playbooks/site.yaml
    ```
 
-**You can run it again at any time.** It installs what is missing and puts settings back that someone changed. A second run says `changed=0`. It does not update what is installed: the [monthly patching](../../runbooks/monthly-patching.md) does that.
+**You can run it again at any time.** It installs what is missing and puts settings back that someone changed. A second run says `changed=0`. It does not update what is installed: the [monthly patching](../helm/patching/monthly-patching.md) does that.
 
 To see what it would do, without doing it: `ansible-playbook playbooks/site.yaml --check --diff`
 
@@ -100,9 +100,10 @@ The following playbooks are available in the `playbooks/` directory:
 | `deploy_fluent_bit.yaml` | Sends the PostgreSQL Pi's logs to Loki. Not part of `site.yaml`, since Loki must be running first |
 | `deploy_coredns.yaml` | Configures CoreDNS for cluster hostname resolution |
 | `deploy_s3_storage.yaml` | Mounts the SSD on the master and creates a folder for Garage and each app |
-| `deploy_disk_health.yaml` | Checks the cards, the SSD and the files on them, see the [runbook](../../runbooks/disk-health.md) |
+| `deploy_disk_health.yaml` | Checks the cards, the SSD and the files on them, see [the steps](roles/disk_health/README.md) |
 | `deploy_backups.yaml` | Backs up the master every night, see [Backups](../../backups/README.md) |
-| `deploy_patch.yaml` | Lets the [monthly patching](../../runbooks/monthly-patching.md) update the Pis. Run it once more after Argo is installed |
+| `deploy_patch.yaml` | Lets the [monthly patching](../helm/patching/monthly-patching.md) update the Pis. Run it once more after Argo is installed |
+| `deploy_handrail.yaml` | Creates the database of [Handrail](../handrail/README.md), and lets its buttons reach the Pis. Run it once more after its chart is installed |
 | `patch.yaml` | Does that patching now. Not part of `site.yaml` |
 
 ## Roles
@@ -167,7 +168,7 @@ The old data stays on the card, in `/var/lib/rancher/k3s-on-card`. Delete it aft
 ssh master 'findmnt /var/lib/rancher/k3s && sudo rm -rf /var/lib/rancher/k3s-on-card'
 ```
 
-**Now Kubernetes needs the SSD.** Without it, k3s does not start, so that it never creates an empty cluster on the card. Plug the SSD into a **blue USB 3 port**: see [The SSD Is Missing](../../runbooks/disk-health.md#the-ssd-is-missing).
+**Now Kubernetes needs the SSD.** Without it, k3s does not start, so that it never creates an empty cluster on the card. Plug the SSD into a **blue USB 3 port**: see [The SSD Is Missing](roles/disk_health/README.md#the-ssd-is-missing).
 
 The same playbook also encrypts the secrets inside the database, once.
 

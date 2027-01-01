@@ -228,15 +228,26 @@ updates_repo: https://github.com/robronayne/HomeCloud.git
 updates_branch: main
 # What it may change. The rest can restart Docker or cut off the network, so that is only
 # done by hand.
-updates_tags: [stacks, gitea, proxy, monitoring, heartbeat, backups, patching, updates]
+updates_tags: [stacks, gitea, proxy, monitoring, heartbeat, backups, patching, handrail, updates]
 
 # ==============================================================================
 # PATCHING
 # ==============================================================================
 # Ubuntu, Docker, and everything else from apt. The first of each month, after the Pis.
-# See ../../../runbooks/monthly-patching.md.
+# See cluster/helm/patching/monthly-patching.md.
 patching_enabled: true
 patching_schedule: "*-*-01 05:00:00"
+
+# ==============================================================================
+# HANDRAIL
+# ==============================================================================
+# Its buttons can start the backups, updates and patching of this VM, and restart these containers.
+# See cluster/handrail/README.md. Keep the port and the containers in step with "vm" in
+# ../../../cluster/helm/handrail/values.yaml, and the port with vm.ports in the networking chart.
+handrail_enabled: true
+handrail_ssh_port: 2222
+handrail_vm_address: vm.networking.svc.cluster.local
+handrail_containers: [actual, calibre, calibre-web, emby, flaresolverr, immich_s3_sync, immich_server, ombi, papra, papra_backup, prowlarr, qbittorrent, radarr, readarr, sonarr]
 
 # ==============================================================================
 # MONITORING
