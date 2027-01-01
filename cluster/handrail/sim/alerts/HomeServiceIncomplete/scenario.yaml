@@ -1,0 +1,29 @@
+alert: HomeServiceIncomplete
+family: setup_incomplete
+title: "Incomplete configuration for {name}"
+variants:
+  operator_retry:
+    summary: The check of Syncthing in Uptime Kuma could not be made
+    faults:
+      - service_incomplete: {namespace: apps, name: syncthing, since: 2h}
+    expect:
+      labels: {name: syncthing, namespace: apps, part: Check, severity: warning}
+      checks: {service: {state: bad, says: /did not answer/}, kuma: ok, log: {says: /syncthing/}}
+      likely: service
+      finding: /for the missing resource/
+      remedy: {check: service, action: deploy_now}
+    fix: {command: /kubectl annotate gitrepository flux-system/}
+    after: {resolved: true}
+  kuma_stopped:
+    summary: Uptime Kuma crashes, so the operator cannot make the check
+    faults:
+      - deployment_crashing: {namespace: monitoring, name: uptime-kuma, since: 2h}
+      - service_incomplete: {namespace: apps, name: syncthing, heals: kuma, since: 2h}
+    expect:
+      labels: {name: syncthing}
+      checks: {service: bad, kuma: bad}
+      likely: kuma
+      finding: /Uptime Kuma deployment is unavailable/
+      remedy: {check: kuma, action: restart_service, with: {service: monitoring/uptime-kuma}}
+    fix: {command: /kubectl rollout restart deployment.uptime-kuma -n monitoring/}
+    after: {resolved: true}

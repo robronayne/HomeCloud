@@ -1,0 +1,37 @@
+alert: DiskAlmostFull
+family: space_low
+variants:
+  pi_images:
+    summary: The card of worker2 is full of old images
+    faults:
+      - disk_full: {machine: worker2, percent: 91, frees: clean-images, since: 4d}
+    expect:
+      labels: {node: worker2, mountpoint: /, severity: warning}
+      checks: {full: bad}
+      likely: full
+      finding: /Remove unused container images/
+      remedy: {check: full, action: clean_images, with: {node: worker2}}
+    fix:
+      command: /ssh worker2 clean-images/
+      arrives: /crictl rmi --prune/
+    after: {resolved: true}
+  media:
+    summary: The media drive is full of films
+    faults:
+      - disk_full: {machine: vm, mount: /mnt/media, percent: 93, since: 4d}
+    expect:
+      labels: {mountpoint: /mnt/media}
+      checks: {full: bad}
+      likely: full
+      finding: /Media filesystem usage/
+      remedy: none
+  vm_root:
+    summary: The disk of the VM is full of old images
+    faults:
+      - disk_full: {machine: vm, percent: 90, frees: update, since: 4d}
+    expect:
+      labels: {mountpoint: /, instance: "vm:9100"}
+      checks: {full: bad}
+      likely: full
+      finding: /Compare the trend/
+      remedy: none

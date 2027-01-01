@@ -1,0 +1,45 @@
+alert: OperatorDown
+family: service_down
+variants:
+  pod_crashing:
+    summary: The operator starts and stops again and again
+    faults:
+      - deployment_crashing: {namespace: homecloud, name: homecloud-operator, since: 40m, says: ['level=error msg="problem running manager" err="leader election lost"']}
+    expect:
+      labels: {severity: warning}
+      checks: {pods: {state: bad, says: /homecloud-operator.*CrashLoopBackOff/}, nodes: ok, deployed: ok, log: {says: /leader election lost/}}
+      likely: pods
+      finding: /pods are unavailable/
+      rule_metrics_elsewhere: its pod in Kubernetes says more than "up"
+      # Handrail may not restart the operator, see "restart" in the values of its chart
+      remedy: none
+  flux_failed:
+    summary: Flux could not deploy a new version of the operator
+    faults:
+      - release_failed: {name: homecloud-operator, since: 40m}
+      - deployment_crashing: {namespace: homecloud, name: homecloud-operator, heals: deploy, since: 40m}
+    expect:
+      checks: {deployed: {state: bad, says: /homecloud-operator/}, pods: bad, nodes: ok}
+      likely: deployed
+      finding: /Helm release is not Ready/
+      rule_metrics_elsewhere: its pod in Kubernetes says more than "up"
+      remedy: {check: deployed, action: deploy_now}
+    fix:
+      command: /kubectl annotate gitrepository flux-system/
+      arrives: /flux_reconciled/
+    after: {resolved: true}
+  pi_down:
+    summary: The Pi with the operator is off
+    faults:
+      - machine_off: {machine: worker3, since: 20m}
+    also: [PiDown, SecurityServiceDown, KubernetesDown]
+    expect:
+      checks: {nodes: {state: bad, says: /worker3/}, pods: bad}
+      likely: nodes
+      finding: /node is not Ready/
+      rule_metrics_elsewhere: its pod in Kubernetes says more than "up"
+      # The alert PiDown is about the Pi
+      remedy: none
+    after:
+      by_hand: [{plug_in: {machine: worker3}}]
+      resolved: true

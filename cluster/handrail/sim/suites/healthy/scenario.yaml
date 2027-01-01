@@ -1,0 +1,6 @@
+# Nothing is wrong. Only Watchdog may fire, and every page has to open
+alert: null
+variants:
+  healthy:
+    summary: A quiet day
+    faults: []

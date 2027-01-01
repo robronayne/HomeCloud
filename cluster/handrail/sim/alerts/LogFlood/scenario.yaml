@@ -1,0 +1,16 @@
+alert: LogFlood
+family: logs_trouble
+title: "High log ingestion rate"
+variants:
+  one_service:
+    summary: Portainer writes far too many lines
+    faults:
+      - log_flood: {service: portainer, namespace: portainer, since: 3h}
+    expect:
+      labels: {severity: warning}
+      checks: {who: {says: "/^\\s*portainer: /"}, loki: ok}
+      finding: /largest log sources/
+      nothing: ['service="loki"']
+      remedy: {check: who, action: restart_service, with: {service: portainer/portainer}}
+    fix: {command: /kubectl rollout restart deployment.portainer -n portainer/}
+    after: {resolved: false, why: the rule looks back 6 hours}

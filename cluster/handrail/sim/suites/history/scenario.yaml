@@ -1,0 +1,29 @@
+# The History page, with every feed it has. Only the latest result of each thing, within 72 hours
+alert: null
+variants:
+  three_days:
+    summary: A commit, two pipelines, a deployment that failed, a patching that worked at the second try, and an update of the VM
+    faults:
+      - pipelines_ran: {}
+      - release_failed: {name: grafana, since: 5h}
+      - patching_run: {since: 30h, at_step: worker2, scheduled: false}
+      - patching_run: {since: 20h, phase: Succeeded, at_step: verify, scheduled: false}
+      - last_patched: {machine: worker3, ago: 19h}
+      - secret_failed: {namespace: monitoring, name: ntfy-login, since: 1h}
+      - vm_deployed: {since: 9h}
+    history:
+      commit: /Raise the limit of Loki/
+      shows:
+        - {source: GitHub Actions, title: Deploy images, state: success}
+        - {source: Helm / Flux, title: flux-system/grafana, state: failed}
+        - {source: Argo Workflows, title: patching, state: success}
+        - {source: Ansible, title: VM services, state: success, proof: "/changed = 3/"}
+        - {source: Prometheus, title: OS patch · worker3, state: success}
+        - {source: Secret sync, title: /./, state: success}
+        # An hour later the others worked again, and this one still has its row
+        - {source: Secret sync, title: monitoring/ntfy-login, state: failed}
+      hides:
+        # The rest of the Ansible output, pipelines that change nothing here, and what is older than 72 hours
+        - /not-a-real-secret/
+        - /Check linting/
+        - /Rotate last month/

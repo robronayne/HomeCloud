@@ -1,0 +1,15 @@
+alert: OldLogsNotDeleted
+family: logs_trouble
+variants:
+  compactor_stuck:
+    summary: Loki has not deleted old logs for 40 hours
+    faults:
+      - old_logs_stay: {ago: 40h}
+    expect:
+      labels: {severity: warning}
+      checks: {deleted: {says: /1 day ago/}, loki: ok, errors: {says: /failed to apply retention/}}
+      likely: deleted
+      finding: /Loki retention is overdue/
+      remedy: {check: deleted, action: restart_service, with: {service: monitoring/loki}}
+    fix: {command: /kubectl rollout restart deployment.loki -n monitoring/}
+    after: {resolved: true}

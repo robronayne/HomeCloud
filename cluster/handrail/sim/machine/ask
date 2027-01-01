@@ -1,0 +1,10 @@
+#!/bin/bash
+# Stands in for systemctl, journalctl, docker and the like: asks the simulator what this machine answers.
+# Comes before the real ones in the PATH that sudo sets
+name=$(basename "$0")
+if [[ $name == cat && $* != /proc/sys/kernel/random/boot_id ]]; then exec /usr/bin/cat "$@"; fi
+answer=$(printf '%s\0' "$name" "$@" | /usr/bin/curl -sS -m 20 --data-binary @- "http://world:8900/machine/$(< /sim/name)/run"; echo .) || exit 125
+answer=${answer%.}
+code=${answer%%$'\n'*}
+printf '%s' "${answer#*$'\n'}"
+exit "${code:-125}"

@@ -1,0 +1,20 @@
+alert: ExpiryUnknown
+family: key_rotation
+variants:
+  date_missing:
+    summary: Nobody knows when the Tailscale auth key ends
+    faults:
+      - credential_undated: {namespace: networking, name: tailscale-auth, since: 2h}
+    expect:
+      labels: {name: tailscale-auth, severity: warning}
+      checks: {known: bad, vault: ok}
+      likely: known
+      finding: /expiry date is missing/
+      silent: [expires]
+      nothing: [homecloud_credential_remind]
+      remedy: {check: known, action: sync_secret, with: {secret: networking/tailscale-auth}}
+      rule_metrics_elsewhere: it asks the ExpiringCredential itself, which the metric is made from
+    fix:
+      command: /kubectl annotate externalsecret tailscale-auth -n networking force-sync/
+      arrives: /secret_synced/
+    after: {resolved: true}

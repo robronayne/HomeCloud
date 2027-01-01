@@ -1,0 +1,45 @@
+alert: FilesDamaged
+family: files_damaged
+variants:
+  system_files:
+    summary: Two files of Raspberry Pi OS on worker2 changed by themselves
+    faults:
+      - files_damaged: {machine: worker2, since: 5h, files: [{kind: system, path: /usr/lib/aarch64-linux-gnu/libssl.so.3, package: libssl3t64}, {kind: system, path: /usr/bin/less, package: less}]}
+    expect:
+      labels: {node: worker2, kind: system, severity: warning}
+      checks: {count: bad, files: {state: bad, says: /libssl/}, power: ok}
+      likely: files
+      finding: /Reinstall affected packages/
+      map:
+        - {name: Damaged files, state: bad}
+      remedy: {check: files, action: repair_files, with: {machine: worker2}}
+    fix:
+      command: /ssh worker2 repair-packages/
+      arrives: /apt-get install.*less libssl3t64/
+    after:
+      resolved: false
+      why: only the check of the files ends it, and that is the next button
+      next: check_disk
+  database:
+    summary: A database on worker2 is damaged
+    faults:
+      - files_damaged: {machine: worker2, since: 5h, files: [{kind: databases, path: /var/lib/rancher/k3s/storage/pvc-1/kuma.db}]}
+    expect:
+      labels: {node: worker2, kind: databases}
+      checks: {count: bad, files: {state: bad, says: /databases/}}
+      likely: files
+      finding: /flagged database files/
+      remedy: none
+  disk_failing_too:
+    summary: Files are damaged, and the card gives errors
+    faults:
+      - files_damaged: {machine: worker2, since: 5h, files: [{kind: system, path: /usr/bin/less, package: less}]}
+      - kernel_says: {machine: worker2, since: 4h, lines: ["I/O error, dev mmcblk0, sector 991 op 0x0:(READ) flags 0x80700"]}
+    expect:
+      labels: {node: worker2}
+      checks: {count: bad, log: {says: /I.O error/}}
+      likely: log
+      finding: /file scan and kernel log both report errors/
+      remedy: {check: log, action: rescue_data, with: {node: worker2}}
+    fix: {command: /rescue-send \| ssh master rescue-receive worker2/}
+    after: {resolved: false, why: the card has to be replaced}

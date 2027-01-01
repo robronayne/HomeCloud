@@ -1,0 +1,39 @@
+alert: RestoreTestFailed
+family: restore_test_failed
+variants:
+  failed_once:
+    summary: The newest dump of Immich could not be put back
+    faults:
+      - restore_test_failed: {since: 8h, says: ["Restoring the newest dump into an empty database", "ERROR: could not connect to the temporary database"]}
+    expect:
+      labels: {test: Immich, severity: warning}
+      checks: {worked: bad, backup: ok, log: {says: /temporary database/}}
+      likely: worked
+      finding: /restore is unverified/
+      remedy: {check: worked, action: test_restore, with: {test: immich}}
+    fix:
+      command: /ssh vm restore-test immich/
+      says: /restore test completed successfully/
+    after: {resolved: true}
+  backup_failed_first:
+    summary: The backup had failed, so there was nothing good to test
+    faults:
+      - backup_failed: {machine: vm, job: settings, since: 10h, says: ["ERROR VM settings backup failed"]}
+      - restore_test_failed: {since: 8h, says: ["ERROR: there is no new dump"]}
+    also: [BackupFailed]
+    expect:
+      labels: {test: Immich}
+      checks: {worked: bad, backup: bad}
+      likely: backup
+      finding: /backup job failed/
+      remedy: none
+  no_space:
+    summary: The VM has no room for the test
+    faults:
+      - restore_test_failed: {since: 8h, says: ["psql: ERROR:  could not extend file: No space left on device"]}
+    expect:
+      labels: {test: Immich}
+      checks: {worked: bad, log: {says: /No space left/}}
+      likely: log
+      finding: /insufficient disk space on the VM/
+      remedy: none

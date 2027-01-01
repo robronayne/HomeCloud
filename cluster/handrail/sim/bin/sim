@@ -1,0 +1,174 @@
+#!/bin/bash
+# Handrail in a small simulated HomeCloud, one alert at a time. See ../README.md
+#
+#   bin/sim list                      the alerts, and the variants of each
+#   bin/sim up <Alert> [variant]      starts one, and says how to open it
+#   bin/sim verify all                starts each variant, checks it from alert to repair, and stops it
+#   bin/sim verify <Alert>[/variant] ...  only these. SIM_BRIEF=1 prints only what failed. SIM_JOBS=4 is how many at once,
+#                                     and SIM_SHARD=2/4 is only the second quarter of them
+#   bin/sim logs [service]            what the containers say
+#   bin/sim down                      stops it, and forgets everything
+#   bin/sim doctor                    whether everything it needs is there
+#   bin/sim build                     builds the images again, after a change in the app
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=$(cd ../../.. && pwd)
+
+fail() { echo "$1" >&2; exit 1; }
+random() { LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom 2> /dev/null | head -c "$1" || true; }
+plan() { docker run --rm --network none -v "$PWD/alerts:/sim/alerts:ro" -v "$PWD/suites:/sim/suites:ro" -v "$PWD/verify:/sim/verify:ro" handrail-sim-world python -m verify.plan "$@"; }
+
+secrets() {
+  SIM_PASSWORD=${SIM_PASSWORD:-$(random 20)}
+  SIM_DB_PASSWORD=$(random 24) SIM_WEBHOOK_TOKEN=$(random 40) SIM_SECRET_KEY_BASE=$(random 64)
+  export SIM_PASSWORD SIM_DB_PASSWORD SIM_WEBHOOK_TOKEN SIM_SECRET_KEY_BASE
+}
+
+PROJECT=handrail-sim
+# Whatever of this project runs, whichever alert it is
+stop() {
+  local ids label=label=com.docker.compose.project=$PROJECT
+  ids=$(docker ps -aq --filter "$label")
+  if [[ -n $ids ]]; then docker rm -fv $ids > /dev/null; fi
+  ids=$(docker network ls -q --filter "$label")
+  if [[ -n $ids ]]; then docker network rm $ids > /dev/null; fi
+  ids=$(docker volume ls -q --filter "$label")
+  if [[ -n $ids ]]; then docker volume rm $ids > /dev/null; fi
+}
+
+build() {
+  # The machines and the rest are the same for each alert, so one of them builds all images
+  docker compose -f suites/healthy/compose.yaml build ${1:+"$1"}
+}
+
+# start <folder> <variant> <writer or ->
+start() {
+  stop
+  export SIM_VARIANT=$2
+  unset SIM_VAULT_WRITER_URL
+  if [[ $3 == writer ]]; then export SIM_VAULT_WRITER_URL=https://cluster-secrets.vault.svc.cluster.local:8088; fi
+  export SIM_PROJECT=$PROJECT
+  local said
+  said=$(docker compose -f "$1/compose.yaml" up -d --wait --no-build --quiet-pull 2>&1) || {
+    tail -n 12 <<< "$said"
+    docker logs "$PROJECT-world-1" 2>&1 | tail -n 20
+    return 1
+  }
+}
+
+# verify_one <folder> <variant> <writer or ->
+verify_one() {
+  local code=0 world
+  world=$PROJECT-world-1
+  secrets
+  if start "$1" "$2" "$3"; then
+    docker exec -e SIM_BRIEF="${SIM_BRIEF:-0}" "$world" python -m verify || code=1
+    docker logs "$PROJECT-handrail-1" 2>&1 | docker exec -e SIM_BRIEF="${SIM_BRIEF:-0}" -i "$world" python -m verify logs || code=1
+    docker cp -q "$world:/tmp/report.json" "reports/$(basename "$1").$2.json" || true
+    if docker logs "$world" 2>&1 | grep -q Traceback; then echo "  FAILED  the simulator itself had an error:"; docker logs "$world" 2>&1 | grep -A 14 Traceback | head -n 30; code=1; fi
+  else
+    echo "FAILED  $1 $2 did not start"
+    code=1
+  fi
+  unset SIM_PASSWORD
+  return $code
+}
+
+# One of several stacks beside each other. Takes the next variant that nobody has yet
+worker() {
+  local slot=$1 work=$2 line=0 folder variant writer real
+  PROJECT=handrail-sim-verify-$slot
+  export SIM_PORT=0 SIM_CONTROL_PORT=0
+  if [[ $slot != 0 ]]; then export SIM_NET=10.42.$((200 + slot)) SIM_TAILNET=100.64.$((77 + slot)); fi
+  while read -r folder variant writer real <&3; do
+    line=$((line + 1))
+    if [[ $real == real && $slot != 0 ]] || ! mkdir "$work/$line" 2> /dev/null; then continue; fi
+    if verify_one "$folder" "$variant" "$writer" > "$work/$line/said" 2>&1; then :; else echo "$(basename "$folder")/$variant" > "$work/$line/failed"; fi
+    cat "$work/$line/said"
+  done 3< "$work/plan"
+  stop
+}
+
+# Beside the check on GitHub, which shows at most ten notes of 4 KB for each step
+notes() {
+  local what
+  for what in "$1"/*/failed; do
+    echo "## $(cat "$what")"
+    grep -A 2 FAILED "${what%/failed}/said" | grep -vE '^--$|as expected$|no differences|[0-9]+ differences' | head -n 30 | cut -c 1-420
+  done | awk '
+    function out() { if (size) printf "::error title=Simulation %d::%s\n", ++count, text; text = ""; size = 0 }
+    { gsub(/%/, "%25"); if (size + length($0) > 3600) out(); text = text $0 "%0A"; size += length($0) + 1 }
+    END { out() }' | head -n 10
+}
+
+verify() {
+  local work slot jobs count what
+  work=$(mktemp -d)
+  # What needs the real addresses first, since only one stack can have them
+  # "PiDown/hung" is one variant, and without it all of them
+  for what in "$@"; do plan "${what%%/*}" $([[ $what == */* ]] && echo "${what#*/}") || return 1; done > "$work/unsorted"
+  { grep ' real$' "$work/unsorted" || true; grep -v ' real$' "$work/unsorted" || true; } > "$work/sorted"
+  # Every fourth one, so that the slow ones of an alert are spread out
+  if [[ ${SIM_SHARD:-1/1} =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && ((BASH_REMATCH[1] <= BASH_REMATCH[2])); then
+    awk -v part="${BASH_REMATCH[1]}" -v of="${BASH_REMATCH[2]}" 'NR % of == part % of' "$work/sorted" > "$work/plan"
+  else
+    fail "SIM_SHARD is like 2/4, and not $SIM_SHARD"
+  fi
+  count=$(wc -l < "$work/plan" | tr -d ' ')
+  jobs=${SIM_JOBS:-4}
+  if ((jobs > count)); then jobs=$count; fi
+  mkdir -p reports
+  if [[ -n $(docker ps -q --filter label=com.docker.compose.project=handrail-sim) ]]; then fail "A simulation is running. Stop it first: bin/sim down"; fi
+  trap 'trap - INT TERM; kill $(jobs -p) 2> /dev/null; wait; for slot in $(seq 0 $((jobs - 1))); do PROJECT=handrail-sim-verify-$slot; stop; done; exit 1' INT TERM
+  for slot in $(seq 0 $((jobs - 1))); do worker "$slot" "$work" & done
+  wait
+  echo
+  if ls "$work"/*/failed > /dev/null 2>&1; then
+    echo "$(cat "$work"/*/failed | wc -l | tr -d ' ') of $count failed:"
+    sort "$work"/*/failed | sed 's/^/  /'
+    if [[ ${GITHUB_ACTIONS:-} == true ]]; then notes "$work"; fi
+    return 1
+  fi
+  echo "All $count passed"
+}
+
+doctor() {
+  local missing=0 file alert
+  for file in cluster/ansible/roles/handrail/files/homecloud-handrail.sh vm/ansible/roles/handrail/files/homecloud-handrail.sh cluster/postgres/databases/handrail/database.sql \
+    cluster/postgres/roles/service_accounts/handrail_write.sql cluster/postgres/users/service_accounts/handrail.sql cluster/helm/handrail/values.yaml cluster/helm/prometheus/values.yaml \
+    cluster/helm/prometheus/files/alerts.yaml cluster/helm/loki/files/rules.yaml; do
+    if [[ ! -f $REPO/$file ]]; then echo "missing  $file"; missing=1; fi
+  done
+  for alert in $(sed -n 's/^ *- alert: //p' "$REPO/cluster/helm/prometheus/files/alerts.yaml" "$REPO/cluster/helm/loki/files/rules.yaml"); do
+    if [[ $alert != Watchdog && ! -f alerts/$alert/scenario.yaml ]]; then echo "missing  a scenario for $alert"; missing=1; fi
+  done
+  docker compose version > /dev/null || missing=1
+  if [[ $missing == 0 ]]; then echo "Everything is there"; else return 1; fi
+}
+
+case ${1:-} in
+  list) plan all | awk '{sub(/.*\//, "", $1); print $1, $2}' | awk '$1 != last {printf "%s%s:", (NR > 1 ? "\n" : ""), $1; last = $1} {printf " %s", $2} END {print ""}' ;;
+  up)
+    [[ -n ${2:-} ]] || fail "Which alert? See bin/sim list"
+    docker image inspect handrail-sim-app handrail-sim-world handrail-sim-machine > /dev/null 2>&1 || build
+    read -r folder variant writer _ <<< "$(plan "$2" ${3:+"$3"} | head -n 1)"
+    [[ -n $folder ]] || exit 1
+    secrets
+    start "$folder" "$variant" "$writer"
+    echo "$(basename "$folder") / $variant is running. The alert comes within a minute."
+    echo "  Handrail   https://localhost:8443 (its certificate is only for this simulation)"
+    echo "  Password   $SIM_PASSWORD"
+    echo "  Simulator  http://localhost:8900"
+    ;;
+  verify)
+    [[ -n ${2:-} ]] || fail "Which alert? See bin/sim list, or use all"
+    docker image inspect handrail-sim-app handrail-sim-world handrail-sim-machine > /dev/null 2>&1 || build
+    shift
+    verify "$@"
+    ;;
+  logs) if [[ -n ${2:-} ]]; then docker logs "handrail-sim-$2-1"; else for name in $(docker ps -a --filter label=com.docker.compose.project=handrail-sim --format '{{.Names}}'); do echo "=== $name"; docker logs --tail 40 "$name" 2>&1; done; fi ;;
+  down) stop ;;
+  build) build "${2:-}" ;;
+  doctor) doctor ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

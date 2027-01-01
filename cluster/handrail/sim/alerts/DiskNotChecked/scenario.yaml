@@ -1,0 +1,33 @@
+alert: DiskNotChecked
+family: disk_failing
+title: "Disk check overdue on {node}"
+variants:
+  write:
+    summary: The write test on worker2 has not run for 3 hours
+    faults:
+      - disk_not_checked: {machine: worker2, kind: write, ago: 3h}
+    expect:
+      labels: {node: worker2, check: write, severity: warning}
+      checks: {recent: bad, writes: ok}
+      rule_metrics: [homecloud_disk_write_test_last_run_timestamp_seconds]
+      likely: recent
+      finding: /scheduled disk check is overdue/
+      remedy: {check: recent, action: check_disk, with: {machine: worker2, kind: write}}
+    fix:
+      command: /ssh worker2 disk-check write/
+      arrives: /homecloud-disk-check@write/
+    after: {resolved: true}
+  files:
+    summary: The files of worker2 have not been checked for 10 days
+    faults:
+      - disk_not_checked: {machine: worker2, kind: files, ago: 10d}
+    expect:
+      labels: {node: worker2, check: files}
+      checks: {recent: bad, writes: ok}
+      rule_metrics: [homecloud_disk_files_last_run_timestamp_seconds]
+      likely: recent
+      remedy: {check: recent, action: check_disk, with: {machine: worker2, kind: files}}
+    fix:
+      command: /ssh worker2 disk-check files/
+      arrives: /homecloud-disk-check@files/
+    after: {resolved: true}

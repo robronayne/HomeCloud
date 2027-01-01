@@ -1,0 +1,81 @@
+alert: BackupFailed
+family: backup_failed
+variants:
+  ssd_timeout:
+    summary: The backup of the SSD could not reach AWS last night
+    faults:
+      - backup_failed: {machine: master, job: ssd, since: 9h, says: ['Could not connect to the endpoint URL: "https://homecloud-backups.s3.us-west-1.amazonaws.com/"', "ERROR SSD apps backup failed"]}
+    expect:
+      labels: {backup: SSD apps backup, severity: warning}
+      checks: {worked: bad, log: {says: /Could not connect/}}
+      likely: log
+      finding: /connection failure/
+      map:
+        - {name: Job result, state: bad}
+      remedy: {check: log, action: back_up_machine, with: {job: master/ssd}}
+    fix:
+      command: /ssh master backup ssd/
+      arrives: /homecloud-backup@ssd/
+      says: /backup completed successfully/
+    after: {resolved: true}
+  vault_denied:
+    summary: AWS refuses the key of the Vaultwarden backup
+    vault_writer: true
+    faults:
+      - passwords_backup_failed: {says: ["Dumping the database of Vaultwarden", "upload failed: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied"]}
+    expect:
+      labels: {backup: Vaultwarden backup}
+      checks: {worked: bad, log: {says: /AccessDenied/}, vpn: ok}
+      likely: log
+      finding: /AWS denied the backup request/
+      remedy:
+        - {check: log, action: replace_aws_key, with: {item: aws-vaultwarden-backup}}
+        - {check: worked, action: back_up_passwords}  # For a key that was replaced by hand
+    fix:
+      input: {id: AKIASIMULATEDNOTREAL, secret: simulatedSecretNotReal1234567890abcdefgh}
+      command: /kubectl annotate externalsecret vaultwarden-backup-aws -n vault/
+      arrives: '/vault_write.*aws-vaultwarden-backup/'
+      vault: {aws-vaultwarden-backup: secret}
+    after: {resolved: false, why: "a backup shows whether the new key works, and the next button starts one", next: back_up_passwords}
+  vault_vpn_stopped:
+    summary: The Vaultwarden backup goes through the VPN, and that crashes
+    faults:
+      - deployment_crashing: {namespace: vpn, name: gluetun, since: 20h}
+      - passwords_backup_failed: {says: ["Dumping the database of Vaultwarden", "upload failed: Failed to connect to proxy URL: http://gluetun.vpn.svc.cluster.local:8888"]}
+    expect:
+      labels: {backup: Vaultwarden backup}
+      checks: {worked: bad, vpn: bad}
+      likely: vpn
+      finding: /Gluetun deployment is unavailable/
+      remedy: {check: vpn, action: restart_service, with: {service: vpn/gluetun}}
+    fix: {command: /kubectl rollout restart deployment.gluetun -n vpn/}
+    after:
+      resolved: false
+      why: a backup has to work first, and the next button starts one
+      checks: {vpn: ok}
+      next: back_up_passwords
+  photos_container:
+    summary: The photos did not reach AWS
+    faults:
+      - photos_backup_failed: {since: 14h, says: ["Syncing to s3://immich-backup-us-west-1", "Connect timeout on endpoint URL", "ERROR The sync failed"]}
+    expect:
+      labels: {backup: /Immich upload/}
+      checks: {worked: bad, vm: ok, log: {says: /timeout/}}
+      likely: log
+      finding: /connection failure/
+      remedy: {check: log, action: restart_container, with: {container: immich_s3_sync}}
+    fix:
+      command: /ssh vm restart-container immich_s3_sync/
+      arrives: /docker restart immich_s3_sync/
+    after: {resolved: true}
+  disk_full:
+    summary: The master has no room to make the backup
+    faults:
+      - backup_failed: {machine: master, job: kubernetes, since: 9h, says: ["tar: /var/tmp/backup.tar.zst: Wrote only 4096 of 10240 bytes", "tar: write error: No space left on device"]}
+    expect:
+      labels: {backup: Kubernetes database backup}
+      checks: {worked: bad, log: {says: /No space left/}}
+      likely: log
+      finding: /insufficient disk space/
+      # Checking the disk makes no room
+      remedy: none

@@ -1,6 +1,7 @@
 *
 !cluster/handrail
 cluster/handrail/HandrailShowcase.*
+cluster/handrail/sim
 cluster/handrail/test
 cluster/handrail/tmp
 cluster/handrail/log

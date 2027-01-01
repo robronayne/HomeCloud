@@ -1,0 +1,99 @@
+alert: KubernetesDown
+family: kubernetes_down
+title: "Node {node} is not Ready"
+variants:
+  kubelet_stopped:
+    summary: k3s on worker2 ended, and Linux is fine
+    faults:
+      - kubelet_stopped: {node: worker2, since: 20m}
+    also: [SecurityServiceDown]
+    expect:
+      labels: {node: worker2, severity: critical}
+      checks: {ready: bad, log: {says: /k3s-agent/}, full: ok, power: ok, health: {says: /load average/}}
+      likely: ready
+      finding: /SSH to worker2 succeeded/
+      map:
+        - {name: SSH health, state: info}
+        - {name: Root disk, state: ok}
+        - {name: Node readiness · worker2, state: bad}
+      rule_metrics: [kube_node_status_condition]
+      remedy: {check: ready, action: restart_kubernetes, with: {node: worker2}}
+    fix:
+      command: /ssh worker2 restart-kubernetes/
+      arrives: /systemctl restart k3s-agent/
+    after: {resolved: true}
+  card_full:
+    summary: The card of worker2 is full of old images, so k3s stopped
+    faults:
+      - kubelet_stopped_by_full_disk: {node: worker2, since: 20m}
+    also: [SecurityServiceDown, DiskAlmostFull]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, full: bad}
+      likely: full
+      finding: /5% or less available/
+      map:
+        - {name: Root disk, state: bad, status: Low space}
+      rule_metrics: [kube_node_status_condition]
+      remedy: {check: full, action: repair_files, with: {machine: worker2}}
+    fix:
+      command: /ssh worker2 clean-images/
+      arrives: /crictl rmi --prune/
+    after: {resolved: true}
+  after_update:
+    summary: The new k3s does not start with the old settings
+    faults:
+      - kubelet_stopped: {node: worker2, since: 20m, says: ['level=fatal msg="Error: unknown flag: --kube-proxy-old"', "k3s-agent.service: Failed with result 'exit-code'."]}
+    also: [SecurityServiceDown]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, log: {says: /unknown flag/}}
+      likely: log
+      finding: /configuration or migration error/
+      rule_metrics: [kube_node_status_condition]
+      remedy: {check: log, action: undo_kubernetes_update, with: {node: worker2}}
+    fix:
+      command: /ssh worker2 undo-k3s/
+      arrives: /systemctl restart k3s-agent/
+    after: {resolved: true}
+  certificate_expired:
+    summary: The certificate of k3s on worker2 ended
+    faults:
+      - kubelet_stopped: {node: worker2, since: 20m, says: ['level=error msg="tls: failed to verify certificate: x509: certificate has expired or is not yet valid"']}
+    also: [SecurityServiceDown]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, log: {says: /certificate has expired/}}
+      likely: log
+      finding: /expired certificate/
+      rule_metrics: [kube_node_status_condition]
+      remedy: {check: log, action: restart_kubernetes, with: {node: worker2}}
+    fix: {command: /ssh worker2 restart-kubernetes/}
+    after: {resolved: true}
+  weak_power:
+    summary: The power supply of worker2 is too weak, and k3s stopped
+    faults:
+      - weak_power: {machine: worker2, since: 3h}
+      - kubelet_stopped: {node: worker2, since: 20m}
+    also: [SecurityServiceDown]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, power: bad}
+      likely: power
+      finding: /reported undervoltage/
+      rule_metrics: [kube_node_status_condition]
+      remedy: none
+  no_ssh:
+    summary: Neither Kubernetes nor SSH on worker2 answers
+    faults:
+      - kubelet_stopped: {node: worker2, since: 20m}
+      - no_ssh: {machine: worker2}
+    also: [SecurityServiceDown]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, health: unknown, log: unknown}
+      likely: health
+      finding: /SSH health check failed on worker2/
+      # A restart goes over the same SSH
+      rule_metrics: [kube_node_status_condition]
+      remedy: none

@@ -1,0 +1,8 @@
+# Start it with bin/sim up DiskReadOnly. See ../../README.md
+name: ${SIM_PROJECT:-handrail-sim}
+include:
+  - project_directory: .
+    path:
+      - ../../stack/core.yaml
+      - ../../stack/machines/master.yaml
+      - ../../stack/machines/worker1.yaml

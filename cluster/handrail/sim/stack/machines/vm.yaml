@@ -1,0 +1,18 @@
+services:
+  machine-vm:
+    image: handrail-sim-machine
+    build:
+      context: ../../../../..
+      dockerfile: cluster/handrail/sim/machine/Dockerfile
+      args:
+        DEBIAN_IMAGE: ${DEBIAN_IMAGE:-public.ecr.aws/docker/library/debian:trixie}
+    environment: {SIM_MACHINE: vm}
+    hostname: vm
+    init: true
+    depends_on:
+      world: {condition: service_healthy}
+    volumes:
+      - shared:/shared:ro
+    networks:
+      tailnet: {}
+    mem_limit: 64m

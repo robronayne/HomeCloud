@@ -1,0 +1,14 @@
+alert: RestoreTestLate
+family: restore_test_failed
+variants:
+  not_run:
+    summary: The last restore test was 45 days ago, and it worked
+    faults:
+      - restore_test_old: {ago: 45d}
+    expect:
+      labels: {test: Immich, severity: warning}
+      checks: {worked: ok, recent: bad, backup: ok}
+      likely: recent
+      remedy: {check: recent, action: test_restore, with: {test: immich}}
+    fix: {command: /ssh vm restore-test immich/}
+    after: {resolved: true}

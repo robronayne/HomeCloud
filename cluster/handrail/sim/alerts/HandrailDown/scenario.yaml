@@ -1,0 +1,19 @@
+alert: HandrailDown
+family: handrail_trouble
+variants:
+  scrape_blocked:
+    summary: Prometheus cannot reach Handrail, and everything else can
+    faults:
+      - cut: {what: handrail-metrics}
+    expect:
+      labels: {severity: warning}
+      checks: {database: unknown, pi: ok, postgres: ok}
+      silent: [database]
+      nothing: [handrail_database_up]
+      # It must not blame the password of a database that nobody measured
+      finding: /no Handrail database metric/
+      rule_metrics_elsewhere: the metric that is missing is its own
+      remedy: none
+    after:
+      by_hand: [{mend: {what: handrail-metrics}}]
+      resolved: true

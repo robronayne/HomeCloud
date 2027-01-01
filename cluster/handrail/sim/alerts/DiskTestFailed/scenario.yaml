@@ -1,0 +1,17 @@
+alert: DiskTestFailed
+family: disk_failing
+title: "Disk write test failed on {node}"
+variants:
+  worker_card:
+    summary: What the card of worker3 gives back is not what was written
+    faults:
+      - write_test_failed: {machine: worker3, since: 50m}
+    expect:
+      labels: {node: worker3, mount: /, severity: critical}
+      checks: {writes: bad, writable: ok, log: {state: bad, says: /other than what was written/}}
+      likely: writes
+      finding: /Copy the data before rebooting/
+      rule_metrics: [homecloud_disk_write_test_success]
+      remedy: {check: writes, action: rescue_data, with: {node: worker3}}
+    fix: {command: /rescue-send \| ssh master rescue-receive worker3/}
+    after: {resolved: false, why: the card has to be replaced}

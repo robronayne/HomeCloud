@@ -1,0 +1,32 @@
+alert: PatchLate
+family: patching_failed
+title: "Patching overdue on {node}"
+variants:
+  worker:
+    summary: worker3 was not updated for 45 days
+    faults:
+      - last_patched: {machine: worker3, ago: 45d}
+    expect:
+      labels: {node: worker3, severity: warning}
+      checks: {patched: ok, pis: ok, open: ok, services: ok}
+      likely: late
+      finding: /overdue on worker3/
+      nothing: ['service="patching"']
+      remedy: {check: late, action: start_patching}
+    fix:
+      command: /kubectl create -f -/
+      arrives: /patching_started/
+    after: {resolved: true}
+  vm:
+    summary: The VM was not updated for 45 days
+    faults:
+      - last_patched: {machine: vm, ago: 45d}
+    expect:
+      labels: {instance: "vm:9100"}
+      checks: {patched: ok, pis: ok}
+      likely: late
+      nothing: ['service="patching"']
+      remedy: {check: late, action: patch_vm}
+    fix:
+      command: /ssh vm patch/
+    after: {resolved: true}

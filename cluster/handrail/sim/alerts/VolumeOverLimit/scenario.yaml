@@ -1,0 +1,18 @@
+alert: VolumeOverLimit
+family: volume_full
+variants:
+  sudden_jump:
+    summary: Grafana suddenly uses more than its limit
+    faults:
+      - volume_grew: {namespace: monitoring, claim: grafana, percent: 130, since: 3h}
+    expect:
+      labels: {claim: grafana, namespace: monitoring, severity: warning}
+      checks: {budget: bad, running: ok, limits: {says: /1024/}}
+      likely: budget
+      finding: /exceeds its soft limit/
+      map:
+        - {name: Soft limit, state: bad, status: Exceeded}
+      nothing: ['service=~?"grafana']
+      remedy: {check: budget, action: restart_service, with: {service: monitoring/grafana}}
+    fix: {command: /kubectl rollout restart deployment.grafana -n monitoring/}
+    after: {resolved: true}

@@ -1,0 +1,54 @@
+alert: PatchFailed
+family: patching_failed
+variants:
+  download_failed:
+    summary: worker2 could not download an update
+    faults:
+      - patch_failed: {machine: worker2, since: 5h, says: ["Err:3 http://deb.debian.org/debian trixie InRelease", "E: Failed to fetch http://deb.debian.org/debian/pool/main/o/openssl/openssl.deb  Temporary failure resolving 'deb.debian.org'"]}
+      - patching_run: {since: 5h, at_step: worker2, says: "Gave up: patching worker2 failed"}
+    also: [PatchingStopped]
+    expect:
+      labels: {node: worker2, severity: warning}
+      checks: {patched: bad, patching: {state: bad, says: "/worker2: FAILED/"}, machine: {says: /Failed to fetch/}, pis: ok, services: ok, safe: ok}
+      likely: machine
+      finding: /package download failed/
+      remedy: {check: machine, action: start_patching}
+    fix:
+      command: /kubectl create -f -/
+      arrives: /patching_started/
+    after: {resolved: true}
+  vm_failed:
+    summary: The updates of the VM failed
+    faults:
+      - patch_failed: {machine: vm, since: 5h, says: ["dpkg: error processing package docker-ce (--configure)", "E: Sub-process /usr/bin/dpkg returned an error code (1)"]}
+    expect:
+      labels: {instance: "vm:9100"}
+      checks: {patched: bad, machine: {says: /dpkg/}, pis: ok}
+      likely: patched
+      finding: /failed patch on the VM/
+      nothing: ['service="patching"']
+      remedy: {check: patched, action: patch_vm}
+    fix:
+      command: /ssh vm patch/
+      arrives: /homecloud-patch.service/
+    after: {resolved: true}
+  kubernetes_not_back:
+    summary: Kubernetes on worker3 did not start again after the update
+    faults:
+      - patch_failed: {machine: worker3, since: 3h, says: ["Restarting"]}
+      - patching_run: {since: 4h, at_step: worker3}
+      - kubelet_stopped: {node: worker3, since: 3h}
+    also: [PatchingStopped, KubernetesDown, SecurityServiceDown]
+    expect:
+      labels: {node: worker3}
+      checks: {pis: {state: bad, says: /worker3/}, patched: bad, services: bad, log: {says: /Gave up after/}}
+      likely: pis
+      finding: /node readiness check failed/
+      remedy: {check: pis, action: restart_kubernetes, with: {node: worker3}}
+    fix:
+      command: /ssh worker3 restart-kubernetes/
+    after:
+      resolved: false
+      why: worker3 still has to be patched, and the next button does that
+      checks: {pis: ok}
+      next: start_patching

@@ -1,0 +1,42 @@
+alert: SecurityServiceDown
+family: service_down
+title: "Missing replicas for {what}"
+variants:
+  cilium_missing:
+    summary: Cilium does not start on worker3
+    faults:
+      - pod_missing: {namespace: kube-system, name: cilium, node: worker3, since: 40m}
+    expect:
+      labels: {what: cilium, severity: warning}
+      checks: {pods: {state: bad, says: /cilium/}, nodes: ok, deployed: ok}
+      likely: pods
+      finding: /pods are unavailable/
+      rule_metrics_elsewhere: its pods in Kubernetes say more than their number
+      nothing: ['service=~?"cilium']
+      remedy: none
+  kyverno_down:
+    summary: Kyverno starts and stops again and again
+    faults:
+      - deployment_crashing: {namespace: kyverno, name: kyverno-admission-controller, since: 40m}
+    expect:
+      labels: {what: kyverno}
+      checks: {pods: {state: bad, says: /kyverno/}, nodes: ok}
+      likely: pods
+      rule_metrics_elsewhere: its pods in Kubernetes say more than their number
+      # Handrail may not restart Kyverno, see "restart" in the values of its chart
+      nothing: ['service=~?"kyverno']
+      remedy: none
+  flux_failed:
+    summary: Flux could not deploy a new version of Kyverno
+    faults:
+      - release_failed: {name: kyverno-admission-controller, since: 40m}
+      - deployment_crashing: {namespace: kyverno, name: kyverno-admission-controller, heals: deploy, since: 40m}
+    expect:
+      labels: {what: kyverno}
+      checks: {deployed: bad, pods: bad}
+      likely: deployed
+      rule_metrics_elsewhere: its pods in Kubernetes say more than their number
+      nothing: ['service=~?"kyverno']
+      remedy: {check: deployed, action: deploy_now}
+    fix: {command: /kubectl annotate gitrepository flux-system/}
+    after: {resolved: true}

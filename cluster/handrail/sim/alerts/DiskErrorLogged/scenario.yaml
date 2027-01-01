@@ -1,0 +1,30 @@
+alert: DiskErrorLogged
+family: disk_failing
+variants:
+  io_errors:
+    summary: Linux on worker1 logs errors of its card
+    faults:
+      - kernel_says: {machine: worker1, since: 3m, lines: ["mmc0: cache flush error -110", "I/O error, dev mmcblk0, sector 2371584 op 0x1:(WRITE) flags 0x800", "Buffer I/O error on dev mmcblk0p2, logical block 296448, lost async page write"]}
+    expect:
+      labels: {node: worker1, severity: warning}
+      priority: P2
+      checks: {writes: ok, log: {state: bad, says: /I.O error/}}
+      likely: log
+      finding: /disk errors/
+      rule_metrics_elsewhere: it asks the Pi itself for these lines, over SSH
+      remedy: {check: log, action: rescue_data, with: {node: worker1}}
+    fix: {command: /rescue-send \| ssh master rescue-receive worker1/}
+    after: {resolved: false, why: the lines count for 15 minutes}
+  usb_disconnect:
+    summary: The SSD of the master was away for a second
+    faults:
+      - kernel_says: {machine: master, since: 3m, lines: ["usb 2-1: USB disconnect, device number 2", "usb 2-1: new SuperSpeed USB device number 3 using xhci-hcd"]}
+    expect:
+      labels: {node: master}
+      priority: P2
+      checks: {writes: ok, mounted: ok, log: {state: bad, says: /USB disconnect/}}
+      likely: log
+      rule_metrics_elsewhere: it asks the Pi itself for these lines, over SSH
+      remedy: {check: log, action: check_disk, with: {machine: master, kind: write}}
+    fix: {command: /ssh master disk-check write/}
+    after: {resolved: false, why: the lines count for 15 minutes}

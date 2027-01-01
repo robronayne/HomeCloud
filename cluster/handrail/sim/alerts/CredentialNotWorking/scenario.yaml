@@ -1,0 +1,23 @@
+alert: CredentialNotWorking
+family: key_rotation
+variants:
+  vpn_rejected:
+    summary: Proton does not accept the key that is in use
+    vault_writer: true
+    faults:
+      - credential_rejected: {namespace: vpn, name: protonvpn, since: 30m}
+    expect:
+      labels: {name: protonvpn, severity: warning}
+      checks: {works: bad, vault: ok, known: ok}
+      likely: works
+      finding: /could not verify the VPN credential/
+      map:
+        - {name: Cluster key verification, state: bad, status: Rejected}
+      remedy: {check: works, action: replace_vpn_key, with: {item: protonvpn-wireguard-cluster}}
+      rule_metrics_elsewhere: it asks the ExpiringCredential itself, which the metric is made from
+    fix:
+      input: {key: c2ltdWxhdGVkLWtleS1vbmx5LW5vdC1hLXJlYWwtNCE=}
+      arrives: /credential_verified/
+      vault: {protonvpn-wireguard-cluster: key}
+      says: /VPN verification passed/
+    after: {resolved: true}

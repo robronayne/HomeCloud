@@ -1,0 +1,33 @@
+alert: HandrailNoDatabase
+family: handrail_trouble
+variants:
+  postgres_stopped:
+    summary: The postgres Pi is on, and PostgreSQL on it is not
+    without: [database]
+    faults:
+      - postgres_stopped: {}
+    expect:
+      labels: {severity: warning}
+      checks: {database: bad, pi: ok, postgres: bad, health: {says: /load average/}}
+      likely: postgres
+      finding: /PostgreSQL probe failed/
+      map:
+        - {name: Handrail, state: bad, status: Disconnected}
+        - {name: PostgreSQL, state: bad}
+      remedy: {check: postgres, action: restart_pi, with: {machine: postgres}}
+    fix:
+      command: /ssh postgres restart/
+      arrives: /systemctl reboot/
+    after: {resolved: true, unlisted: it is over before Alertmanager tries to tell Handrail about it again}
+  password_wrong:
+    summary: PostgreSQL works, with another password than Handrail has
+    without: [database]
+    faults:
+      - database_password_changed: {}
+    expect:
+      checks: {database: bad, pi: ok, postgres: ok}
+      likely: database
+      finding: /cannot connect to PostgreSQL/
+      remedy: {check: database, action: sync_secret, with: {secret: monitoring/handrail-database}}
+    fix: {command: /kubectl annotate externalsecret handrail-database -n monitoring/}
+    after: {resolved: true}
