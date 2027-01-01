@@ -1,0 +1,7 @@
+*
+!cluster/handrail
+cluster/handrail/HandrailShowcase.*
+cluster/handrail/test
+cluster/handrail/tmp
+cluster/handrail/log
+cluster/handrail/public/assets

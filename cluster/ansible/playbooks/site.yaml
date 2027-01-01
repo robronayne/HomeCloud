@@ -52,3 +52,6 @@
 
 - name: Prepare the monthly patching
   import_playbook: deploy_patch.yaml
+
+- name: Let Handrail reach the Pis and its database
+  import_playbook: deploy_handrail.yaml

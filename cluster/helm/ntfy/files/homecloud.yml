@@ -1,8 +1,10 @@
 # Turns what Alertmanager sends into a short message. The text itself is written next to
-# each alert, in the prometheus chart.
+# each alert, in the prometheus chart. The link opens the alert in Handrail.
 title: |
   {{ if eq .status "resolved" }}{{ .commonAnnotations.resolved }}{{ else }}{{ .commonAnnotations.title }}{{ end }}
 message: |
-  {{ if eq .status "resolved" }}Nothing to do.{{ else }}{{ .commonAnnotations.message }}{{ end }}
+  {{ if eq .status "resolved" }}Nothing to do.{{ else }}{{ .commonAnnotations.message }}{{ range .alerts }}
+
+  What to do: https://handrail.homecloud.internal/alerts/{{ .fingerprint }}{{ end }}{{ end }}
 priority: |
   {{ if eq .status "resolved" }}3{{ else if eq .commonLabels.severity "critical" }}5{{ else }}4{{ end }}

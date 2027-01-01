@@ -1,0 +1,10 @@
+<% results.each do |result| %>
+  <div class="check <%= result.state %>">
+    <i role="img" aria-label="<%= { loading: "Looking", ok: "Passed", bad: "Failed", waiting: "Pending", unknown: "Unknown", info: "Information" }.fetch(result.state) %>"></i>
+    <div><b><%= result.label.to_s.match?(/\A[a-z]/) ? "Check for #{result.label}" : result.label %></b><% if result.text.present? %><span><%= result.text %></span><% end %>
+      <% Array(result.graph).each do |line| %><%= graph(line) %><% end %>
+      <% if result.transcript.present? || result.lines.any? %>
+        <details <%= "open" if preferences["log"] && result.lines.size <= 12 %> id="lines-<%= Digest::MD5.hexdigest(result.label) %>"><summary><%= pluralize(result.lines.size, "line") %></summary><pre><%= result.transcript || result.lines.join("\n") %></pre></details>
+      <% end %></div>
+  </div>
+<% end %>

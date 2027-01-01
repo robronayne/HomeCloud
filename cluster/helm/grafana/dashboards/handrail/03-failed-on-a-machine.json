@@ -1,0 +1,66 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "color": {
+        "mode": "thresholds"
+      },
+      "mappings": [],
+      "noValue": "0",
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "green",
+            "value": null
+          },
+          {
+            "color": "red",
+            "value": 1
+          }
+        ]
+      },
+      "unit": "short"
+    },
+    "overrides": []
+  },
+  "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 12,
+    "y": 0
+  },
+  "id": 3,
+  "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+      "values": false,
+      "calcs": [
+        "lastNotNull"
+      ],
+      "fields": ""
+    },
+    "textMode": "auto"
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "sum(count_over_time({service=\"handrail\", job=\"handrail\"} | json | drop __error__, __error_details__ | event=\"program.failed\" | failed_at=\"remote host\" [$__range]))",
+      "queryType": "instant",
+      "refId": "A"
+    }
+  ],
+  "title": "Failed on a Machine",
+  "type": "stat",
+  "description": "The machine was reached, and the command did not work there. From buttons and checks"
+}

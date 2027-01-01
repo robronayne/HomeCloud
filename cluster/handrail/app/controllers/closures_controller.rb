@@ -1,0 +1,41 @@
+# The X beside an alert that is snoozed or over. An open one has to be snoozed first
+class ClosuresController < ApplicationController
+  def create
+    occurrence = Time.iso8601(params[:occurrence].to_s)
+    return removed("closed") if AlertClosure.remove(params[:fingerprint], occurrence)
+
+    alert = Alertmanager.alerts.find { |row| row.fingerprint == params[:fingerprint] && row.starts_at.utc.iso8601(6) == params[:occurrence] }
+    return refused("This incident has changed. Nothing was closed.") unless alert
+    return refused("This incident is open. Snooze it first.") unless alert.silenced
+
+    AlertClosure.create(alert)
+    removed("quiet")
+  rescue ArgumentError
+    refused("This incident has changed. Nothing was closed.")
+  rescue Unavailable
+    refused("Alertmanager could not confirm the change. Nothing was closed.")
+  end
+
+  # Everything under Resolved, up to the newest one that the page showed
+  def all
+    count = AlertClosure.remove_all(Time.iso8601(params[:until].to_s))
+    return refused("The database could not confirm the change. Nothing was closed.") unless count
+
+    Events.info("alert.closed", "#{count} alerts were closed", count:, by: device)
+    redirect_to root_path(filter: "closed"), notice: "#{helpers.pluralize(count, 'alert')} closed.", status: :see_other
+  rescue ArgumentError
+    refused("The list has changed. Nothing was closed.")
+  end
+
+  private
+
+  def removed(filter)
+    Events.info("alert.closed", "An alert was closed", fingerprint: params[:fingerprint], by: device)
+    redirect_to(root_path(filter:), notice: "Alert closed.", status: :see_other)
+  end
+
+  def refused(reason)
+    Events.warn("alert.not_closed", reason, fingerprint: params[:fingerprint], by: device)
+    redirect_to(root_path, alert: reason, status: :see_other)
+  end
+end

@@ -1,0 +1,39 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 33
+  },
+  "id": 9,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=\"handrail\", job=\"host\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{.node}}: {{.message}}{{if .seconds}} ({{.seconds}}s){{end}}`}}\"",
+      "queryType": "range",
+      "refId": "A",
+      "maxLines": 500
+    }
+  ],
+  "title": "On the Machines",
+  "type": "logs",
+  "description": "What the Pis and the VM wrote down themselves, also when the connection was lost meanwhile"
+}

@@ -1,0 +1,4 @@
+<turbo-frame id="tray" aria-live="polite">
+  <% command = Commands.running.find { |item| item.incident == [@alert.fingerprint, @alert.starts_at] } %>
+  <%= render("commands/command", command:) if command %>
+</turbo-frame>

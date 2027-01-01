@@ -14,7 +14,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 
 | Service | Namespace | Deployed by | Purpose |
 |---------|-----------|-------------|---------|
-| PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data) |
+| PostgreSQL | bare metal | Ansible | `surf_analytics` (ingested swell and wind data), and the history of Handrail |
 | Garage | `storage` | Helm | S3-compatible storage for logs (on the master SSD) |
 | Prometheus | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, and service metrics with 15-day retention |
 | Grafana | `monitoring` | Helm | Machine, Kubernetes, PostgreSQL, service, network, and log dashboards |
@@ -23,6 +23,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Uptime Kuma | `monitoring` | Helm | Checks that every service is up |
 | ntfy, Alertmanager | `monitoring` | Helm | Alerts on your phone |
 | Glance | `monitoring` | Helm | Home page with the health of everything |
+| Handrail | `monitoring` | Helm, Ansible | Explains alerts on your phone, with checks and buttons |
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
 | Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
@@ -53,7 +54,7 @@ cluster/
 │   ├── playbooks/              # site.yaml plus one playbook per component
 │   ├── roles/                  # common, fixed_ip, docker, k3s_master/worker, helm, coredns,
 │   │                           # node_exporter, postgres, postgres_exporter, s3_storage,
-│   │                           # ssh_security, fluent_bit
+│   │                           # ssh_security, fluent_bit, handrail
 │   ├── vars/                   # secrets.yaml (vault-encrypted) + example
 │   └── README.md
 ├── helm/                       # Kubernetes deployments
@@ -66,6 +67,7 @@ cluster/
 │   ├── uptime-kuma/            # Checks that every service is up
 │   ├── ntfy/                   # Alerts on your phone
 │   ├── glance/                 # Home page with the health of everything
+│   ├── handrail/               # Explains alerts on your phone
 │   ├── gluetun/                # ProtonVPN gateway for outbound traffic
 │   ├── homecloud-operator/     # The cluster's own kinds, such as HomeService
 │   ├── vm-services/            # The one list of services on the VM
@@ -81,9 +83,10 @@ cluster/
 │   └── README.md
 ├── flux/                       # Deploys the charts from main, and updates images
 ├── postgres/                   # SQL for the PostgreSQL databases
-│   ├── databases/              # surf_analytics (ingested data)
-│   ├── roles/                  # argo_read, argo_write
-│   └── users/                  # platform_admin, argo_runner
+│   ├── databases/              # surf_analytics (ingested data), handrail
+│   ├── roles/                  # argo_read, argo_write, handrail_write
+│   └── users/                  # platform_admin, argo_runner, handrail
+├── handrail/                   # Ruby app that explains alerts, with buttons to repair them
 ├── operator/                   # Go code of homecloud-operator
 ├── tools/                      # Image with the tools for the backups and the patching
 └── web-scraping/               # Scraper image run by Argo
@@ -108,7 +111,7 @@ cluster/
 
  Logs of every pod, k3s, SSH, PostgreSQL ──► Fluent Bit ──► Loki ──► Garage bucket loki
 
- Prometheus ──► Alertmanager ──► ntfy ──► your phone
+ Prometheus ──► Alertmanager ──► ntfy ──► your phone ──► Handrail
  Prometheus, Loki, Pi-hole ──► Glance (home page)
 ```
 
@@ -164,6 +167,7 @@ helm upgrade --install fluent-bit ./helm/fluent-bit -n monitoring
 # Then the apps: helm/filebrowser/README.md and helm/syncthing/README.md
 # Then the home page and uptime checks: helm/uptime-kuma/README.md and helm/glance/README.md
 # Then Portainer: helm/portainer/README.md
+# Then Handrail, which explains the alerts on your phone: handrail/README.md
 # Last, Flux, which deploys every change after this: flux/README.md
 ```
 
@@ -176,6 +180,7 @@ The scraper image is built and pushed by GitHub Actions when `cluster/web-scrapi
 | Service | URL |
 |---------|-----|
 | Glance | https://glance.homecloud.internal. Start here |
+| Handrail | https://handrail.homecloud.internal. When something is wrong (login in Vaultwarden) |
 | Uptime Kuma | https://uptime-kuma.homecloud.internal |
 | ntfy | https://ntfy.homecloud.internal |
 | Vaultwarden | https://vaultwarden.homecloud.internal |

@@ -1,5 +1,5 @@
 // Opens a pull request when something that Flux does not update has a new version. What each one
-// needs besides merging is in runbooks/manual-updates.md, and the pull request says so too.
+// needs besides merging is in cluster/flux/manual-updates.md, and the pull request says so too.
 // Needs the Renovate app: https://github.com/apps/renovate
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
@@ -16,7 +16,7 @@
   semanticCommits: 'enabled',
 
   // Not docker-compose and helm-values: Flux updates those images, or they are locked on purpose
-  enabledManagers: ['custom.regex', 'dockerfile', 'flux', 'github-actions', 'gomod', 'helmv3', 'pip_requirements', 'terraform'],
+  enabledManagers: ['bundler', 'custom.regex', 'dockerfile', 'flux', 'github-actions', 'gomod', 'helmv3', 'pip_requirements', 'terraform'],
   postUpdateOptions: ['gomodTidy'],
 
   customManagers: [
@@ -83,7 +83,7 @@
     },
     {
       matchPackageNames: ['bitwarden/clients'],
-      prBodyNotes: ['Set the second version in `cli.url`, the `sha256`, and `appVersion` in `Chart.yaml` too. See "The Bitwarden CLI" in [the runbook](../blob/main/runbooks/manual-updates.md#the-bitwarden-cli).'],
+      prBodyNotes: ['Set the second version in `cli.url`, the `sha256`, and `appVersion` in `Chart.yaml` too. See "The Bitwarden CLI" in [the steps](../blob/main/cluster/flux/manual-updates.md#the-bitwarden-cli).'],
     },
     {
       matchPackageNames: ['external-secrets', 'cert-manager', 'trust-manager'],
@@ -108,6 +108,11 @@
       matchFileNames: ['cluster/operator/**'],
       groupName: 'homecloud-operator',
       prBodyNotes: ['Run `make generate && make test` in `cluster/operator`, and raise `appVersion` in `cluster/helm/homecloud-operator/Chart.yaml`.'],
+    },
+    {
+      matchFileNames: ['cluster/handrail/**'],
+      groupName: 'Handrail',
+      prBodyNotes: ['Raise `appVersion` in `cluster/helm/handrail/Chart.yaml`, or the Pis keep the old one.'],
     },
     {
       // Merging only changes the file. The next "terraform apply" uses it

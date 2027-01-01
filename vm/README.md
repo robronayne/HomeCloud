@@ -186,7 +186,7 @@ sudo systemctl start homecloud-update     # do not wait for 04:00
 journalctl -u homecloud-update -n 50      # what it did
 ```
 
-**Ubuntu and Docker** update on the first of each month at 5:00, two hours after the Pis. The containers stop for a minute if Docker has a new version. See [Monthly Patching](../runbooks/monthly-patching.md). **WSL**, with its kernel, updates when the PC starts, at most once every 4 weeks.
+**Ubuntu and Docker** update on the first of each month at 5:00, two hours after the Pis. The containers stop for a minute if Docker has a new version. See [Monthly Patching](../cluster/helm/patching/monthly-patching.md). **WSL**, with its kernel, updates when the PC starts, at most once every 4 weeks.
 
 ```bash
 sudo systemctl start homecloud-patch      # do not wait for the first
@@ -399,6 +399,8 @@ It deploys that checkout, so pull first. The secrets stay on the VM, and the che
 | Compose files, settings, upgrades, logs, restarts of services | Yes | Yes |
 | Start the VM when it is off, and attach the media disk | No | At startup, or `start_servers.ps1` |
 | VM size, home network ports, the startup task | No | `bootstrap.ps1` |
+
+**[Handrail](../cluster/handrail/README.md)** reaches the VM on port 2222, with a key of its own that can start [a few commands](ansible/roles/handrail/files/homecloud-handrail.sh) and nothing else. On port 22, Tailscale answers, and it knows no such keys.
 
 **The Pis** need nothing new in Tailscale. They use their own SSH keys: `ssh pi@master.homecloud.internal`, and the same for `worker1`, `worker2`, `worker3` and `postgres`.
 

@@ -83,6 +83,21 @@ policies:
           app.kubernetes.io/name: patching
         ports: [9090]
 
+  # Its buttons can restart things. It has a login, but nothing else in the cluster needs it
+  - name: handrail
+    namespace: monitoring
+    labels:
+      app.kubernetes.io/name: handrail
+    from:
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: prometheus
+        ports: [3000]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/component: alertmanager
+        ports: [3000]
+
   - name: alertmanager
     namespace: monitoring
     labels:

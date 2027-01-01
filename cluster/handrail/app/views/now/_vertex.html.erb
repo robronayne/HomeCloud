@@ -1,0 +1,4 @@
+<% target = node.key && @results&.key?(node.key) ? "#probe-#{node.key}" : nil %>
+<%= content_tag(target ? :a : :div, class: "vertex #{node.state}#{" centered" if node.key == :updated}", href: target, title: map_label(node.name)) do %>
+  <%= glyph(node.kind) %><b><%= map_label(node.name) %></b><small><%= map_label(node.status) %></small>
+<% end %>

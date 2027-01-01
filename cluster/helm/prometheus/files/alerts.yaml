@@ -34,7 +34,7 @@ groups:
           severity: critical
         annotations:
           title: "{{ $labels.node }} is down"
-          message: "It has not answered for 3 minutes. Check its power, its network cable, and its microSD card: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          message: "It has not answered for 3 minutes. Check its power, its network cable, and its microSD card: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "{{ $labels.node }} is back"
 
       # The Pi answers, but Kubernetes on it does not
@@ -62,7 +62,7 @@ groups:
           resolved: "{{ $labels.node }} has cooled down"
 
   # The checks run on each Pi, see cluster/ansible/roles/disk_health. What to do about each alert
-  # is in runbooks/disk-health.md
+  # is in cluster/ansible/roles/disk_health/README.md
   - name: disks
     rules:
       # Linux does this after an error, to protect what is on it. Node Exporter keeps running
@@ -78,7 +78,7 @@ groups:
           severity: critical
         annotations:
           title: "{{ $labels.node }} can no longer write to {{ $labels.mountpoint }}"
-          message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "{{ $labels.node }} can write to {{ $labels.mountpoint }} again"
 
       - alert: DiskMissing
@@ -88,7 +88,7 @@ groups:
           severity: critical
         annotations:
           title: "{{ $labels.mount }} is missing on {{ $labels.node }}"
-          message: "The drive is not mounted. Check its cable. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          message: "The drive is not mounted. Check its cable. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "{{ $labels.mount }} is back on {{ $labels.node }}"
 
       # Every 15 minutes, a file is written and read back
@@ -101,7 +101,7 @@ groups:
           severity: critical
         annotations:
           title: "{{ $labels.mount }} on {{ $labels.node }} is failing"
-          message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "{{ $labels.mount }} on {{ $labels.node }} passes its test again"
 
       - alert: DiskErrors
@@ -112,8 +112,8 @@ groups:
         labels:
           severity: warning
         annotations:
-          title: "A disk of {{ $labels.node }} is wearing out"
-          message: "It has {{ $value }} {{ $labels.what }}. Plan to replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          title: "{{ $labels.node }} has {{ $labels.what }}"
+          message: "{{ $value }} counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "The disk of {{ $labels.node }} has no errors any more"
 
       - alert: DiskUnhealthy
@@ -122,7 +122,7 @@ groups:
           severity: critical
         annotations:
           title: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it will fail"
-          message: "Replace it now. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md"
+          message: "Replace it now. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
           resolved: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it is healthy"
 
       - alert: FilesDamaged
@@ -131,7 +131,7 @@ groups:
           severity: warning
         annotations:
           title: "Damaged files on {{ $labels.node }}"
-          message: "{{ $value }} of the kind \"{{ $labels.kind }}\". Which ones, and how to repair them: https://github.com/robronayne/HomeCloud/blob/main/runbooks/disk-health.md#damaged-files"
+          message: "{{ $value }} of the kind \"{{ $labels.kind }}\". Which ones, and how to repair them: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md#damaged-files"
           resolved: "No damaged files on {{ $labels.node }} any more"
 
       # A check that quietly stopped would look the same as a healthy disk
@@ -148,7 +148,7 @@ groups:
           message: "Run on {{ $labels.node }}: journalctl -u homecloud-disk-check@{{ $labels.check }}"
           resolved: "The disks of {{ $labels.node }} are being checked again"
 
-  # The monthly updates of the Pis and the VM, see runbooks/monthly-patching.md
+  # The monthly updates of the Pis and the VM, see cluster/helm/patching/monthly-patching.md
   - name: patching
     rules:
       - alert: PatchFailed
@@ -157,7 +157,7 @@ groups:
           severity: warning
         annotations:
           title: "Updating {{ $labels.node }} failed"
-          message: "The machines after it were left alone. To see why, and go on: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#when-it-fails"
+          message: "The machines after it were left alone. To see why, and go on: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#when-it-fails"
           resolved: "Updating {{ $labels.node }} works again"
 
       # Nothing was updated then, or a check afterwards failed
@@ -167,7 +167,7 @@ groups:
           severity: warning
         annotations:
           title: "The monthly patching stopped"
-          message: "Run: kubectl logs -n argo -l app.kubernetes.io/name=patching --tail=20. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#when-it-fails"
+          message: "Run: kubectl logs -n argo -l app.kubernetes.io/name=patching --tail=20. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#when-it-fails"
           resolved: "The monthly patching has not failed for a day"
 
       - alert: PatchLate
@@ -179,7 +179,7 @@ groups:
           severity: warning
         annotations:
           title: "{{ $labels.node }} was not updated this month"
-          message: "The last time was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/runbooks/monthly-patching.md#by-hand"
+          message: "The last time was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#by-hand"
           resolved: "{{ $labels.node }} is up to date again"
 
       # The patching takes a Pi out of service first, and leaves it so when something goes wrong
@@ -189,9 +189,9 @@ groups:
         labels:
           severity: warning
         annotations:
-          title: "{{ $labels.node }} gets no new services"
-          message: "It was taken out of service, by the patching or by hand. Once it is fine, run: kubectl uncordon {{ $labels.node }}"
-          resolved: "{{ $labels.node }} is in service again"
+          title: "{{ $labels.node }} is cordoned"
+          message: "New pods cannot be scheduled on it. The patching or somebody cordoned it over an hour ago. Once it is fine, run: kubectl uncordon {{ $labels.node }}"
+          resolved: "{{ $labels.node }} is no longer cordoned"
 
   - name: expiry
     interval: 5m
@@ -286,6 +286,29 @@ groups:
 
   # Reported by the backup jobs on the WSL VM and the Pis, see backups/README.md. Vaultwarden's is a CronJob, so the first three rules make the same metrics from
   # what Kubernetes knows about it
+  - name: handrail
+    rules:
+      - alert: HandrailDown
+        expr: absent(up{job="handrail"} == 1)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          title: "Handrail is down"
+          message: "The alerts still arrive, but without its checks and buttons. Run: kubectl describe pod -n monitoring -l app.kubernetes.io/name=handrail"
+          resolved: "Handrail is back"
+
+      # Not while the whole postgres Pi is down. PiDown says that already
+      - alert: HandrailNoDatabase
+        expr: handrail_database_up == 0 unless on () up{job="raspberry-pi-nodes", instance=~"postgres:.*"} == 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          title: "Handrail cannot reach its database"
+          message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
+          resolved: "Handrail reaches its database again"
+
   - name: backups
     rules:
       - record: homecloud_backup_last_run_timestamp_seconds

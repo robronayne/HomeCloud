@@ -79,7 +79,7 @@ curl -s https://ipinfo.io/ip                            # yours
 
 ### Replacing the VPN Key
 
-A key lasts one year, and then the VPN stops. You get an alert 30 days before. See the [runbook](../../runbooks/vpn-keys.md#vm).
+A key lasts one year, and then the VPN stops. You get an alert 30 days before. See [the steps](../../cluster/helm/gluetun/vpn-keys.md#vm).
 
 ### Setting Up Each Service
 

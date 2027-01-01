@@ -124,7 +124,7 @@ It logs a line when a port stops answering: `kubectl logs -n networking deploy/n
 
 ## Tailscale Logins That Expire
 
-The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**. See the [runbook](../../../runbooks/tailscale.md).
+The cluster's own login never expires, because of its tag. Each phone and computer has to sign in again every 180 days. To stop it for a device, open **Machines** in the admin console and choose **⋯ → Disable key expiry**. See [the steps](../../../tailscale/sign-ins-and-keys.md).
 
 ## Seeing the Traffic
 
@@ -135,7 +135,7 @@ The **Network - Traffic** dashboard in Grafana shows both of these:
 
 ### Seeing Which Device It Is
 
-By default, all Tailscale devices reach Traefik through the same pod and share its address in the request log. The [alert about wrong passwords](../../../runbooks/failed-logins.md) then cannot name the device.
+By default, all Tailscale devices reach Traefik through the same pod and share its address in the request log. The [alert about wrong passwords](../loki/README.md#alerts) then cannot name the device.
 
 The Tailscale pod also answers on its own Tailscale address, and there it tells Traefik which device is asking. To make your devices use that address:
 

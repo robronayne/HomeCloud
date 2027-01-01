@@ -29,9 +29,10 @@ HomeCloud/
 │   ├── boot/                 # Flash and first-boot scripts for each Pi
 │   ├── ansible/              # Docker, k3s, Helm, PostgreSQL, exporters
 │   ├── helm/                 # Charts: garage, gluetun, networking, vaultwarden, cluster-secrets, pihole, prometheus, loki, grafana, argo-workflows,
-│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, portainer, patching
+│   │                         #   filebrowser, syncthing, fluent-bit, uptime-kuma, ntfy, glance, handrail, portainer, patching
 │   ├── flux/                 # Deploys the charts from main, and updates images
-│   ├── postgres/             # surf_analytics schema, roles, and users
+│   ├── postgres/             # Databases, tables, roles, and users
+│   ├── handrail/             # Ruby app that explains alerts, with buttons to repair them
 │   ├── operator/             # Go code of the cluster's own operator
 │   ├── tools/                # Image with the tools for the backups and the patching
 │   ├── web-scraping/         # Python swell/wind scraper jobs run by Argo
@@ -40,7 +41,6 @@ HomeCloud/
 ├── backups/                  # Ansible role that backs up the Pis and the VM, and tests the backups
 ├── qa/                       # A small copy of all of this in Docker, to try changes in
 ├── tailscale/                # Who can reach what on the tailnet, in Terraform
-├── runbooks/                 # What to do when an alert asks for it, and yearly chores
 ├── .github/workflows/        # Lint checks and image builds
 ├── HomeCloud.png
 └── README.md
@@ -133,6 +133,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Uptime Kuma | any | `monitoring` | Checks that every service is up |
 | ntfy, Alertmanager | any | `monitoring` | Alerts on your phone |
 | Glance | any | `monitoring` | Home page with the health of everything |
+| Handrail | any | `monitoring` | Explains alerts on your phone, with checks and buttons |
 | Grafana | any | `monitoring` | Machine, Kubernetes, PostgreSQL, service, network, and log dashboards |
 | Pi-hole | any | `dns` | Blocks ads for devices on the home network |
 | FileBrowser | master | `apps` | Uploads and downloads files from a web page |
@@ -146,7 +147,7 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Tailscale | any | `networking` | Access from anywhere, service names, and HTTPS |
 | cert-manager | any | `cert-manager` | Creates and renews the HTTPS certificate |
 | Argo Workflows | any | `argo` | Hourly CronWorkflows that run the swell and wind scrapers |
-| PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data) |
+| PostgreSQL | postgres | bare metal | `surf_analytics` (ingested swell and wind data), and the history of Handrail |
 | Node Exporter | all | bare metal | Host metrics for Prometheus |
 | fail2ban | all | bare metal | Blocks addresses that keep failing to log in over SSH |
 | PostgreSQL Exporter | postgres | bare metal | Database metrics for Prometheus |
@@ -160,21 +161,40 @@ Five Pis: `master`, `worker1`–`worker3`, and `postgres`. k3s runs on the first
 | Settings of the VM's services | Nightly | [Gitea](vm/README.md#backups) on the same PC, and [AWS S3](backups/README.md) |
 | Actual Budget, FileBrowser, Syncthing | Nightly | [AWS S3](backups/README.md) in two regions, encrypted |
 | The database of Kubernetes | Nightly | The same |
-| Surf data, movies, TV, books, metrics and logs | Not backed up. They can be replaced | |
+| Surf data, movies, TV, books, metrics, logs, and the history of Handrail | Not backed up. They can be replaced, or missed | |
 
 Once a month, the dump of Immich is [restored into an empty database](backups/README.md#restore-tests) to prove that it works.
 
-If the passwords are gone, start [here](runbooks/vaultwarden-restore.md). Everything you do once or twice a year is in the [runbooks](runbooks/README.md).
+If the passwords are gone, start [here](cluster/helm/vaultwarden/restore.md).
+
+## When Something Is Wrong
+
+Tap the alert on your phone. It opens in [Handrail](cluster/handrail/README.md), which looks for the cause and has a button for the repair. What no button can do, or what you need while the cluster is down, is written down:
+
+| What | When |
+|---|---|
+| [Getting the passwords back](cluster/helm/vaultwarden/restore.md) | Vaultwarden is gone or damaged |
+| [A disk that fails](cluster/ansible/roles/disk_health/README.md) | An alert about a microSD card, the SSD, or damaged files |
+| [Replacing a microSD card or the SSD](cluster/boot/replace-card.md) | It is broken, or about to be |
+| [Monthly patching](cluster/helm/patching/monthly-patching.md) | It stopped halfway, or you want to do it now |
+| [Replacing the AWS keys](backups/aws-keys.md) | One leaked. They never expire, so there is no reminder |
+| [Replacing a ProtonVPN key](cluster/helm/gluetun/vpn-keys.md) | Yearly. Scrapers and phone alerts, or downloads, stop without it |
+| [Kubernetes certificates](cluster/ansible/kubernetes-certificates.md) | Yearly. `kubectl` stops working on your Mac without it |
+| [Tailscale sign-ins and keys](tailscale/sign-ins-and-keys.md) | Every 180 days, for a device that expires |
+| [What nothing updates](cluster/flux/manual-updates.md) | Every 3 months |
+| [Restore drill](backups/restore-drill.md) | Twice a year |
+
+You get an alert ahead of each one with a date. The dates are in the [cluster-secrets values](cluster/helm/cluster-secrets/values.yaml). A key in Vaultwarden starts its year again when you save a new one. After any other, set its next `expires` there, and push it to `main`.
 
 ## Automations
 
 | What | When | If it fails |
 |---|---|---|
 | [Updates of the services](cluster/flux/README.md#image-updates) | 3 days after a release | Email from GitHub, or an alert |
-| [Updates of the Pis, the VM and k3s](runbooks/monthly-patching.md) | The first of each month | It stops at the first machine, and sends an alert |
-| [Pull requests for everything else](runbooks/manual-updates.md) | Saturday morning, from Renovate | |
+| [Updates of the Pis, the VM and k3s](cluster/helm/patching/monthly-patching.md) | The first of each month | It stops at the first machine, and sends an alert |
+| [Pull requests for everything else](cluster/flux/manual-updates.md) | Saturday morning, from Renovate | |
 | [Backups](#backups) and restore tests | Nightly, and monthly | Alert |
-| [Disk checks](runbooks/disk-health.md) | Every 15 minutes, week and month | Alert |
+| [Disk checks](cluster/ansible/roles/disk_health/README.md) | Every 15 minutes, week and month | Alert |
 | [Heartbeat](vm/README.md#heartbeat) | Every 5 minutes, from the cluster to the VM | The VM tells your phone that the cluster is down |
 
 ## Networking
@@ -192,5 +212,7 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 - `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, the alerts and the playbooks, and checks that a changed image has a new version.
 - `image-updates.yml`: puts new versions of the services on `main` once they are [3 days old](cluster/flux/README.md#image-updates).
 - `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
+- `test-handrail.yml`: runs [every test of Handrail](cluster/handrail/README.md#testing) on each push that changes the app, or what it works with.
+- `docker-build-handrail.yml`: runs those tests, then builds the [Handrail](cluster/handrail/README.md) image when its version is new on `main`.
 - `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the backups and the patching when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

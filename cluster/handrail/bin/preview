@@ -1,0 +1,11 @@
+#!/bin/bash
+# A test-only app with synthetic alerts. Uses the same Rails gems as bin/test.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p log tmp
+ports=(-p 127.0.0.1:3210:3000)
+if [[ -n "${PREVIEW_LAN:-}" ]]; then ports+=(-p "$PREVIEW_LAN:3210:3000"); fi
+exec docker run -d --rm --name handrail-preview "${ports[@]}" \
+  --read-only --tmpfs /tmp --tmpfs /app/tmp --tmpfs /app/log -v "$PWD:/app:ro" \
+  --cap-drop ALL --security-opt no-new-privileges -w /app -e RAILS_ENV=test \
+  -e SECRET_KEY_BASE="$(openssl rand -hex 64)" handrail-test bundle exec puma -C config/puma.rb test/preview.ru

@@ -156,6 +156,24 @@ spec:
     image:
       tag: 10.4.19 # {"$imagepolicy": "flux-system:grafana:tag"}
 ---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: handrail
+  namespace: monitoring
+spec:
+  dependsOn:
+    - name: homecloud-operator
+      namespace: homecloud
+  chart:
+    spec:
+      chart: ./cluster/helm/handrail
+  # A new version may arrive here before GitHub has built its image, so keep trying
+  install:
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
+  upgrade:
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
+---
 # Before the rest, which uses its custom resources. It also locks the namespaces down to the VPN
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease

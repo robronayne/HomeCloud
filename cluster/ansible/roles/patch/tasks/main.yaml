@@ -1,6 +1,6 @@
 ---
 # Lets the monthly Argo workflow update this Pi, and nothing more. See "Monthly Patching" in
-# ../../../../../runbooks/monthly-patching.md.
+# cluster/helm/patching/monthly-patching.md.
 
 - name: Install the patch script
   copy:

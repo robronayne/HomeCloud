@@ -1,0 +1,25 @@
+{{- if .Values.dashboards.handrail.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "grafana.fullname" . }}-dashboard-handrail
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  handrail.json: |
+    {{- $panels := list
+      "dashboards/handrail/01-buttons-pressed.json"
+      "dashboards/handrail/02-buttons-failed.json"
+      "dashboards/handrail/03-failed-on-a-machine.json"
+      "dashboards/handrail/04-no-connection.json"
+      "dashboards/handrail/05-failures-by-place.json"
+      "dashboards/handrail/06-failures-by-machine.json"
+      "dashboards/handrail/07-buttons.json"
+      "dashboards/handrail/08-why-it-failed.json"
+      "dashboards/handrail/09-on-the-machines.json"
+      "dashboards/handrail/10-everything.json"
+    -}}
+    {{ include "grafana.assembleDashboard" (dict "base" "dashboards/handrail/_dashboard.json" "panels" $panels "ctx" .) | nindent 4 }}
+{{- end }}

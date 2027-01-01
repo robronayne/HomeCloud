@@ -1,0 +1,197 @@
+# ==============================================================================
+# METADATA
+# ==============================================================================
+metadata:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: incidents
+    app.kubernetes.io/part-of: observability
+
+# ==============================================================================
+# IMAGE CONFIGURATION
+# ==============================================================================
+# Built by GitHub from ../../handrail. The tag is the appVersion in Chart.yaml
+image:
+  repository: robronayne/handrail
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# ==============================================================================
+# CONFIGURATION
+# ==============================================================================
+# Becomes the file that the app reads
+config:
+  publicUrl: https://handrail.homecloud.internal
+  repositoryUrl: https://github.com/robronayne/HomeCloud
+  urls:
+    kubernetes: https://kubernetes.default.svc
+    prometheus: http://prometheus.monitoring.svc.cluster.local:9090
+    loki: http://loki.monitoring.svc.cluster.local:3100
+    alertmanager: http://alertmanager.monitoring.svc.cluster.local:9093
+    ntfy: http://ntfy.monitoring.svc.cluster.local:8080
+    # The way to GitHub, for "What changed in the last day"
+    proxy: http://gluetun.vpn.svc.cluster.local:8888
+    gitea: http://gitea.homecloud.internal
+
+  # The Pis, as in "machines" of the networking chart. "kubernetes" is the service that runs k3s, and
+  # "backups" are the jobs of deploy_backups.yaml
+  machines:
+    master: {address: 10.77.0.10, kubernetes: k3s, backups: [kubernetes, ssd]}
+    worker1: {address: 10.77.0.11, kubernetes: k3s-agent}
+    worker2: {address: 10.77.0.12, kubernetes: k3s-agent}
+    worker3: {address: 10.77.0.13, kubernetes: k3s-agent}
+    postgres: {address: 10.77.0.20}
+
+  # In step with "Handrail" in vm/ansible/group_vars/all.yaml
+  vm:
+    address: vm.networking.svc.cluster.local
+    port: 2222
+    containers: [actual, calibre, calibre-web, emby, flaresolverr, immich_s3_sync, immich_server, ombi, papra, papra_backup, prowlarr, qbittorrent, radarr, readarr, sonarr]
+    backups: [actual, settings]
+    restoreTests: [immich]
+
+  ssh: {user: handrail, folder: /ssh}
+
+  # The deployments that a button can restart, by namespace. Nothing else can be
+  restart:
+    apps: [filebrowser, syncthing]
+    dns: [pihole]
+    monitoring: [alertmanager, glance, grafana, loki, ntfy, prometheus, uptime-kuma]
+    networking: [networking-tailscale]
+    portainer: [portainer]
+    storage: [garage]
+    vault: [cluster-secrets, vaultwarden]
+    vpn: [gluetun]
+
+  # What a button can stop when pods get around the VPN, by namespace. An empty list is all of it. Not
+  # what your alerts, logs, passwords and this page need
+  stop:
+    apps: []
+    argo: []
+    external-secrets: [external-secrets]
+    monitoring: [glance, grafana, uptime-kuma]
+    portainer: []
+    storage: [garage]
+
+  # Stores new keys in Vaultwarden, see "Changing a Secret" in the README of cluster-secrets. "items" are
+  # those that a button can replace, and what they are for. In step with "writable" there
+  keys:
+    url: http://cluster-secrets.vault.svc.cluster.local:8088
+    items:
+      protonvpn-wireguard-cluster: {title: ProtonVPN key of the cluster, kind: wireguard, secrets: [vpn/protonvpn], credential: vpn/protonvpn}
+      protonvpn-wireguard-vm: {title: ProtonVPN key of the VM, kind: wireguard, machines: {vm: set-vpn-key}}
+      tailscale-auth-key: {title: Tailscale auth key, kind: tailscale, secrets: [networking/tailscale-auth]}
+      aws-vaultwarden-backup: {title: AWS key of the Vaultwarden backup, kind: aws, secrets: [vault/vaultwarden-backup-aws]}
+      aws-machines-backup: {title: AWS key of the machines, kind: aws, secrets: [monitoring/machine-backup-aws], machines: {master: set-backup-key, vm: set-backup-key}}
+      grafana-login: {title: Password of Grafana, kind: password, secrets: [monitoring/grafana-admin]}
+      pihole-login: {title: Password of Pi-hole, kind: password, secrets: [dns/pihole-admin, monitoring/pihole-admin]}
+      syncthing-login: {title: Password of Syncthing, kind: password, secrets: [apps/syncthing-admin]}
+
+  # Signs devices out, and makes auth keys. The login is in the secret "tailscale" below
+  tailscale:
+    url: https://api.tailscale.com
+    tag: tag:homecloud
+
+  # A page in plain words for the others at home, at /family. IT HAS NO LOGIN: everyone who can open
+  # the page can restart what is listed here, and send you a message. "check" is the name of the
+  # check in Uptime Kuma, if it is not the same as "name"
+  family:
+    enabled: false
+    owner: the owner
+    topic: homecloud
+    services:
+      - {name: Emby, container: emby}
+      - {name: Photos, container: immich_server, check: Immich}
+
+# For the dates and times on the pages
+timeZone: America/Los_Angeles
+
+# debug also logs each command, question and page that worked. They are many while a page is open
+logLevel: info
+
+# The PostgreSQL Pi. Without it the pages and the buttons still work, and nothing is remembered
+database:
+  host: postgres
+  port: 5432
+  name: handrail
+  user: handrail
+
+secrets:
+  # Created by the cluster-secrets chart
+  login: handrail-login
+  database: handrail-database
+  # Created by this chart: the key of its cookies, and the token for Alertmanager
+  internal: handrail-internal
+  # Created by deploy_handrail.yaml in ../../ansible, and by the handrail role of the VM
+  ssh: handrail-ssh
+  vmKnownHosts: handrail-ssh-vm
+  # Created by the cluster-secrets chart. Optional: without it, the buttons for Tailscale say what is missing
+  tailscale: handrail-tailscale
+  # For the family page only
+  ntfy: ntfy-login
+
+# ==============================================================================
+# NETWORKING
+# ==============================================================================
+# The address, the uptime check, and the tile on the home page. See the HomeService section of
+# the homecloud-operator README
+homeService:
+  displayName: Handrail
+  port: http
+  check:
+    path: /up
+  home:
+    order: 175
+    icon: handrail
+    about: What to do when something breaks
+
+# ==============================================================================
+# RESOURCE MANAGEMENT
+# ==============================================================================
+# About 150 MB for the app, and 50 MB for each kubectl that runs
+resources:
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+  requests:
+    cpu: "50m"
+    memory: "192Mi"
+
+# ==============================================================================
+# SECURITY
+# ==============================================================================
+securityContext:
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  container:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ==============================================================================
+# SCHEDULING
+# ==============================================================================
+# It is for bad days. When the Pis that are left have too little room, others make way for it
+priority: 1000000
+
+# Prefers the workers, but can run on the master if none is free
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist
+
+# If its Pi goes down, move after 30 seconds instead of 5 minutes
+tolerations:
+  - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+  - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}

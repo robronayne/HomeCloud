@@ -1,0 +1,144 @@
+---
+# Lets the buttons of Handrail do a few things on this Pi, and nothing more. See
+# ../../../../handrail/README.md.
+
+- name: Install the script
+  copy:
+    src: homecloud-handrail.sh
+    dest: /usr/local/sbin/homecloud-handrail
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create the user of Handrail
+  user:
+    name: handrail
+    system: true
+    shell: /bin/sh
+    home: /var/lib/homecloud/handrail-user
+    create_home: true
+    password: '*'  # No password works, only the key
+
+- name: Let it start the script as root
+  copy:
+    dest: /etc/sudoers.d/homecloud-handrail
+    content: |
+      # Managed by Ansible
+      handrail ALL=(root) NOPASSWD: /usr/local/sbin/homecloud-handrail *
+    owner: root
+    group: root
+    mode: '0440'
+    validate: visudo -cf %s
+
+# Made once, on the master, and never leaves the cluster
+- name: Create the key of Handrail
+  command: ssh-keygen -q -t ed25519 -N '' -C homecloud-handrail -f /etc/rancher/homecloud-handrail-key
+  args:
+    creates: /etc/rancher/homecloud-handrail-key
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+
+- name: Read its public half
+  slurp:
+    src: /etc/rancher/homecloud-handrail-key.pub
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+  register: handrail_public_key
+  # A dry run did not create it
+  failed_when: false
+
+# Whatever is asked for with this key, this command runs, and judges the request. It works from
+# the pods and the Pis only
+- name: Allow the key, for this one command
+  authorized_key:
+    user: handrail
+    path: /var/lib/homecloud/handrail-user/.ssh/authorized_keys  # Otherwise a dry run fails before the user exists
+    key: "{{ handrail_public_key.content | b64decode | trim }}"
+    key_options: 'restrict,from="10.42.0.0/16,10.77.0.0/24",command="sudo /usr/local/sbin/homecloud-handrail \"$SSH_ORIGINAL_COMMAND\""'
+    exclusive: true
+  when: handrail_public_key.content is defined
+
+- name: Read the identity of this Pi
+  slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: handrail_host_key
+
+# ------------------------------------------------------------------------------
+# GIVE THE KEY TO HANDRAIL
+# ------------------------------------------------------------------------------
+- name: Look for the namespace of Handrail
+  command: kubectl get namespace monitoring
+  delegate_to: "{{ groups['master_node'][0] }}"
+  run_once: true
+  register: handrail_namespace
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Explain what is missing
+  debug:
+    msg: There is no monitoring namespace yet. Run deploy_handrail.yaml again once there is, or the buttons for the Pis do not work.
+  run_once: true
+  when: handrail_namespace.rc != 0
+
+# With --limit, or with a Pi that is off, the others would lose their place in the secret
+- name: Look for Pis that did not say who they are
+  set_fact:
+    handrail_missing: "{{ groups['rpi_cluster'] | reject('in', handrail_known) | list }}"
+  vars:
+    handrail_known: "{{ groups['rpi_cluster'] | map('extract', hostvars) | selectattr('handrail_host_key.content', 'defined') | map(attribute='inventory_hostname') | list }}"
+  run_once: true
+
+- name: Explain that Handrail keeps what it has
+  debug:
+    msg: "Run deploy_handrail.yaml again without --limit, once every Pi answers. Missing now: {{ handrail_missing | join(', ') }}"
+  run_once: true
+  when: handrail_missing | length > 0
+
+- name: Give the key and the identity of each Pi to Handrail
+  when: handrail_namespace.rc == 0 and handrail_missing | length == 0
+  run_once: true
+  delegate_to: "{{ groups['master_node'][0] }}"
+  vars:
+    handrail_known_hosts: |
+      {% for host in groups['rpi_cluster'] %}
+      {{ hostvars[host].node_ip }} {{ (hostvars[host].handrail_host_key.content | b64decode).split()[:2] | join(' ') }}
+      {% endfor %}
+    handrail_secret_now: "{{ (handrail_secret.stdout | default('{}', true) | from_json).data | default({}) }}"
+  block:
+    - name: Read the key
+      slurp:
+        src: /etc/rancher/homecloud-handrail-key
+      register: handrail_private_key
+      no_log: true
+      failed_when: false
+
+    - name: Look at what Handrail has
+      command: kubectl get secret handrail-ssh -n monitoring -o json
+      register: handrail_secret
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    # Server-side, so that no second copy of the key ends up in an annotation. The public half is
+    # for the VM, whose playbook reads it from here
+    - name: Write the secret
+      command: kubectl apply --server-side --force-conflicts -f -
+      args:
+        stdin: "{{ handrail_manifest | to_json }}"
+      vars:
+        handrail_manifest:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: handrail-ssh
+            namespace: monitoring
+          data:
+            key: "{{ handrail_private_key.content }}"
+            key.pub: "{{ handrail_public_key.content }}"
+            known_hosts: "{{ handrail_known_hosts | b64encode }}"
+      no_log: true
+      when:
+        - handrail_private_key.content is defined
+        - handrail_secret_now.key | default('') != handrail_private_key.content or handrail_secret_now.known_hosts | default('') != handrail_known_hosts | b64encode

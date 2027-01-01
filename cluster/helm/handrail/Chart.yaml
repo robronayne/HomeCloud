@@ -1,0 +1,15 @@
+apiVersion: v2
+name: handrail
+description: Handrail, which explains alerts and has buttons to repair them
+type: application
+version: 0.1.0
+# Also the tag of the image. Raise it with each change in ../../handrail
+appVersion: "0.1.0"
+keywords:
+  - incidents
+  - operations
+maintainers:
+  - name: HomeCloud
+home: https://github.com/robronayne/HomeCloud
+sources:
+  - https://github.com/robronayne/HomeCloud/tree/main/cluster/handrail

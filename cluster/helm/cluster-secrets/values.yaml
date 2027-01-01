@@ -27,7 +27,7 @@ secrets:
         exec: https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip
         mustNotEqual: homeAddress
       help: "Without it the scrapers stop, and so do these alerts. New key: https://account.proton.me/u/0/vpn/WireGuard"
-      runbook: runbooks/vpn-keys.md#cluster
+      runbook: cluster/helm/gluetun/vpn-keys.md#cluster
 
   - name: grafana-admin
     namespace: monitoring
@@ -86,6 +86,27 @@ secrets:
       restart:
         - {kind: Deployment, name: syncthing}
 
+  # Whoever has this password can press the buttons, so make it a long one
+  - name: handrail-login
+    namespace: monitoring
+    data:
+      password:
+        item: handrail-login
+        field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: handrail}
+
+  - name: handrail-database
+    namespace: monitoring
+    data:
+      password:
+        item: handrail-database
+        field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: handrail}
+
   - name: tailscale-auth
     namespace: networking
     data:
@@ -94,7 +115,7 @@ secrets:
         field: password
 
   # Can only add backups, not read or delete them. AWS keys do not expire, so neither this one nor
-  # the next has a reminder. To replace one that leaked, see runbooks/aws-keys.md
+  # the next has a reminder. To replace one that leaked, see backups/aws-keys.md
   - name: vaultwarden-backup-aws
     namespace: vault
     data:
@@ -143,7 +164,7 @@ credentials:
     vaultItem: protonvpn-wireguard-vm
     lifetime: 365d
     help: "Without it downloads and searches stop. New key: https://account.proton.me/u/0/vpn/WireGuard"
-    runbook: runbooks/vpn-keys.md#vm
+    runbook: cluster/helm/gluetun/vpn-keys.md#vm
 
   # Chores with a date and no vault item. After doing one, set its next date here
   - name: kubernetes-certificate
@@ -151,7 +172,7 @@ credentials:
     displayName: Kubernetes login of your Mac
     expires: "2027-12-27"
     help: Without it kubectl stops working on your Mac.
-    runbook: runbooks/kubernetes-certificates.md
+    runbook: cluster/ansible/kubernetes-certificates.md
 
   - name: tailscale-sign-in
     namespace: monitoring
@@ -159,7 +180,7 @@ credentials:
     expires: "2027-06-27"
     remindBefore: 14d
     help: Without it that device loses every service until it signs in again.
-    runbook: runbooks/tailscale.md
+    runbook: tailscale/sign-ins-and-keys.md
 
   - name: manual-updates
     namespace: monitoring
@@ -167,7 +188,7 @@ credentials:
     expires: "2027-03-30"
     remindBefore: 7d
     help: Flux, the security services and the locked versions fall behind without it.
-    runbook: runbooks/manual-updates.md
+    runbook: cluster/flux/manual-updates.md
 
   - name: restore-drill
     namespace: monitoring
@@ -175,7 +196,7 @@ credentials:
     expires: "2027-06-30"
     remindBefore: 14d
     help: Restore one of each, and write down how long it took.
-    runbook: runbooks/restore-drill.md
+    runbook: backups/restore-drill.md
 
 # ==============================================================================
 # METADATA

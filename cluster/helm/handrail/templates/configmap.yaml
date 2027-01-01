@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "handrail.fullname" . }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+data:
+  handrail.yml: |
+    {{- toYaml .Values.config | nindent 4 }}

@@ -39,6 +39,7 @@ data:
             - _SYSTEMD_UNIT={{ . }}
             {{- end }}
             - _TRANSPORT=kernel
+            - SYSLOG_IDENTIFIER=homecloud-handrail
           systemd_filter_type: or
           db: /state/journal.db
           read_from_tail: true

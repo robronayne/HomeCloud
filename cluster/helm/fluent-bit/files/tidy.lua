@@ -1,6 +1,7 @@
 -- Gives every log line the same labels, whatever service it comes from:
 --   service  the Helm release, or the systemd service
---   job      the container, or "access" for Traefik's log of web requests
+--   job      the container, "access" for Traefik's log of web requests, or "host" for what Handrail
+--            did on a machine
 --   level    DEBUG, INFO, WARNING, ERROR, or UNKNOWN
 -- The postgres Pi uses this file too, through the fluent_bit Ansible role, and so does the
 -- WSL VM, through the monitoring role in vm/ansible.
@@ -107,8 +108,10 @@ function tidy_host(tag, timestamp, record)
   local text = clean(record.MESSAGE or record.log or "")
   if is_noise(text) then return -1, 0, 0 end
   local priority = tonumber(record.PRIORITY) or 6
-  local service
-  if record._TRANSPORT == "kernel" then
+  local service, job
+  if record.SYSLOG_IDENTIFIER == "homecloud-handrail" then
+    service, job = "handrail", "host"  -- What a button of Handrail did on this machine
+  elseif record._TRANSPORT == "kernel" then
     -- Mostly about the network of each pod that starts. Trouble with a disk is a warning or worse,
     -- except when a USB drive goes away. The alert is in the rules of the loki chart
     if priority > 4 and not text:find("USB disconnect", 1, true) then return -1, 0, 0 end
@@ -120,7 +123,7 @@ function tidy_host(tag, timestamp, record)
   return 2, timestamp, {
     message = text,
     service = service,
-    job = service,
+    job = job or service,
     level = find_level(text) or fallback,
     node = os.getenv("NODE_NAME"),
   }

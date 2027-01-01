@@ -47,7 +47,7 @@ Vaultwarden's data ──► copy ──► check ──► encrypt ──┬─
 
 - **A night with no changes sends nothing**, and still counts as a success. Any change to an item, a file or an account counts, but signing in does not. The file `last-sent` in Garage says what was sent last, and where
 - **If a place fails**, the next night sends only what is missing there
-- **To restore**, follow [Getting the Passwords Back](../../../runbooks/vaultwarden-restore.md)
+- **To restore**, follow [Getting the Passwords Back](restore.md)
 - **You get an alert** when one of the copies fails, or none has worked for 36 hours. The result and the log are in Grafana, under **VM - Health**, with the other backups
 - **The cluster cannot open its own backups.** It has only the public key, in `backup.publicKey`. The private key is in `~/.homecloud/vaultwarden-backup-key.txt` on your Mac, and nowhere else unless you copy it. **Without it, the backups are worthless**
 - **The AWS key can only add backups.** It can neither read nor delete them
@@ -88,7 +88,7 @@ mv ~/.homecloud/vaultwarden-backup-key.txt ~/.homecloud/vaultwarden-backup-key-o
 ```
 
 1. Put the public key it prints in `backup.publicKey` in [`values.yaml`](./values.yaml), and push it to `main`
-2. [Back up now](#backups), and [open it](../../../runbooks/vaultwarden-restore.md#2-open-and-check-it) with the new key
+2. [Back up now](#backups), and [open it](restore.md#2-open-and-check-it) with the new key
 3. **Keep the old key** until 5 newer backups exist. The older ones only open with the old key
 
 If it was stolen, someone who also gets into AWS can open the old backups. The passwords in them are still locked with your master password, so change that too.

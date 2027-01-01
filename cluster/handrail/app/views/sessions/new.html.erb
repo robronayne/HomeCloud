@@ -1,0 +1,12 @@
+<% content_for :title, "Sign in" %>
+<% content_for :main_class, "narrow" %>
+<h1>Sign in</h1>
+<% if @refused %><p class="refused" role="alert"><%= @refused %></p><% end %>
+<%= form_with url: login_path do |form| %>
+  <%= hidden_field_tag :username, "handrail", autocomplete: "username", id: "username" %>
+  <%= form.label :password, "Password" %>
+  <%= form.password_field :password, autocomplete: "current-password", required: true, autofocus: true %>
+  <%= form.button "Sign in", class: "button" %>
+<% end %>
+<p class="quiet">It is the item <code>handrail-login</code> in Vaultwarden. If Vaultwarden is what is broken, see
+  <a href="<%= Guide.find(:restore_passwords).url %>">how to get the passwords back</a>.</p>

@@ -81,6 +81,9 @@ spec:
             - name: ntfy
               mountPath: /etc/ntfy
               readOnly: true
+            - name: handrail
+              mountPath: /etc/handrail
+              readOnly: true
             - name: data
               mountPath: /alertmanager
       volumes:
@@ -94,5 +97,12 @@ spec:
             optional: true
             items:
               - {key: token, path: token}
+        # The same for the handrail chart
+        - name: handrail
+          secret:
+            secretName: {{ $alerts.handrail.tokenSecretName }}
+            optional: true
+            items:
+              - {key: webhook-token, path: token}
         - name: data
           emptyDir: {}

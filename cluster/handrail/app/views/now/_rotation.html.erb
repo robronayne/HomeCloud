@@ -1,0 +1,20 @@
+<section class="rotation">
+  <b><%= glyph(:lock) %> <%= guide.key == "new_password" ? "Rotate password" : "Rotate key" %></b>
+  <p><%= guide.instructions %></p>
+  <% guide.links.each do |label, url| %>
+    <%= link_to label, url, target: "_blank", rel: "noopener noreferrer" %>
+  <% end %>
+  <% if @sample %>
+    <p>Simulation uses a dummy <%= guide.key == "new_password" ? "password" : "key" %>. No credentials are collected or saved.</p>
+  <% elsif guide.automatic?(request) %>
+    <p><%= guide.item ? "Save to Vaultwarden · #{guide.item}" : "Send to the VM over SSH" %></p>
+  <% else %>
+    <p>Secure automatic rotation is unavailable. <%= guide.manual %></p>
+  <% end %>
+  <% if guide.item && !@sample %>
+    <%= link_to "Open Vaultwarden", RotationGuide::VAULT, target: "_blank", rel: "noopener noreferrer" %>
+    <% if guide.item == "protonvpn-wireguard-vm" %>
+      <%= link_to "VM instructions", Guide.find(:vpn_key_vm).url, target: "_blank", rel: "noopener noreferrer" %>
+    <% end %>
+  <% end %>
+</section>

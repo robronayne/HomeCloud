@@ -32,7 +32,7 @@ helm upgrade --install glance ./helm/glance -n monitoring
 | The boxes | [`files/glance.yml`](./files/glance.yml) |
 | The look | [`files/homecloud.css`](./files/homecloud.css) |
 
-Then push to `main`. A new service also needs an icon in `files/icons/`, named after its `icon`. The current ones are from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache 2.0).
+Then push to `main`. A new service also needs an icon in `files/icons/`, named after its `icon`. Handrail uses its own Fold logo. Keep `files/icons/handrail.svg` in sync with `../../handrail/app/assets/images/icon.svg`. The other service icons are from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache 2.0).
 
 Glance fills in names like `${DOMAIN}` everywhere in `glance.yml`, even in comments. One it does not know stops it from starting.
 

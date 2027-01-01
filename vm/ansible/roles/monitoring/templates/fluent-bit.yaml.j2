@@ -26,6 +26,7 @@ pipeline:
 {% for unit in monitoring_units | reject('equalto', 'fluent-bit.service') %}
         - _SYSTEMD_UNIT={{ unit }}
 {% endfor %}
+        - SYSLOG_IDENTIFIER=homecloud-handrail
       systemd_filter_type: or
       db: /var/lib/fluent-bit/journal.db
       read_from_tail: true

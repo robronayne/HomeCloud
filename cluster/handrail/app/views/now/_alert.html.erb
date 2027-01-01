@@ -1,0 +1,27 @@
+<div class="inbox-row" data-search-text="<%= [alert.headline, alert.summary, incident_subject(alert), alert.name].join(" ") %>">
+  <%= link_to alert_path(alert.fingerprint), class: "incident", data: { turbo_prefetch: false } do %>
+    <div class="component <%= alert.priority.parameterize %>"><%= glyph(incident_icon(alert)) %></div>
+    <div class="incident-copy">
+      <div class="metadata">
+        <mark class="<%= alert.priority.parameterize %>"><%= alert.priority %></mark>
+        <span><%= incident_subject(alert) %></span>
+        <% timestamp = alert.ends_at || alert.starts_at %>
+        <time datetime="<%= timestamp.iso8601 %>"><%= ago(timestamp) %> ago</time>
+      </div>
+      <div class="headline"><h2><%= alert.headline %></h2></div>
+      <% if alert.summary.present? %><div class="summary"><%= alert.summary %></div><% end %>
+    </div>
+  <% end %>
+  <% unless alert.over? %>
+    <button class="snooze-open" type="button" aria-label="<%= alert.silenced ? "Resume" : "Snooze" %> <%= alert.headline %>" aria-haspopup="dialog" aria-controls="snooze-<%= alert.fingerprint %>">
+      <%= glyph(alert.silenced ? :bell : :muted) %>
+    </button>
+    <%= render "now/snooze", item: alert %>
+  <% end %>
+  <% if alert.silenced || alert.over? %>
+    <%= form_with url: alert_closure_path(alert.fingerprint), class: "dismiss" do |form| %>
+      <%= form.hidden_field :occurrence, value: alert.starts_at.utc.iso8601(6), id: nil %>
+      <button aria-label="Close <%= alert.headline %>"><%= glyph(:cross) %></button>
+    <% end %>
+  <% end %>
+</div>

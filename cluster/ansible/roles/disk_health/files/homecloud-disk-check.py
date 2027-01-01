@@ -8,7 +8,7 @@
   homecloud-disk-check files   every week: looks for files that are damaged
 
 The results go to Prometheus through Node Exporter, and it sends the alerts. What was found is in
-the log: journalctl -u 'homecloud-disk-check@*'. See runbooks/disk-health.md.
+the log: journalctl -u 'homecloud-disk-check@*'. See cluster/ansible/roles/disk_health/README.md.
 """
 
 import glob

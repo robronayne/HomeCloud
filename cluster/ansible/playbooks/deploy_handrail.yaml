@@ -1,0 +1,18 @@
+---
+# What Handrail needs outside Kubernetes: a database, and a key for a few commands on each Pi. Run
+# it again after the cluster-secrets chart created the password of the database, and after a Pi got a
+# new card. See ../../handrail/README.md
+- name: Let the buttons of Handrail reach the Pis
+  hosts: rpi_cluster
+  become: true
+  roles:
+    - handrail
+
+- name: Create the database of Handrail
+  hosts: database_node
+  become: true
+  tasks:
+    - name: Create it
+      import_role:
+        name: postgres
+        tasks_from: handrail.yaml

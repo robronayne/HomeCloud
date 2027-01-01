@@ -1,0 +1,13 @@
+<% content_for :title, "Incidents" %>
+<% content_for :corner, @unavailable ? "Disconnected" : "HomeCloud" %>
+<div class="page-title">
+  <h1>Incidents</h1>
+  <button type="button" aria-label="Search incidents" aria-controls="find-alert" aria-expanded="false" data-search><%= glyph(:search) %></button>
+</div>
+<div id="find-alert" hidden><input type="search" placeholder="Search services or hosts" aria-label="Search services or hosts"></div>
+<% unless @database %>
+  <p class="notice">PostgreSQL is unavailable. Handrail cannot save incident history or command records.</p>
+<% end %>
+<%= tag.div(data: (@sample ? {} : {poll: root_path(filter: params[:filter].to_s), every: 8}), class: "inbox-live") do %>
+  <%= render "now/inbox" %>
+<% end %>

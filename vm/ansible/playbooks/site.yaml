@@ -56,6 +56,9 @@
     - role: patching
       tags: patching
       when: patching_enabled | bool
+    - role: handrail
+      tags: handrail
+      when: handrail_enabled | bool
     - role: updates
       tags: updates
       when: updates_enabled | bool

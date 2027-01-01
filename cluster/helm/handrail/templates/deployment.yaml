@@ -1,0 +1,156 @@
+{{- $name := include "handrail.fullname" . }}
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+value: {{ int .Values.priority }}
+description: Handrail, which is needed most when little else works
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+spec:
+  # One, because it keeps what runs now in its memory
+  replicas: 1
+  # The old one stays until the new one works
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "handrail.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "handrail.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      enableServiceLinks: false
+      priorityClassName: {{ $name }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext.pod | nindent 8 }}
+      containers:
+        - name: handrail
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext.container | nindent 12 }}
+          env:
+            - name: HANDRAIL_CONFIG
+              value: /config/handrail.yml
+            - name: TZ_NAME
+              value: {{ .Values.timeZone | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            # It waits for this secret and the one of the database, and then starts by itself
+            - name: HANDRAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.login }}
+                  key: password
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.internal }}
+                  key: secret-key-base
+            - name: HANDRAIL_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.internal }}
+                  key: webhook-token
+            - name: DB_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: DB_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: DB_NAME
+              value: {{ .Values.database.name | quote }}
+            - name: DB_USER
+              value: {{ .Values.database.user | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.database }}
+                  key: password
+            {{- range $variable, $key := dict "TAILSCALE_CLIENT_ID" "username" "TAILSCALE_CLIENT_SECRET" "password" }}
+            - name: {{ $variable }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secrets.tailscale }}
+                  key: {{ $key }}
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.family.enabled }}
+            - name: NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.ntfy }}
+                  key: token
+                  optional: true
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 3000
+          startupProbe:
+            httpGet: &up
+              path: /up
+              port: http
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *up
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: *up
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: ssh
+              mountPath: {{ .Values.config.ssh.folder }}
+              readOnly: true
+            - name: ssh-vm
+              mountPath: {{ .Values.config.ssh.folder }}-vm
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        # Both optional, so that the pages work before Ansible has run
+        - name: ssh
+          secret:
+            secretName: {{ .Values.secrets.ssh }}
+            defaultMode: 0440
+            optional: true
+        - name: ssh-vm
+          configMap:
+            name: {{ .Values.secrets.vmKnownHosts }}
+            optional: true
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

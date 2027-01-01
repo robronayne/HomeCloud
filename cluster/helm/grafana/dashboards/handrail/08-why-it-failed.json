@@ -1,0 +1,39 @@
+{
+  "datasource": {
+    "type": "loki",
+    "uid": "loki"
+  },
+  "gridPos": {
+    "h": 12,
+    "w": 24,
+    "x": 0,
+    "y": 21
+  },
+  "id": 8,
+  "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+  },
+  "pluginVersion": "10.2.3",
+  "targets": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "expr": "{service=\"handrail\", job=\"handrail\", level=~\"WARNING|ERROR\"} |~ \"(?i)$search\" | json | drop __error__, __error_details__ | line_format \"{{`{{.level}} {{if .message}}{{.message}}{{else}}{{__line__}}{{end}}{{if .failed_at}} | failed at: {{.failed_at}}{{end}}{{if .machine}} | machine: {{.machine}}{{end}}{{if .ran}} | ran: {{.ran}}{{end}}{{if .step}} | step: {{.step}}{{end}}{{if .check}} | check: {{.check}}{{end}}{{if .command}} | command: {{.command}}{{end}}`}}\"",
+      "queryType": "range",
+      "refId": "A",
+      "maxLines": 500
+    }
+  ],
+  "title": "Why It Failed",
+  "type": "logs",
+  "description": "Everything that did not work, also in checks. Open a line for its output, exit code and time"
+}

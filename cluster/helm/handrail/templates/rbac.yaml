@@ -1,0 +1,142 @@
+{{- /*
+What the buttons may do. admission.yaml limits it further, where these rules are too wide: they can
+say "may change this deployment", and not "may only restart it".
+*/}}
+{{- $name := include "handrail.fullname" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Values.metadata.namespace }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+rules:
+  # ------------------------------------------------------------------------- Read
+  # For the checks. No secrets, no configmaps, and no logs of pods
+  - apiGroups: [""]
+    resources: [nodes, pods, persistentvolumeclaims]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list]
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: [get, list]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list]
+  - apiGroups: [helm.toolkit.fluxcd.io]
+    resources: [helmreleases]
+    verbs: [get, list]
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [gitrepositories]
+    verbs: [get, list]
+  - apiGroups: [argoproj.io]
+    resources: [workflows, cronworkflows]
+    verbs: [get, list]
+  - apiGroups: [homecloud.internal]
+    resources: [homeservices, expiringcredentials, maintenancewindows, volumebudgets, vpnegresses]
+    verbs: [get, list, watch]
+  # ------------------------------------------------------------------------- Change
+  # Load a secret now
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: [patch]
+  # Test the VPN lockdown
+  - apiGroups: [homecloud.internal]
+    resources: [vpnegresses/status]
+    resourceNames: [vpn]
+    verbs: [get, patch]
+  # Take a Pi out of service, and put it back
+  - apiGroups: [""]
+    resources: [nodes]
+    resourceNames:
+      {{- range $machine, $settings := .Values.config.machines }}
+      {{- if $settings.kubernetes }}
+      - {{ $machine }}
+      {{- end }}
+      {{- end }}
+    verbs: [patch]
+  # Quiet a Pi while you work
+  - apiGroups: [homecloud.internal]
+    resources: [maintenancewindows]
+    verbs: [create]
+  - apiGroups: [homecloud.internal]
+    resources: [maintenancewindows]
+    resourceNames:
+      {{- range $machine, $settings := .Values.config.machines }}
+      - handrail-{{ $machine }}
+      {{- end }}
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "handrail.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Values.metadata.namespace }}
+{{- /* One Role for each purpose and namespace */}}
+{{- $roles := list }}
+{{- range $namespace, $deployments := .Values.config.restart }}
+{{- $roles = append $roles (dict "namespace" $namespace "name" "restart" "rules" (list
+      (dict "apiGroups" (list "apps") "resources" (list "deployments") "resourceNames" $deployments "verbs" (list "patch")))) }}
+{{- end }}
+{{- range $namespace, $deployments := .Values.config.stop }}
+{{- $rule := dict "apiGroups" (list "apps") "resources" (list "deployments/scale") "verbs" (list "get" "patch" "update") }}
+{{- if $deployments }}
+{{- $rule = set $rule "resourceNames" $deployments }}
+{{- end }}
+{{- $roles = append $roles (dict "namespace" $namespace "name" "stop" "rules" (list $rule)) }}
+{{- end }}
+{{- $roles = append $roles (dict "namespace" "flux-system" "name" "deploy" "rules" (list
+      (dict "apiGroups" (list "source.toolkit.fluxcd.io") "resources" (list "gitrepositories") "resourceNames" (list "flux-system") "verbs" (list "patch")))) }}
+{{- $roles = append $roles (dict "namespace" "vault" "name" "backup" "rules" (list
+      (dict "apiGroups" (list "batch") "resources" (list "jobs") "verbs" (list "create")))) }}
+{{- $roles = append $roles (dict "namespace" "argo" "name" "patching" "rules" (list
+      (dict "apiGroups" (list "argoproj.io") "resources" (list "workflows") "verbs" (list "create")))) }}
+{{- range $roles }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-{{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "handrail.labels" $ | nindent 4 }}
+rules:
+  {{- toYaml .rules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-{{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "handrail.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-{{ .name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $.Values.metadata.namespace }}
+{{- end }}

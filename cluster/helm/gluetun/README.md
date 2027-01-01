@@ -79,7 +79,7 @@ kubectl get vpnegress -A
 
 ## Replacing the Key
 
-A key lasts one year. After that the VPN stops, and so do the scrapers. You get an alert 30 days before. See the [runbook](../../../runbooks/vpn-keys.md#cluster).
+A key lasts one year. After that the VPN stops, and so do the scrapers. You get an alert 30 days before. See [the steps](vpn-keys.md#cluster).
 
 ## Troubleshooting
 

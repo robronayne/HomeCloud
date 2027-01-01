@@ -1,0 +1,18 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: 12
+  # A dead database must not make the pages slow. See app/services/database.rb
+  connect_timeout: 2
+  checkout_timeout: 2
+  variables: {statement_timeout: 5000}
+  schema_search_path: handrail
+  host: <%= ENV["DB_HOST"] %>
+  port: <%= ENV.fetch("DB_PORT", 5432) %>
+  database: <%= ENV.fetch("DB_NAME", "handrail") %>
+  username: <%= ENV.fetch("DB_USER", "handrail") %>
+  password: <%= ENV["DB_PASSWORD"].to_json %>
+
+development: *default
+test: *default
+production: *default

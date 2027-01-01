@@ -1,0 +1,81 @@
+{{- /*
+What the account of Handrail may do with the things that rbac.yaml lets it change. Kubernetes itself
+checks these, so they also hold for someone who took over the pod. Without them, "may restart
+Vaultwarden" would also mean "may run another image with its data", and "may start a backup" would
+mean "may run anything with every secret of that namespace".
+
+*/}}
+{{- $name := include "handrail.fullname" . }}
+{{- /* With another owner, Kubernetes would delete the thing: it cleans up what belongs to nothing */}}
+{{- $sameNames := "object.metadata.?labels == oldObject.metadata.?labels && object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences && object.metadata.?finalizers == oldObject.metadata.?finalizers" }}
+{{- $policies := list
+  (dict "name" "restart" "groups" "apps" "resources" "deployments" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only restart a deployment" "expression" (printf "%s && object.metadata.?annotations == oldObject.metadata.?annotations" $sameNames))
+    (dict "message" "Handrail may only restart a deployment" "expression" "object.spec.template.spec == oldObject.spec.template.spec && object.spec.template.metadata.?labels == oldObject.spec.template.metadata.?labels")
+    (dict "message" "Handrail may only restart a deployment" "expression" "object.spec.?replicas == oldObject.spec.?replicas && object.spec.selector == oldObject.spec.selector && object.spec.?strategy == oldObject.spec.?strategy && object.spec.?paused == oldObject.spec.?paused && object.spec.?minReadySeconds == oldObject.spec.?minReadySeconds && object.spec.?revisionHistoryLimit == oldObject.spec.?revisionHistoryLimit && object.spec.?progressDeadlineSeconds == oldObject.spec.?progressDeadlineSeconds")
+    (dict "message" "Handrail may only restart a deployment" "expression" "object.spec.template.metadata.?annotations.orValue({}).all(k, k == 'kubectl.kubernetes.io/restartedAt' || oldObject.spec.template.metadata.?annotations.orValue({})[?k] == optional.of(object.spec.template.metadata.annotations[k]))")
+    (dict "message" "Handrail may only restart a deployment" "expression" "oldObject.spec.template.metadata.?annotations.orValue({}).all(k, k in object.spec.template.metadata.?annotations.orValue({}))")))
+  (dict "name" "scale" "groups" "apps" "resources" "deployments/scale" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only stop a deployment, or start one of it" "expression" "object.spec.?replicas.orValue(0) in [0, 1]")))
+  (dict "name" "secrets" "groups" "external-secrets.io" "resources" "externalsecrets" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only ask for a new copy of a secret" "expression" (printf "object.spec == oldObject.spec && %s" $sameNames))
+    (dict "message" "Handrail may only ask for a new copy of a secret" "expression" "object.metadata.?annotations.orValue({}).all(k, k == 'force-sync' || oldObject.metadata.?annotations.orValue({})[?k] == optional.of(object.metadata.annotations[k]))")))
+  (dict "name" "deploy" "groups" "source.toolkit.fluxcd.io" "resources" "gitrepositories" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only ask Flux to look" "expression" (printf "object.spec == oldObject.spec && %s" $sameNames))
+    (dict "message" "Handrail may only ask Flux to look" "expression" "object.metadata.?annotations.orValue({}).all(k, k == 'reconcile.fluxcd.io/requestedAt' || oldObject.metadata.?annotations.orValue({})[?k] == optional.of(object.metadata.annotations[k]))")))
+  (dict "name" "vpn-test" "groups" "homecloud.internal" "resources" "vpnegresses/status" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only ask for a new test, and not change its answer" "expression" "!has(object.status.testedAt) && ['result', 'leaks', 'tested'].all(k, dyn(object.status)[?k] == dyn(oldObject.status)[?k]) && object.status.?answeredAt == oldObject.status.?answeredAt && object.status.?conditions == oldObject.status.?conditions")))
+  (dict "name" "nodes" "groups" "" "resources" "nodes" "operations" "UPDATE" "rules" (list
+    (dict "message" "Handrail may only say whether a Pi gets new services" "expression" (printf "%s && object.metadata.?annotations == oldObject.metadata.?annotations && object.spec.?taints == oldObject.spec.?taints && object.spec.?podCIDRs == oldObject.spec.?podCIDRs && object.spec.?providerID == oldObject.spec.?providerID" $sameNames))))
+  (dict "name" "maintenance" "groups" "homecloud.internal" "resources" "maintenancewindows" "operations" "CREATE" "rules" (list
+    (dict "message" "Handrail may only quiet one Pi, for 4 hours at most" "expression" "object.spec.duration in ['20m', '1h', '2h', '4h'] && object.spec.machines.size() == 1 && object.metadata.name == 'handrail-' + object.spec.machines[0]")))
+  (dict "name" "backup" "groups" "batch" "resources" "jobs" "operations" "CREATE"
+    "param" (dict "apiVersion" "batch/v1" "kind" "CronJob" "name" "vaultwarden-backup" "namespace" "vault") "rules" (list
+    (dict "message" "Handrail may only start the backup as the schedule does" "expression" "dyn(object.spec.template.spec) == dyn(params.spec.jobTemplate.spec.template.spec) && object.spec.?parallelism.orValue(1) == 1 && object.spec.?completions.orValue(1) == 1 && object.metadata.name.startsWith('vaultwarden-backup-handrail-')")))
+  (dict "name" "patching" "groups" "argoproj.io" "resources" "workflows" "operations" "CREATE"
+    "param" (dict "apiVersion" "argoproj.io/v1alpha1" "kind" "CronWorkflow" "name" "patching" "namespace" "argo") "rules" (list
+    (dict "message" "Handrail may only start the patching as the schedule does" "expression" "dyn(object.spec) == dyn(params.spec.workflowSpec) && object.metadata.?generateName.orValue('') == 'patching-'")))
+}}
+{{- range $policies }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}-{{ .name }}
+  labels:
+    {{- include "handrail.labels" $ | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  {{- with .param }}
+  paramKind:
+    apiVersion: {{ .apiVersion }}
+    kind: {{ .kind }}
+  {{- end }}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [{{ .groups | quote }}]
+        apiVersions: ["*"]
+        operations: [{{ .operations }}]
+        resources: [{{ .resources | quote }}]
+  matchConditions:
+    - name: handrail
+      expression: request.userInfo.username == 'system:serviceaccount:{{ $.Values.metadata.namespace }}:{{ $name }}'
+  validations:
+    {{- toYaml .rules | nindent 4 }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}-{{ .name }}
+  labels:
+    {{- include "handrail.labels" $ | nindent 4 }}
+spec:
+  policyName: {{ $name }}-{{ .name }}
+  validationActions: [Deny]
+  {{- with .param }}
+  paramRef:
+    name: {{ .name }}
+    namespace: {{ .namespace }}
+    parameterNotFoundAction: Deny
+  {{- end }}
+{{- end }}

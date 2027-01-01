@@ -135,7 +135,7 @@ terraform init
 terraform apply                        # Type 'yes' to confirm
 ```
 
-Save the output - you'll need it for Step 2. The same folder also makes the buckets of the [Vaultwarden backup](../../cluster/helm/vaultwarden/README.md#setting-up-the-backups). To replace the keys later, see the [runbook](../../runbooks/aws-keys.md).
+Save the output - you'll need it for Step 2. The same folder also makes the buckets of the [Vaultwarden backup](../../cluster/helm/vaultwarden/README.md#setting-up-the-backups). To replace the keys later, see [the steps](../../backups/aws-keys.md).
 
 ### Step 2: Fill in the Secrets
 
