@@ -40,6 +40,8 @@ The operator applies it within seconds, without a restart. Changes made on the w
 
 [ntfy](../ntfy/README.md) sends alerts to your phone. Prometheus sends most of them, so Uptime Kuma only reports when Prometheus itself is down. To get one for another service too, set `alert: true` in its `check`.
 
+During a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow) for the Pi with its volume, such a check is paused. One that you paused on the web page stays paused.
+
 ## Storage
 
 The history is on the microSD card of the node it runs on. `helm uninstall` deletes it, but keeps the password. The monitors come back by themselves.

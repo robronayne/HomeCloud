@@ -12,10 +12,13 @@ import (
 	"strings"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -36,11 +39,16 @@ const (
 	homeKey  = "services.json"
 	// Uptime Kuma can lose its settings, so look now and then
 	houseInterval = 10 * time.Minute
+	// Where Kubernetes keeps a volume that lives on the disk of one Pi
+	selectedNode = "volume.kubernetes.io/selected-node"
 )
 
 // HouseReconciler keeps what all services share: the names of the VM's services, the checks in
 // Uptime Kuma, and the home page. Any change leads to one run for all of them.
-type HouseReconciler struct{ *Shared }
+type HouseReconciler struct {
+	*Shared
+	Now func() time.Time
+}
 
 func (r *HouseReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	everything := handler.EnqueueRequestsFromMapFunc(func(context.Context, client.Object) []reconcile.Request {
@@ -53,6 +61,8 @@ func (r *HouseReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Named("house").
 		Watches(&v1alpha1.HomeService{}, everything, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Service{}, everything, builder.WithPredicates(isVM)).
+		// Deleting one changes its generation too, before its finalizer is gone
+		Watches(&v1alpha1.MaintenanceWindow{}, everything, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Complete(r)
 }
 
@@ -74,7 +84,11 @@ func (r *HouseReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.R
 
 	namesErr := r.writeNames(ctx, services)
 	homeErr := r.writeHome(ctx, services)
-	checksErr := r.writeChecks(ctx, services)
+	paused, next, checksErr := r.pausedChecks(ctx, services)
+	// Without knowing what to pause, it would resume something in the middle of a window
+	if checksErr == nil {
+		checksErr = r.writeChecks(ctx, services, paused)
+	}
 
 	problems := []error{namesErr, homeErr, checksErr}
 	for i := range services {
@@ -86,15 +100,19 @@ func (r *HouseReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.R
 				}
 				setCondition(&s.Status.Conditions, s.Generation, condition(kind, "Created", err, message))
 			}
+			checked := "Uptime Kuma checks it"
+			if window := paused[s.UID]; window != "" {
+				checked = "Paused while the MaintenanceWindow " + window + " is open"
+			}
 			set("Name", onVM(s), cmp.Or(firstWith(services, s, "address", hostOf), namesErr), "The name points at the VM")
 			set("Home", s.Spec.Home != nil, homeErr, "It is on the home page")
-			set("Check", s.Spec.Check != nil, cmp.Or(firstWith(services, s, "name", checkName), checksErr), "Uptime Kuma checks it")
+			set("Check", s.Spec.Check != nil, cmp.Or(firstWith(services, s, "name", checkName), checksErr), checked)
 		}))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return ctrl.Result{}, err
 	}
-	return ctrl.Result{RequeueAfter: houseInterval}, nil
+	return ctrl.Result{RequeueAfter: min(houseInterval, next)}, nil
 }
 
 // onVM is for names that lead straight to the VM. The ones with https go to Traefik, like every
@@ -234,7 +252,93 @@ func (r *HouseReconciler) writeHome(ctx context.Context, services []v1alpha1.Hom
 
 // --------------------------------------------------------------------------------- Checks
 
-func (r *HouseReconciler) checks(services []v1alpha1.HomeService) []kuma.Check {
+// pausedChecks returns the services whose own alert is expected, each with the open window that
+// covers the Pi it is tied to, and how long until a window opens or closes.
+func (r *HouseReconciler) pausedChecks(ctx context.Context, services []v1alpha1.HomeService) (map[types.UID]string, time.Duration, error) {
+	windows := &v1alpha1.MaintenanceWindowList{}
+	if err := r.List(ctx, windows); err != nil {
+		return nil, houseInterval, err
+	}
+	now, next := r.Now(), houseInterval
+	covered := map[string]string{}
+	for i := range windows.Items {
+		w := &windows.Items[i]
+		start, end, err := times(w)
+		if err != nil || w.DeletionTimestamp != nil {
+			continue
+		}
+		for _, change := range []time.Time{start, end} {
+			if change.After(now) {
+				next = min(next, change.Sub(now)+time.Second)
+			}
+		}
+		if isOpen(w, now) {
+			for _, machine := range w.Spec.Machines {
+				covered[machine] = w.Name
+			}
+		}
+	}
+	paused := map[types.UID]string{}
+	if len(covered) == 0 {
+		return paused, next, nil
+	}
+	for i := range services {
+		s := &services[i]
+		// The others send nothing, and their history should show that they were down
+		if s.Spec.Check == nil || !s.Spec.Check.Alert || s.Spec.Location != v1alpha1.LocationCluster {
+			continue
+		}
+		machines, err := r.tiedTo(ctx, s)
+		if err != nil {
+			return nil, next, fmt.Errorf("the Pi of %s: %w", s.Name, err)
+		}
+		for _, machine := range machines {
+			if window := covered[machine]; window != "" {
+				paused[s.UID] = window
+			}
+		}
+	}
+	return paused, next, nil
+}
+
+// tiedTo returns the Pis that hold the volumes of a service. Its pod does not say, because it has
+// no Pi while it waits for its own to return. A service without volumes moves to another Pi.
+func (r *HouseReconciler) tiedTo(ctx context.Context, service *v1alpha1.HomeService) ([]string, error) {
+	target := &corev1.Service{}
+	if err := r.Get(ctx, client.ObjectKey{Namespace: service.Namespace, Name: service.ServiceName()}, target); err != nil {
+		return nil, client.IgnoreNotFound(err)
+	}
+	if len(target.Spec.Selector) == 0 {
+		return nil, nil
+	}
+	deployments := &appsv1.DeploymentList{}
+	if err := r.List(ctx, deployments, client.InNamespace(service.Namespace)); err != nil {
+		return nil, err
+	}
+	var machines []string
+	for i := range deployments.Items {
+		template := &deployments.Items[i].Spec.Template
+		if !k8slabels.SelectorFromSet(target.Spec.Selector).Matches(k8slabels.Set(template.Labels)) {
+			continue
+		}
+		for _, volume := range template.Spec.Volumes {
+			if volume.PersistentVolumeClaim == nil {
+				continue
+			}
+			claim := &corev1.PersistentVolumeClaim{}
+			key := client.ObjectKey{Namespace: service.Namespace, Name: volume.PersistentVolumeClaim.ClaimName}
+			if err := r.Direct.Get(ctx, key, claim); client.IgnoreNotFound(err) != nil {
+				return nil, err
+			}
+			if machine := claim.Annotations[selectedNode]; machine != "" {
+				machines = append(machines, machine)
+			}
+		}
+	}
+	return machines, nil
+}
+
+func (r *HouseReconciler) checks(services []v1alpha1.HomeService, paused map[types.UID]string) []kuma.Check {
 	var checks []kuma.Check
 	for i := range services {
 		s := &services[i]
@@ -267,12 +371,12 @@ func (r *HouseReconciler) checks(services []v1alpha1.HomeService) []kuma.Check {
 				}
 			}
 		}
-		checks = append(checks, kuma.Check{Name: s.Title(), Group: c.Group, Alert: c.Alert, Monitor: monitor})
+		checks = append(checks, kuma.Check{Name: s.Title(), Group: c.Group, Alert: c.Alert, Paused: paused[s.UID] != "", Monitor: monitor})
 	}
 	return checks
 }
 
-func (r *HouseReconciler) writeChecks(ctx context.Context, services []v1alpha1.HomeService) error {
+func (r *HouseReconciler) writeChecks(ctx context.Context, services []v1alpha1.HomeService, paused map[types.UID]string) error {
 	k := r.Config.UptimeKuma
 	username, err := r.secretValue(ctx, k.Secret, "username")
 	if err != nil {
@@ -297,5 +401,5 @@ func (r *HouseReconciler) writeChecks(ctx context.Context, services []v1alpha1.H
 			"keepDataPeriodDays": k.HistoryDays, "primaryBaseURL": k.PageURL, "checkUpdate": false, "trustProxy": true,
 		},
 		NtfyURL: r.Config.Ntfy.URL, NtfyTopic: r.Config.Ntfy.Topic, NtfyToken: token,
-	}, r.checks(services), func(message string) { logger.Info(message, "in", "Uptime Kuma") })
+	}, r.checks(services, paused), func(message string) { logger.Info(message, "in", "Uptime Kuma") })
 }

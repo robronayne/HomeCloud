@@ -50,9 +50,8 @@ func times(window *v1alpha1.MaintenanceWindow) (time.Time, time.Time, error) {
 	return start, start.Add(duration), nil
 }
 
-func (r *MaintenanceWindowReconciler) isOpen(window *v1alpha1.MaintenanceWindow) bool {
+func isOpen(window *v1alpha1.MaintenanceWindow, now time.Time) bool {
 	start, end, err := times(window)
-	now := r.Now()
 	return err == nil && window.DeletionTimestamp == nil && !now.Before(start) && now.Before(end)
 }
 
@@ -66,7 +65,7 @@ func (r *MaintenanceWindowReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	if err != nil {
 		return ctrl.Result{}, updateStatus(ctx, r.Client, window, func(w *v1alpha1.MaintenanceWindow) { w.Status.Phase = v1alpha1.WindowInvalid })
 	}
-	open := r.isOpen(window)
+	open := isOpen(window, r.Now())
 
 	if window.DeletionTimestamp != nil {
 		if !controllerutil.ContainsFinalizer(window, windowFinalizer) {
@@ -194,7 +193,7 @@ func (r *MaintenanceWindowReconciler) pause(ctx context.Context) error {
 	workflows, images := "", ""
 	for i := range windows.Items {
 		w := &windows.Items[i]
-		if !r.isOpen(w) {
+		if !isOpen(w, r.Now()) {
 			continue
 		}
 		if !w.Spec.KeepWorkflows {

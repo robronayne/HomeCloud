@@ -19,7 +19,7 @@ The **version of k3s** is one that you approved: [Renovate](./manual-updates.md)
 3. **It stops at the first problem.** That Pi gets no new work, and the others stay as they were
 4. **At the end** it waits for every service, and tests the [VPN lockdown](../cluster/helm/homecloud-operator/README.md#vpnegress) again
 
-The alerts about Pis that are down are silent meanwhile. A [maintenance window](../cluster/helm/homecloud-operator/README.md#maintenancewindow) does that, for 3 hours at most.
+The alerts about Pis that are down are silent meanwhile, and so is the one about Prometheus. A [maintenance window](../cluster/helm/homecloud-operator/README.md#maintenancewindow) does that, for 3 hours at most.
 
 To see how it went, open **Workflows** in Argo, or:
 
