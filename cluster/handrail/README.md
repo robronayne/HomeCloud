@@ -193,7 +193,32 @@ export DEBIAN_IMAGE=mirror.gcr.io/library/debian:trixie-slim K3S_IMAGE=mirror.gc
 
 **On GitHub**, [`test-handrail.yml`](../../.github/workflows/test-handrail.yml) runs every suite on each push that changes the app, its chart, its access to the machines, its tables, the chores with a date or an alert. On `main`, [no image is built](../../.github/workflows/docker-build-handrail.yml) unless all of them pass.
 
+**From the alert to the recovery**, the [simulation](sim/README.md) causes every alert in a small simulated HomeCloud, and walks through Handrail as a person would:
+
+```bash
+cd cluster/handrail/sim
+bin/sim build              # Once, and after each change of the app
+bin/sim verify PiDown      # One alert. "all" takes everything
+```
+
+GitHub runs all of it with the suites above. It also runs the tests of the test page and the drills, which need no Docker:
+
+```bash
+python3 -m unittest discover qa/lab
+python3 -m unittest discover -s qa -p 'test_handrail*'
+```
+
 ### Testing by Hand
+
+| | What you see | Needs |
+|---|---|---|
+| The preview, below | The pages, with made-up incidents and output | 1 minute |
+| [`bin/sim up PiDown`](sim/README.md#trying-it-yourself) | The real app and one real alert, in a simulated HomeCloud | 0.7 GB of memory |
+| [The test page of QA](../../qa/README.md#testing-handrail-by-hand) | Real faults in a copy of the whole infrastructure, and the repair | 15 minutes to set up, and 4 GB |
+
+For a change of the pages, the preview is enough. Before a release, go through the test page of QA.
+
+**The preview:**
 
 1. Build the image for the tests, and start the preview:
 

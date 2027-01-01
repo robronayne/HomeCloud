@@ -205,7 +205,7 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 
 ## Trying Changes
 
-[`qa/`](qa/README.md) is a small copy of the Pis, the cluster, the VM and the networks between them, in Docker on your Mac. It uses the same playbooks and charts as the real thing, so a change can be tried there before it is on `main`.
+[`qa/`](qa/README.md) is a small copy of the Pis, the cluster, the VM and the networks between them, in Docker on your Mac. It uses the same playbooks and charts as the real thing, so a change can be tried there before it is on `main`. It also has a page to [test Handrail by hand](qa/README.md#testing-handrail-by-hand).
 
 ## CI
 
