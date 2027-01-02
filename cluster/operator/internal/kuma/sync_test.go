@@ -24,6 +24,8 @@ type server struct {
 	monitors map[string]Monitor
 	next     int
 	calls    []string
+	// The alert that was saved last
+	notification map[string]any
 }
 
 func (f *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +84,9 @@ func (f *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			id := fmt.Sprint(monitor["id"])
 			f.monitors[id] = monitor
 			answer = `{"ok":true,"monitorID":` + id + `}`
+		case "addNotification":
+			_ = json.Unmarshal(args[1], &f.notification)
+			answer = `{"ok":true,"id":7}`
 		case "pauseMonitor", "resumeMonitor":
 			f.monitors[string(args[1])]["active"] = event == "resumeMonitor"
 		case "deleteMonitor":
@@ -163,5 +168,35 @@ func TestPause(t *testing.T) {
 	}
 	if kuma.monitors["2"]["description"] != mark {
 		t.Errorf("it is still marked: %v", kuma.monitors["2"])
+	}
+}
+
+// Only what has "alert: true" gets the alert, which goes through the template of ntfy
+func TestAlert(t *testing.T) {
+	kuma := &server{next: 100, monitors: map[string]Monitor{}}
+	web := httptest.NewServer(kuma)
+	defer web.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	options := Options{URL: web.URL, Settings: map[string]any{"checkUpdate": false}, NtfyURL: "http://ntfy", NtfyTopic: "homecloud", NtfyToken: "tk_a"}
+	checks := []Check{
+		{Name: "Prometheus", Group: "Services", Alert: true, Monitor: Monitor{"type": "http"}},
+		{Name: "Grafana", Group: "Services", Monitor: Monitor{"type": "http"}},
+	}
+	if err := Sync(ctx, options, checks, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"type": "webhook", "webhookURL": "http://ntfy/homecloud?template=uptime-kuma", "webhookAdditionalHeaders": `{"Authorization":"Bearer tk_a"}`,
+	} {
+		if got := kuma.notification[key]; got != want {
+			t.Errorf("%s is %v", key, got)
+		}
+	}
+	for _, monitor := range kuma.monitors {
+		list, _ := monitor["notificationIDList"].(map[string]any)
+		if alerts := len(list) > 0; alerts != (monitor["name"] == "Prometheus") {
+			t.Errorf("%v has the alerts %v", monitor["name"], list)
+		}
 	}
 }

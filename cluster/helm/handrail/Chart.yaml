@@ -2,9 +2,9 @@ apiVersion: v2
 name: handrail
 description: Handrail, which explains alerts and has buttons to repair them
 type: application
-version: 0.1.0
+version: 0.2.0
 # Also the tag of the image. Raise it with each change in ../../handrail
-appVersion: "0.1.0"
+appVersion: "0.2.0"
 keywords:
   - incidents
   - operations

@@ -1,8 +1,13 @@
 # What gets sent to your phone. Each alert has three texts:
 #   title and message  sent when it starts, and again while it lasts
 #   resolved           the title sent when it is over
-# "severity: critical" has the highest priority, and repeats every hour.
-# "severity: warning" repeats every 3 days.
+# The title starts with what it is about. ntfy adds the colored circle and the link to Handrail, so
+# none of them belong here. See "How They Are Written" in ../../ntfy/README.md
+#   priority: P1  a machine, data or security is at risk now. Repeats every hour
+#   priority: P2  something failed or lost its protection. Repeats every day
+#   priority: P3  can wait for a few days. Repeats every 3 days
+# Each P1 is also "severity: critical", and the monthly patching does not start while there is one.
+# The others are "severity: warning".
 groups:
   - name: heartbeat
     rules:
@@ -19,10 +24,11 @@ groups:
         for: 10m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The VM does not hear the cluster"
-          message: "So it cannot tell you when the cluster is down. Run on the VM: journalctl -u homecloud-heartbeat. And: kubectl logs -n monitoring deploy/alertmanager"
-          resolved: "The VM hears the cluster again"
+          title: "VM: no heartbeat from the cluster"
+          message: "No sign of life has arrived for over 30 minutes, so the VM cannot tell you when the cluster is down. Run on the VM: journalctl -u homecloud-heartbeat"
+          resolved: "VM: heartbeat is back"
 
   - name: machines
     rules:
@@ -32,9 +38,10 @@ groups:
         for: 3m
         labels:
           severity: critical
+          priority: P1
         annotations:
           title: "{{ $labels.node }} is down"
-          message: "It has not answered for 3 minutes. Check its power, its network cable, and its microSD card: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
+          message: "It has not answered for 3 minutes. Check its power, its network cable, and its microSD card."
           resolved: "{{ $labels.node }} is back"
 
       # The Pi answers, but Kubernetes on it does not
@@ -45,10 +52,11 @@ groups:
         for: 5m
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "Kubernetes is not working on {{ $labels.node }}"
+          title: "{{ $labels.node }}: Kubernetes is down"
           message: "The Pi is on, but its services are not responding. Restarting the Pi usually fixes it."
-          resolved: "Kubernetes is working on {{ $labels.node }} again"
+          resolved: "{{ $labels.node }}: Kubernetes is back"
 
       # The Pi slows itself down at 80 to 85
       - alert: PiHot
@@ -56,6 +64,7 @@ groups:
         for: 2m
         labels:
           severity: critical
+          priority: P1
         annotations:
           title: "{{ $labels.node }} is too hot"
           message: "It is at {{ $value | printf \"%.0f\" }}°C. Check its fan and airflow."
@@ -76,20 +85,22 @@ groups:
         for: 1m
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "{{ $labels.node }} can no longer write to {{ $labels.mountpoint }}"
-          message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "{{ $labels.node }} can write to {{ $labels.mountpoint }} again"
+          title: "{{ $labels.node }}: {{ $labels.mountpoint }} is read-only"
+          message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before its data is copied."
+          resolved: "{{ $labels.node }}: {{ $labels.mountpoint }} is writable again"
 
       - alert: DiskMissing
         expr: label_replace(homecloud_disk_mounted == 0, "node", "$1", "instance", "(.*):.*")
         for: 1m
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "{{ $labels.mount }} is missing on {{ $labels.node }}"
-          message: "The drive is not mounted. Check its cable. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "{{ $labels.mount }} is back on {{ $labels.node }}"
+          title: "{{ $labels.node }}: {{ $labels.mount }} is missing"
+          message: "The drive is not mounted. Check its cable."
+          resolved: "{{ $labels.node }}: {{ $labels.mount }} is back"
 
       # Every 15 minutes, a file is written and read back
       - alert: DiskTestFailed
@@ -99,10 +110,11 @@ groups:
             node_filesystem_readonly == 1 or node_filesystem_device_error == 1, "mount", "$1", "mountpoint", "(.*)")
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "{{ $labels.mount }} on {{ $labels.node }} is failing"
-          message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "{{ $labels.mount }} on {{ $labels.node }} passes its test again"
+          title: "{{ $labels.node }}: {{ $labels.mount }} failed its write test"
+          message: "A test file could not be written, or came back different. Replace this disk soon."
+          resolved: "{{ $labels.node }}: {{ $labels.mount }} passes its write test again"
 
       - alert: DiskErrors
         expr: |
@@ -111,28 +123,31 @@ groups:
           or label_replace(label_replace(homecloud_disk_smart_bad_sectors > 0, "what", "bad sectors on $1", "disk", "(.*)"), "node", "$1", "instance", "(.*):.*")
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "{{ $labels.node }} has {{ $labels.what }}"
-          message: "{{ $value }} counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "The disk of {{ $labels.node }} has no errors any more"
+          title: "{{ $labels.node }}: {{ $labels.what }}"
+          message: "{{ $value }} counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it."
+          resolved: "{{ $labels.node }}: no more disk errors"
 
       - alert: DiskUnhealthy
         expr: label_replace(homecloud_disk_smart_healthy == 0, "node", "$1", "instance", "(.*):.*")
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it will fail"
-          message: "Replace it now. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "The drive {{ $labels.disk }} of {{ $labels.node }} says that it is healthy"
+          title: "{{ $labels.node }}: drive {{ $labels.disk }} is about to fail"
+          message: "The drive says so itself. Replace it now."
+          resolved: "{{ $labels.node }}: drive {{ $labels.disk }} is healthy again"
 
       - alert: FilesDamaged
         expr: label_replace(homecloud_disk_damaged_files > 0, "node", "$1", "instance", "(.*):.*")
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "Damaged files on {{ $labels.node }}"
-          message: "{{ $value }} of the kind \"{{ $labels.kind }}\". Which ones, and how to repair them: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md#damaged-files"
-          resolved: "No damaged files on {{ $labels.node }} any more"
+          title: "{{ $labels.node }}: damaged files"
+          message: "{{ $value }} of the kind \"{{ $labels.kind }}\". Look at which ones, and repair them."
+          resolved: "{{ $labels.node }}: no more damaged files"
 
       # A check that quietly stopped would look the same as a healthy disk
       - alert: DiskNotChecked
@@ -143,10 +158,11 @@ groups:
         for: 15m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "The disks of {{ $labels.node }} are not being checked"
-          message: "Run on {{ $labels.node }}: journalctl -u homecloud-disk-check@{{ $labels.check }}"
-          resolved: "The disks of {{ $labels.node }} are being checked again"
+          title: "{{ $labels.node }}: disk checks stopped"
+          message: "The {{ $labels.check }} check is overdue. Run on {{ $labels.node }}: journalctl -u homecloud-disk-check@{{ $labels.check }}"
+          resolved: "{{ $labels.node }}: disk checks are running again"
 
   # The monthly updates of the Pis and the VM, see cluster/helm/patching/monthly-patching.md
   - name: patching
@@ -155,20 +171,22 @@ groups:
         expr: label_replace(homecloud_patch_success == 0, "node", "$1", "instance", "(.*):.*")
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "Updating {{ $labels.node }} failed"
-          message: "The machines after it were left alone. To see why, and go on: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#when-it-fails"
-          resolved: "Updating {{ $labels.node }} works again"
+          title: "{{ $labels.node }}: patching failed"
+          message: "The machines after it were left alone. Read the log of the patching to see why."
+          resolved: "{{ $labels.node }}: patching works again"
 
       # Nothing was updated then, or a check afterwards failed
       - alert: PatchingStopped
         expr: delta(argo_cronworkflow_failed{name="patching"}[1d]) > 0
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The monthly patching stopped"
-          message: "Run: kubectl logs -n argo -l app.kubernetes.io/name=patching --tail=20. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#when-it-fails"
-          resolved: "The monthly patching has not failed for a day"
+          title: "Monthly patching stopped"
+          message: "A step or a check failed. Run: kubectl logs -n argo -l app.kubernetes.io/name=patching --tail=20"
+          resolved: "Monthly patching has not failed for a day"
 
       - alert: PatchLate
         expr: |
@@ -177,10 +195,11 @@ groups:
         for: 1h
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "{{ $labels.node }} was not updated this month"
-          message: "The last time was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/patching/monthly-patching.md#by-hand"
-          resolved: "{{ $labels.node }} is up to date again"
+          title: "{{ $labels.node }}: patching is late"
+          message: "The last time was {{ $value | humanizeDuration }} ago. Patch it by hand, or wait for the next month."
+          resolved: "{{ $labels.node }}: patched again"
 
       # The patching takes a Pi out of service first, and leaves it so when something goes wrong
       - alert: PiOutOfService
@@ -188,6 +207,7 @@ groups:
         for: 1h
         labels:
           severity: warning
+          priority: P3
         annotations:
           title: "{{ $labels.node }} is cordoned"
           message: "New pods cannot be scheduled on it. The patching or somebody cordoned it over an hour ago. Once it is fine, run: kubectl uncordon {{ $labels.node }}"
@@ -202,10 +222,11 @@ groups:
         for: 1h
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The {{ $labels.name }} certificate did not renew"
+          title: "{{ $labels.name }}: certificate did not renew"
           message: "It expires in {{ $value | printf \"%.0f\" }} days. Run: kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}"
-          resolved: "The {{ $labels.name }} certificate was renewed"
+          resolved: "{{ $labels.name }}: certificate was renewed"
 
       # The next three are about an ExpiringCredential, and come from homecloud-operator. "help"
       # is where to get a new one, and the steps
@@ -215,10 +236,11 @@ groups:
           and homecloud_credential_remind_timestamp_seconds < time()
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "The {{ $labels.title }} is about to expire"
+          title: "{{ $labels.title }}: expires soon"
           message: "Days left: {{ $value | printf \"%.0f\" }}. {{ $labels.help }}"
-          resolved: "The {{ $labels.title }} was replaced"
+          resolved: "{{ $labels.title }}: replaced"
 
       # Without its date there would never be a reminder
       - alert: ExpiryUnknown
@@ -226,19 +248,21 @@ groups:
         for: 1d
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "Cannot tell when the {{ $labels.title }} expires"
-          message: "Run: kubectl describe expiringcredential -n {{ $labels.namespace }} {{ $labels.name }}"
-          resolved: "It is known again when the {{ $labels.title }} expires"
+          title: "{{ $labels.title }}: expiry date unknown"
+          message: "There will be no reminder before it expires. Run: kubectl describe expiringcredential -n {{ $labels.namespace }} {{ $labels.name }}"
+          resolved: "{{ $labels.title }}: expiry date is known again"
 
       - alert: CredentialNotWorking
         expr: homecloud_credential_verified == 0
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The {{ $labels.title }} does not work"
+          title: "{{ $labels.title }}: does not work"
           message: "The check after the last change failed. Run: kubectl describe expiringcredential -n {{ $labels.namespace }} {{ $labels.name }}"
-          resolved: "The {{ $labels.title }} works"
+          resolved: "{{ $labels.title }}: works again"
 
   - name: operator
     rules:
@@ -248,10 +272,11 @@ groups:
         for: 15m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The HomeCloud operator is down"
+          title: "HomeCloud operator is down"
           message: "Nothing watches when keys expire, how full the volumes are, or whether the VPN lockdown holds. The lockdown itself stays. Run: kubectl logs -n homecloud deploy/homecloud-operator"
-          resolved: "The HomeCloud operator is back"
+          resolved: "HomeCloud operator is back"
 
       # A pod found a way to the internet around ProtonVPN
       - alert: VpnLeak
@@ -259,30 +284,33 @@ groups:
         for: 1m
         labels:
           severity: critical
+          priority: P1
         annotations:
-          title: "Pods in {{ $labels.namespace }} can get around the VPN"
-          message: "They use your home connection. Run: kubectl describe vpnegress -n {{ $labels.namespace }}. If Cilium was just updated, see its README."
-          resolved: "Pods in {{ $labels.namespace }} are behind the VPN again"
+          title: "{{ $labels.namespace }}: pods bypass the VPN"
+          message: "They can use your home connection. Run: kubectl describe vpnegress -n {{ $labels.namespace }}"
+          resolved: "{{ $labels.namespace }}: pods are behind the VPN again"
 
       - alert: VpnNotTested
         expr: time() - homecloud_vpn_egress_answered_timestamp_seconds > 86400
         for: 10m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "The VPN lockdown of {{ $labels.namespace }} is not being tested"
+          title: "{{ $labels.namespace }}: VPN test stopped"
           message: "No test has given an answer for {{ $value | humanizeDuration }}. Run: kubectl describe vpnegress -n {{ $labels.namespace }}"
-          resolved: "The VPN lockdown of {{ $labels.namespace }} is being tested again"
+          resolved: "{{ $labels.namespace }}: VPN test is running again"
 
       - alert: HomeServiceIncomplete
         expr: homecloud_home_service_created == 0
         for: 30m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "{{ $labels.name }} is not set up completely"
+          title: "{{ $labels.name }}: setup is incomplete"
           message: "Its {{ $labels.part }} could not be created. Run: kubectl describe homeservice -n {{ $labels.namespace }} {{ $labels.name }}"
-          resolved: "{{ $labels.name }} is set up"
+          resolved: "{{ $labels.name }}: setup is complete"
 
   # Reported by the backup jobs on the WSL VM and the Pis, see backups/README.md. Vaultwarden's is a CronJob, so the first three rules make the same metrics from
   # what Kubernetes knows about it
@@ -293,9 +321,10 @@ groups:
         for: 15m
         labels:
           severity: warning
+          priority: P3
         annotations:
           title: "Handrail is down"
-          message: "The alerts still arrive, but without its checks and buttons. Run: kubectl describe pod -n monitoring -l app.kubernetes.io/name=handrail"
+          message: "It has not answered for 15 minutes. Alerts still arrive, but without its checks and buttons."
           resolved: "Handrail is back"
 
       # Not while the whole postgres Pi is down. PiDown says that already
@@ -304,10 +333,11 @@ groups:
         for: 30m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "Handrail cannot reach its database"
+          title: "Handrail: no database"
           message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
-          resolved: "Handrail reaches its database again"
+          resolved: "Handrail: database is back"
 
   - name: backups
     rules:
@@ -337,10 +367,11 @@ groups:
         for: 2m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "{{ $labels.backup }} failed"
-          message: "It tries again tonight. To see why, {{ if eq $labels.job \"raspberry-pi-nodes\" }}run on the Pi {{ $labels.instance }}: journalctl -u 'homecloud-backup@*'{{ else }}open VM - Health in Grafana and read the Backup Log.{{ end }}{{ if eq $labels.backup \"Vaultwarden backup\" }} To try now: https://github.com/robronayne/HomeCloud/blob/main/cluster/helm/vaultwarden/README.md#backups{{ end }}"
-          resolved: "{{ $labels.backup }} works again"
+          title: "{{ $labels.backup }}: failed"
+          message: "It tries again tonight. To see why, {{ if eq $labels.job \"raspberry-pi-nodes\" }}run on the Pi {{ $labels.instance }}: journalctl -u 'homecloud-backup@*'{{ else }}open VM - Health in Grafana and read the Backup Log.{{ end }}"
+          resolved: "{{ $labels.backup }}: works again"
 
       # Also when the PC is off, since then nothing reports a failure
       - alert: BackupLate
@@ -350,10 +381,11 @@ groups:
         for: 5m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "{{ $labels.service }} is not being backed up"
+          title: "{{ $labels.service }}: backup is late"
           message: "The last full backup was {{ $value | humanizeDuration }} ago. {{ if eq $labels.service \"Vaultwarden\" }}Run: kubectl get cronjobs,jobs,pods -n vault{{ else if eq $labels.job \"raspberry-pi-nodes\" }}Run on the Pi: systemctl list-timers 'homecloud-backup@*'{{ else }}Check that the PC and the VM are on.{{ end }}"
-          resolved: "{{ $labels.service }} is backed up again"
+          resolved: "{{ $labels.service }}: backed up again"
 
   # Each month, the newest dumps are put back into an empty database, see backups/README.md
   - name: restore-tests
@@ -362,10 +394,11 @@ groups:
         expr: homecloud_restore_test_success == 0
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "The backup of {{ $labels.test }} could not be restored"
-          message: "So you may not be able to use it. Steps: https://github.com/robronayne/HomeCloud/blob/main/backups/README.md#restore-tests"
-          resolved: "The backup of {{ $labels.test }} can be restored"
+          title: "{{ $labels.test }}: restore test failed"
+          message: "Its newest backup could not be put back, so you may not be able to use it. Read the log of the test to see why."
+          resolved: "{{ $labels.test }}: restore test works again"
 
       - alert: RestoreTestLate
         expr: |
@@ -374,10 +407,11 @@ groups:
         for: 1h
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "The backup of {{ $labels.test }} was not tested this month"
-          message: "The last test was {{ $value | humanizeDuration }} ago. Steps: https://github.com/robronayne/HomeCloud/blob/main/backups/README.md#restore-tests"
-          resolved: "The backup of {{ $labels.test }} is being tested again"
+          title: "{{ $labels.test }}: restore test is late"
+          message: "The last test was {{ $value | humanizeDuration }} ago. Run it by hand, or wait for the next month."
+          resolved: "{{ $labels.test }}: restore test is on time again"
 
   # Reported by homecloud-update on the WSL VM, in vm/ansible/roles/updates
   - name: updates
@@ -387,10 +421,11 @@ groups:
         for: 2m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "Updating the VM failed"
-          message: "Some of its services may be down. It tries again tonight. To see why, run on the VM: journalctl -u homecloud-update. Steps: https://github.com/robronayne/HomeCloud/blob/main/vm/README.md#undo-an-update"
-          resolved: "Updating the VM works again"
+          title: "VM: update failed"
+          message: "Some of its services may be down. It tries again tonight. To see why, run on the VM: journalctl -u homecloud-update"
+          resolved: "VM: update works again"
 
   - name: security
     rules:
@@ -405,10 +440,11 @@ groups:
           ) > 0
         labels:
           severity: '{{ if eq $labels.priority "4" }}warning{{ else }}critical{{ end }}'
+          priority: '{{ if eq $labels.priority "4" }}P2{{ else }}P1{{ end }}'
         annotations:
-          title: "Falco on {{ $labels.instance }}: {{ $labels.rule_name }}"
-          message: "Open the Network - Security dashboard in Grafana to see which program and container did it. If that was not you, or an update you made, look into it."
-          resolved: "It has stopped on {{ $labels.instance }}: {{ $labels.rule_name }}"
+          title: "{{ $labels.instance }}: {{ $labels.rule_name }} (Falco)"
+          message: "Falco saw this in the last 10 minutes. If that was not you, or an update you made, look at which program and container did it."
+          resolved: "{{ $labels.instance }}: no more {{ $labels.rule_name }} (Falco)"
 
       - alert: SecurityServiceDown
         expr: |
@@ -421,10 +457,11 @@ groups:
         for: 20m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "{{ $labels.what }} is not running everywhere"
-          message: "It has been missing on {{ $value }} of the Pis for 20 minutes. If it is Cilium, new pods may not start on those Pis. See its README."
-          resolved: "{{ $labels.what }} is running again"
+          title: "{{ $labels.what }}: not running everywhere"
+          message: "It has been missing on {{ $value }} of the Pis for 20 minutes. If it is Cilium, new pods may not start on those Pis."
+          resolved: "{{ $labels.what }}: running everywhere again"
 
   - name: storage
     interval: 5m
@@ -437,10 +474,11 @@ groups:
         for: 15m
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "A disk of {{ $labels.node }} is almost full"
+          title: "{{ $labels.node }}: {{ $labels.mountpoint }} is almost full"
           message: "{{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full."
-          resolved: "The disk of {{ $labels.node }} has space again"
+          resolved: "{{ $labels.node }}: {{ $labels.mountpoint }} has space again"
 
       # The limits are in the VolumeBudget of each chart. local-path does not enforce any
       - alert: VolumeOverLimit
@@ -448,46 +486,51 @@ groups:
         for: 10m
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "The volume of {{ $labels.claim }} is too large"
+          title: "{{ $labels.claim }}: volume is over its limit"
           message: "It takes {{ $value | humanize1024 }}B on the card of {{ $labels.node }}. If it keeps growing, the service may be stopped to protect the card. Run: kubectl get volumebudgets -A"
-          resolved: "The volume of {{ $labels.claim }} is small enough again"
+          resolved: "{{ $labels.claim }}: volume is within its limit again"
 
       - alert: VolumeStopped
         expr: homecloud_volume_stopped == 1
         labels:
-          severity: critical
+          severity: warning
+          priority: P2
         annotations:
-          title: "{{ $labels.claim }} was stopped, because its volume is full"
+          title: "{{ $labels.claim }}: stopped, volume is full"
           message: "It starts again by itself once there is space, or when you raise its limits. Run: kubectl describe volumebudget -n {{ $labels.namespace }} {{ $labels.claim }}"
-          resolved: "{{ $labels.claim }} is running again"
+          resolved: "{{ $labels.claim }}: running again"
 
       - alert: VolumeNotMeasured
         expr: homecloud_volume_measured == 0
         for: 1h
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "Nobody knows how large the volume of {{ $labels.claim }} is"
-          message: "So nothing stops it from filling the card. Run: kubectl describe volumebudget -n {{ $labels.namespace }} {{ $labels.claim }}"
-          resolved: "The volume of {{ $labels.claim }} is measured again"
+          title: "{{ $labels.claim }}: volume is not measured"
+          message: "Its size is unknown, so nothing stops it from filling the card. Run: kubectl describe volumebudget -n {{ $labels.namespace }} {{ $labels.claim }}"
+          resolved: "{{ $labels.claim }}: volume is measured again"
 
       # All services together normally send about 25 MB a day
       - alert: LogFlood
         expr: sum(increase(loki_distributor_bytes_received_total[6h])) > 500e6
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "Something is flooding the logs"
+          title: "Logs: unusually many"
           message: "{{ $value | humanize }}B in 6 hours. The Logs dashboard in Grafana shows which service."
-          resolved: "The logs are back to normal"
+          resolved: "Logs: back to normal"
 
       - alert: OldLogsNotDeleted
         expr: time() - max(loki_compactor_apply_retention_last_successful_run_timestamp_seconds > 0) > 86400
         for: 1h
         labels:
           severity: warning
+          priority: P3
         annotations:
-          title: "Old logs are not being deleted"
-          message: "Loki has not removed logs older than 14 days for {{ $value | humanizeDuration }}. See Troubleshooting in its README."
-          resolved: "Old logs are being deleted again"
+          title: "Logs: old ones are not deleted"
+          message: "Loki has not removed logs older than 14 days for {{ $value | humanizeDuration }}. They fill the disk if this goes on."
+          resolved: "Logs: old ones are deleted again"

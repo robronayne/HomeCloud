@@ -157,13 +157,17 @@ func (s *session) saveNotification(ctx context.Context, options Options) (string
 	if options.NtfyToken == "" {
 		return "", nil
 	}
+	headers, err := json.Marshal(map[string]string{"Authorization": "Bearer " + options.NtfyToken})
+	if err != nil {
+		return "", err
+	}
+	// Its own kind "ntfy" always adds a button with a link. As a webhook, the template in
+	// cluster/helm/ntfy/files/uptime-kuma.yml writes the message, like for every other alert
 	wanted := map[string]any{
-		"name": "ntfy (" + mark + ")", "type": "ntfy", "isDefault": false, "applyExisting": false,
-		"ntfyserverurl": options.NtfyURL, "ntfytopic": options.NtfyTopic,
-		"ntfyAuthenticationMethod": "accessToken", "ntfyaccesstoken": options.NtfyToken,
-		"ntfyPriority": 4, "ntfyUseTemplate": true,
-		"ntfyCustomTitle":   "{{ name }} is {% if heartbeatJSON.status == 1 %}back{% else %}down{% endif %}",
-		"ntfyCustomMessage": "{% if heartbeatJSON.status == 1 %}Nothing to do.{% else %}No other alerts are sent until it is back. The Pi it runs on may be down too.{% endif %}",
+		"name": "ntfy (" + mark + ")", "type": "webhook", "isDefault": false, "applyExisting": false,
+		"webhookURL":         options.NtfyURL + "/" + options.NtfyTopic + "?template=uptime-kuma",
+		"httpMethod":         "post",
+		"webhookContentType": "json", "webhookAdditionalHeaders": string(headers),
 	}
 	var id any
 	for _, notification := range s.notifications {

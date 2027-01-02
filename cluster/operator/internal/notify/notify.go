@@ -53,10 +53,11 @@ func request(ctx context.Context, method, address, token string, body, result an
 	return json.Unmarshal(data, result)
 }
 
-// Send puts a message on your phone.
+// Send puts news on your phone that is not an alert. The blue circle and the low priority say so, see
+// "How They Are Written" in cluster/helm/ntfy/README.md.
 func Send(ctx context.Context, server, topic, token, title, message string) error {
 	return request(ctx, http.MethodPost, server, token, map[string]any{
-		"topic": topic, "title": title, "message": message, "priority": 3,
+		"topic": topic, "title": "🔵 " + title, "message": message, "priority": 2,
 	}, nil)
 }
 
