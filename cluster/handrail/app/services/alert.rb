@@ -39,7 +39,7 @@ Alert = Data.define(:fingerprint, :name, :labels, :title, :message, :starts_at, 
     when "VpnLeak" then "VPN egress failure in #{labels['namespace']}"
     when "VpnNotTested" then "VPN test overdue in #{labels['namespace']}"
     else
-      return "Missing mount #{labels['mount']} on #{host}" if name == "DiskMissing" && title.include?(labels["mount"].to_s)
+      return "Missing mount #{labels['mount']} on #{host}" if name == "DiskMissing" && labels["mount"].present? && title.include?(labels["mount"])
       return "Alert for #{title}" if title.match?(/\A[a-z]/) && title.exclude?(": ")
 
       title
