@@ -1,11 +1,12 @@
 # Turns what Alertmanager sends into a short message. The text itself is written next to
-# each alert, in the prometheus chart. The circle is only for the phone, so it is added here:
+# each alert, in the prometheus chart. The circle and the P1 to P3 are only for the phone, so they are added here:
 #   red P1, orange P2, yellow P3, green when it is over. Blue is for news that is not an alert,
 #   which others send themselves
+# Many titles start with the name of a Pi or a service, so the first letter is made a capital here.
 # The link opens the incident in Handrail. Not when Handrail itself is down, since it would not open.
 # Other links are left out, such as those in the "help" of an ExpiringCredential. Handrail has them.
 title: |
-  {{ if eq .status "resolved" }}🟢 {{ .commonAnnotations.resolved }}{{ else }}{{ if eq .commonLabels.priority "P1" }}🔴{{ else if eq .commonLabels.priority "P2" }}🟠{{ else }}🟡{{ end }} {{ .commonAnnotations.title }}{{ end }}
+  {{ if eq .status "resolved" }}🟢 {{ regexFind "^." .commonAnnotations.resolved | upper }}{{ regexReplaceAll "^." .commonAnnotations.resolved "" }}{{ else }}{{ if eq .commonLabels.priority "P1" }}🔴 P1{{ else if eq .commonLabels.priority "P2" }}🟠 P2{{ else }}🟡 P3{{ end }} {{ regexFind "^." .commonAnnotations.title | upper }}{{ regexReplaceAll "^." .commonAnnotations.title "" }}{{ end }}
 message: |
   {{ if eq .status "resolved" }}Nothing to do.{{ else }}{{ regexReplaceAll "( [A-Z][a-z ]*:)? ?https?://[^ ]+" .commonAnnotations.message "" }}{{ if ne .commonLabels.alertname "HandrailDown" }}{{ range .alerts }}
 

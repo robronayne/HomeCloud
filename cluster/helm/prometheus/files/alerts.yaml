@@ -1,8 +1,8 @@
 # What gets sent to your phone. Each alert has three texts:
 #   title and message  sent when it starts, and again while it lasts
 #   resolved           the title sent when it is over
-# The title starts with what it is about. ntfy adds the colored circle and the link to Handrail, so
-# none of them belong here. See "How They Are Written" in ../../ntfy/README.md
+# The title starts with what it is about. ntfy adds the colored circle, the P1 to P3 and the
+# link to Handrail, so none of them belong in the texts here. See "How They Are Written" in ../../ntfy/README.md
 #   priority: P1  a machine, data or security is at risk now. Repeats every hour
 #   priority: P2  something failed or lost its protection. Repeats every day
 #   priority: P3  can wait for a few days. Repeats every 3 days

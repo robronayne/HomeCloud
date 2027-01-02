@@ -2,7 +2,7 @@
 # with "alert: true" in its check. Prometheus is P1, because it sends every other alert. The rest
 # are P2. Without a "heartbeat" it is the Test button of Uptime Kuma.
 title: |
-  {{ if not .heartbeat }}🔵 Uptime Kuma: test{{ else if eq .heartbeat.status 1.0 }}🟢 {{ .monitor.name }} is back{{ else if eq .monitor.name "Prometheus" }}🔴 Prometheus is down{{ else }}🟠 {{ .monitor.name }} is down{{ end }}
+  {{ if not .heartbeat }}🔵 Uptime Kuma: test{{ else if eq .heartbeat.status 1.0 }}🟢 {{ regexFind "^." .monitor.name | upper }}{{ regexReplaceAll "^." .monitor.name "" }} is back{{ else if eq .monitor.name "Prometheus" }}🔴 P1 Prometheus is down{{ else }}🟠 P2 {{ regexFind "^." .monitor.name | upper }}{{ regexReplaceAll "^." .monitor.name "" }} is down{{ end }}
 message: |
   {{ if not .heartbeat }}It can reach ntfy.{{ else if eq .heartbeat.status 1.0 }}Nothing to do.{{ else }}It failed several checks in a row.{{ if eq .monitor.name "Prometheus" }} No other alerts are sent until it is back.{{ end }}{{ end }}
 priority: |

@@ -56,11 +56,11 @@ Uptime Kuma sends the one about Prometheus once, and does not repeat it. To sile
 | 🟢 Resolved | An alert is over | 2 | Once |
 | 🔵 Info | News that is not an alert, such as maintenance | 2 | Once |
 
-- **Title**: what it is about, then what is wrong with it, as in `worker2: / is read-only`. The title when it is over starts the same way
+- **Title**: the circle and the P1 to P3, as in `🔴 P1 Worker2: / is read-only`. Resolved and info have only the circle. Then what it is about, and what is wrong with it. The title when it is over starts the same way. ntfy and Handrail make its first letter a capital, so an alert can start with a name as it is
 - **Message**: what was seen, and what to do next
 - **Link**: the incident in [Handrail](../../handrail/README.md), which looks for the cause and offers the repair. Tapping the notification opens it too. Alerts that Handrail does not know, and the one that says Handrail is down, have no link and only say what was seen.
 
-The priority is the label `priority` of the alert, and Handrail shows the same one. The circles only exist in ntfy, so never write one in an alert. For Alertmanager, [`homecloud.yml`](files/homecloud.yml) adds the circle, the link and the number. For Uptime Kuma, [`uptime-kuma.yml`](files/uptime-kuma.yml) writes the whole message: P1 for Prometheus, and P2 for any other service with `alert: true`. The others follow the same table in their own code: the [operator](../../operator/internal/notify/notify.go), the [heartbeat of the VM](../../../vm/ansible/roles/heartbeat/files/homecloud-heartbeat.py), and the [family page](../../handrail/app/services/ntfy.rb) of Handrail.
+The priority is the label `priority` of the alert, and Handrail shows the same one. The circles, and the P1 to P3 in the title, are only added for ntfy, so never write one in an alert. For Alertmanager, [`homecloud.yml`](files/homecloud.yml) adds them, the link and the number. For Uptime Kuma, [`uptime-kuma.yml`](files/uptime-kuma.yml) writes the whole message: P1 for Prometheus, and P2 for any other service with `alert: true`. The others follow the same table in their own code: the [operator](../../operator/internal/notify/notify.go), the [heartbeat of the VM](../../../vm/ansible/roles/heartbeat/files/homecloud-heartbeat.py), and the [family page](../../handrail/app/services/ntfy.rb) of Handrail.
 
 ## Installation
 

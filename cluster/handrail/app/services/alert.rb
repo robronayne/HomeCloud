@@ -40,9 +40,9 @@ Alert = Data.define(:fingerprint, :name, :labels, :title, :message, :starts_at, 
     when "VpnNotTested" then "VPN test overdue in #{labels['namespace']}"
     else
       return "Missing mount #{labels['mount']} on #{host}" if name == "DiskMissing" && labels["mount"].present? && title.include?(labels["mount"])
-      return "Alert for #{title}" if title.match?(/\A[a-z]/) && title.exclude?(": ")
 
-      title
+      # Many start with the name of a Pi or a service
+      title.upcase_first
     end
   end
 

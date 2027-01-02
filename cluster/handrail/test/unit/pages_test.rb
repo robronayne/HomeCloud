@@ -22,12 +22,12 @@ class PagesTest < ActionDispatch::IntegrationTest
     assert_equal %w[P3 P1 P2], priorities
   end
 
-  test "a headline names the mount only when the alert does, and keeps a title that starts with its subject" do
+  test "a headline names the mount only when the alert does, and starts with a capital" do
     headline = ->(name, labels, title) { Alert.from_alertmanager(raw_alert(name, labels, title:).deep_stringify_keys).headline }
     assert_equal "Missing mount /mnt/ssd on master", headline.("DiskMissing", { node: "master", mount: "/mnt/ssd" }, "master: /mnt/ssd is missing")
     assert_equal "A title", headline.("DiskMissing", { node: "master" }, "A title")
-    assert_equal "worker2: damaged files", headline.("FilesDamaged", { node: "worker2" }, "worker2: damaged files")
-    assert_equal "Alert for emby is slow", headline.("Other", {}, "emby is slow")
+    assert_equal "Worker2: damaged files", headline.("FilesDamaged", { node: "worker2" }, "worker2: damaged files")
+    assert_equal "Emby is slow", headline.("Other", {}, "emby is slow")
   end
 
   test "a wrong password gets 401, which the FailedLogins alert counts" do
