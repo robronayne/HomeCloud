@@ -94,10 +94,6 @@ spec:
                       name: {{ .Values.backup.aws.secretName }}
                       key: secretkey
                       optional: true
-              # AWS is reached through the VPN, and Garage directly
-              envFrom:
-                - configMapRef:
-                    name: vpn-proxy
               resources:
                 {{- toYaml .Values.backup.resources | nindent 16 }}
               volumeMounts:

@@ -102,7 +102,7 @@ persistence:
 
 ## VpnEgress
 
-Pods in the namespaces under `vpnEgress` in [`values.yaml`](./values.yaml) reach only the cluster and the Pis. Everything else has to go through [Gluetun](../gluetun/README.md). To use it, a pod takes the proxy settings from a ConfigMap that the operator creates in each namespace:
+Pods in the namespaces under `vpnEgress` in [`values.yaml`](./values.yaml) reach only the cluster and the Pis. What visits websites goes through [Gluetun](../gluetun/README.md). To use it, a pod takes the proxy settings from a ConfigMap that the operator creates in each namespace:
 
 ```yaml
 envFrom:
@@ -110,11 +110,13 @@ envFrom:
       name: vpn-proxy
 ```
 
+**Pods that talk to a few known services**, such as ntfy or the Vaultwarden backup, are under `directInternet` there. The chart gives each one a second network policy, which lets it reach the internet over HTTPS without the VPN, but not other devices at home. To see them: `kubectl get networkpolicy -A`.
+
 Every 6 hours, and after every update of Cilium, 6 test pods in each namespace try to reach the internet directly. There are 6 because [a mistake in Cilium](../cilium/README.md#two-settings-that-must-stay) once let only some pods through.
 
 | Result | Meaning |
 |---|---|
-| `Safe` | No pod got out |
+| `Safe` | No test pod got out. They are not on that list |
 | `Leak` | At least one did. You get an alert within minutes |
 | `Inconclusive` | The internet or Gluetun was down, so the test proves nothing. After a day of these you get an alert |
 

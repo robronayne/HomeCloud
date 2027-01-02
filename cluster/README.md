@@ -26,7 +26,7 @@ A five-node Raspberry Pi cluster running [k3s](https://k3s.io/). It hosts S3-com
 | Handrail | `monitoring` | Helm, Ansible | Explains alerts on your phone, with checks and buttons |
 | Tailscale | `networking` | Helm | Access from anywhere, `homecloud.internal` names, and HTTPS |
 | Pi-hole | `dns` | Helm | Blocks ads for devices on the home network, without Tailscale |
-| Gluetun | `vpn` | Helm | ProtonVPN proxy for outbound traffic from the other namespaces |
+| Gluetun | `vpn` | Helm | ProtonVPN proxy for the scrapers, and the website icons of Vaultwarden |
 | Vaultwarden | `vault` | Helm | Password manager, and the source of the cluster's secrets. Backed up every night |
 | External Secrets | `external-secrets` | Helm | Copies secrets from Vaultwarden into Kubernetes |
 | FileBrowser | `apps` | Helm | Uploads and downloads files from a web page |
@@ -68,7 +68,7 @@ cluster/
 │   ├── ntfy/                   # Alerts on your phone
 │   ├── glance/                 # Home page with the health of everything
 │   ├── handrail/               # Explains alerts on your phone
-│   ├── gluetun/                # ProtonVPN gateway for outbound traffic
+│   ├── gluetun/                # ProtonVPN gateway for what visits websites
 │   ├── homecloud-operator/     # The cluster's own kinds, such as HomeService
 │   ├── vm-services/            # The one list of services on the VM
 │   ├── networking/             # Tailscale, names, and HTTPS

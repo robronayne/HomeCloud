@@ -27,10 +27,6 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext.container | nindent 12 }}
-          envFrom:
-            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
-            - configMapRef:
-                name: vpn-proxy
           env:
             - name: CLI_URL
               value: {{ .Values.cli.url | quote }}

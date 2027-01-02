@@ -35,7 +35,6 @@ module Responses
       end
     end
     check(:vm) { Checks::Metric.new(%(up{job="vm"}), label: "VM metrics", pass: "Prometheus successfully scraped the VM metrics endpoint.", otherwise: "Prometheus could not scrape the VM.", wrong: :bad) if job != "vault" && !job&.start_with?("master") }
-    check(:vpn) { Checks::Rollout.new("vpn/gluetun", label: "Gluetun deployment for backup traffic") if job == "vault" }
     # Nothing measures the one of Vaultwarden, which is a job in Kubernetes
     check(:size) { Checks::Graph.new(%(max(homecloud_backup_size_bytes{backup=~"#{backup}.*"})), label: "Backup size", unit: :bytes, hours: 336) if job != "vault" }
     check(:kubectl) { Checks::Kubectl.new(:backups, label: "Vaultwarden jobs", namespace: "vault") if job == "vault" }
@@ -46,7 +45,6 @@ module Responses
     cause(:log, try: %i[replace_aws_key replace_photos_key back_up_passwords back_up_machine]) { "AWS denied the backup request. Check the IAM permissions and bucket policy." if says?(:log, /AccessDenied|Access Denied|Forbidden/) }
     cause(:log) { "The backup log reports insufficient disk space. Check free space on the source host." if says?(:log, /No space left/i) }
     cause(:log, try: %i[check_disk]) { "The backup log reports an integrity error. Preserve earlier backups and verify the source data." if says?(:log, /is damaged|malformed|integrity/i) }
-    cause(:vpn, try: %i[restart_service back_up_passwords]) { "The Gluetun deployment is unavailable. The Vaultwarden backup uses this VPN connection." if bad?(:vpn) }
     cause(:log, try: %i[back_up_machine back_up_passwords restart_container]) { "The backup log reports a connection failure. Check DNS and connectivity to AWS before retrying." if says?(:log, /Could not connect|timed? ?out|resolve host|EndpointConnection|connection (reset|refused)/i) }
     cause(:recent, try: %i[back_up_machine back_up_passwords restart_container]) { "No matching backup succeeded in the last 36 hours. Check the schedule and retry the job." if bad?(:recent) }
     cause(:worked) { "The most recent backup succeeded." if ok?(:worked) }
@@ -57,7 +55,6 @@ module Responses
     option(:restart_container, container: :container) { container }
     option(:replace_aws_key, item: :key_item) { key_item }
     option(:replace_photos_key) { container }
-    option(:restart_service, service: "vpn/gluetun") { job == "vault" }
     option(:check_disk, machine: "master", kind: "write") { job&.start_with?("master") }
 
     def links

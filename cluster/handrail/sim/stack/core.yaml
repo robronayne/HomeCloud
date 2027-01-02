@@ -33,7 +33,6 @@ services:
           - loki.monitoring.svc.cluster.local
           - alertmanager.monitoring.svc.cluster.local
           - ntfy.monitoring.svc.cluster.local
-          - gluetun.vpn.svc.cluster.local
           - cluster-secrets.vault.svc.cluster.local
           - vm.networking.svc.cluster.local
           - kubernetes.default.svc

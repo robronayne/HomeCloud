@@ -35,9 +35,9 @@ variants:
       ":alert": /Node worker2 is cordoned/
       /runs: /Infrastructure changes/
       /settings: /Settings/
-  proxy:
-    summary: The VPN proxy, which is the way to GitHub, is away
-    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: proxy}}]
+  github:
+    summary: GitHub does not answer
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: github}}]
     pages:
       /: /Node worker2 is cordoned/
       /runs: [/Partial history/, /GitHub/]

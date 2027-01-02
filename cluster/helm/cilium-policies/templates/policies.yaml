@@ -14,6 +14,7 @@ spec:
   endpointSelector:
     matchLabels:
       {{- toYaml .labels | nindent 6 }}
+  {{- if hasKey . "from" }}
   ingress:
     # The Pis. Cilium knows some of their addresses as "host", and sees the rest as
     # addresses in the pod network that belong to no pod. This does not match pods.
@@ -33,4 +34,38 @@ spec:
               protocol: TCP
             {{- end }}
     {{- end }}
+  {{- end }}
+  {{- with .to }}
+  egress:
+    {{- range . }}
+    {{- if .entity }}
+    - toEntities: [{{ .entity }}]
+    {{- else if .cidr }}
+    - toCIDRSet:
+        - cidr: {{ .cidr }}
+          {{- with .except }}
+          except:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+    {{- else }}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ .namespace }}
+            {{- with .labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+    {{- end }}
+      {{- if .ports }}
+      toPorts:
+        - ports:
+            {{- $protocols := .protocols | default (list "TCP") }}
+            {{- range $port := .ports }}
+            {{- range $protocols }}
+            - port: {{ $port | quote }}
+              protocol: {{ . }}
+            {{- end }}
+            {{- end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
 {{- end }}

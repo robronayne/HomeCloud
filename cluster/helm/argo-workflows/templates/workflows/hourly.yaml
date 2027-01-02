@@ -18,6 +18,10 @@ spec:
   startingDeadlineSeconds: 0
   workflowSpec:
     entrypoint: hourly-job
+    # The rule for what the scrapers can reach, in the cilium-policies chart, goes by this name
+    podMetadata:
+      labels:
+        app.kubernetes.io/name: web-scraper
     {{- with $.Values.workflows.hourly.image.pullSecrets }}
     imagePullSecrets:
       {{- toYaml . | nindent 6 }}

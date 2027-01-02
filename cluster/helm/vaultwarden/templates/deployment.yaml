@@ -38,7 +38,8 @@ spec:
               value: {{ .Values.config.signupsAllowed | quote }}
             - name: INVITATIONS_ALLOWED
               value: "false"
-          # Website icons are downloaded through the VPN
+          # Website icons come from every site in the vault. Through the VPN, those sites do not
+          # get the address of the house
           envFrom:
             # HTTP_PROXY and the like, created by the VpnEgress of this namespace
             - configMapRef:

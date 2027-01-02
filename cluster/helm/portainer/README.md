@@ -8,7 +8,7 @@
 
 ## Installation
 
-Flux installs it. To do it by hand, run this from `cluster/`, after [networking](../networking/README.md) and [gluetun](../gluetun/README.md):
+Flux installs it. To do it by hand, run this from `cluster/`, after [networking](../networking/README.md):
 
 ```bash
 helm upgrade --install portainer ./helm/portainer -n portainer --create-namespace
@@ -44,7 +44,6 @@ Change the containers' settings in this repository, not here, or the next deploy
 | `ingress.host` | Name Portainer is reached by | `portainer.homecloud.internal` |
 | `config.adminSecretName` | Secret with the generated password | `portainer-admin` |
 | `config.agentSecretName` | Secret with the password for the VM's agent | `portainer-agent` |
-| `proxy.enabled` | Reach the internet through ProtonVPN, its only way out | `true` |
 | `persistence.size` | Storage size | `512Mi` |
 
 ## Uninstalling

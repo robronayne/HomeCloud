@@ -53,7 +53,7 @@ Open `https://localhost:8443`, accept the certificate, and sign in. The alert co
 | The Pis and the VM | Containers with a **real SSH server and the real script** of the Ansible role. `systemctl`, `journalctl` and `docker` are stand-ins |
 | Kubernetes | Simulated. The real `kubectl` talks to it |
 | Metrics of the machines, the operator and the jobs | Simulated, with the names and labels of the real ones |
-| Tailscale, GitHub, the VPN, ntfy, the vault writer | Simulated |
+| Tailscale, GitHub, ntfy, the vault writer | Simulated |
 
 Only waiting is shorter than in the cluster. Rules fire after 15 seconds, and everything is measured every 5 seconds. No expression or limit is changed, and Prometheus starts with 14 days of history.
 
@@ -70,7 +70,7 @@ Only waiting is shorter than in the cluster. Rules fire after 15 seconds, and ev
 7. **The effect**: the alert ends, and opening it again offers nothing
 8. **The record**: the command is in PostgreSQL, in Prometheus and in the log
 
-Three suites are not about one alert: `healthy` (nothing fires), `history` (the History page) and `degraded` (each page while Prometheus, Loki, Alertmanager, Kubernetes or the VPN is away).
+Three suites are not about one alert: `healthy` (nothing fires), `history` (the History page) and `degraded` (each page while Prometheus, Loki, Alertmanager, Kubernetes or GitHub is away).
 
 ## Adding a Scenario
 

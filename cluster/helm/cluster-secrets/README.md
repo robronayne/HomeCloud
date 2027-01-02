@@ -71,7 +71,7 @@ kubectl get externalsecrets -A
 
 Needs [homecloud-operator](../homecloud-operator/README.md#installation). Every row should show `SecretSynced`.
 
-On a brand new cluster, create two secrets by hand first: `protonvpn`, as in the [Gluetun README](../gluetun/README.md), because the CLI is downloaded through the VPN, and `tailscale-auth`, as in the [networking README](../networking/README.md), because the names this chart uses come from there.
+On a brand new cluster, create the secret `tailscale-auth` by hand first, as in the [networking README](../networking/README.md), because the names this chart uses come from there.
 
 ## Changing a Secret
 

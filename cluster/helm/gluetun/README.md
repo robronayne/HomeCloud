@@ -1,19 +1,28 @@
 # Gluetun Helm Chart
 
-Sends outbound cluster traffic through ProtonVPN, using [gluetun](https://github.com/passteque/gluetun).
+Sends what visits the open web through ProtonVPN, using [gluetun](https://github.com/passteque/gluetun).
 
 ## How It Works
 
-One gluetun pod holds the VPN connection and offers an HTTP proxy that the whole cluster shares:
+One gluetun pod holds the VPN connection and offers an HTTP proxy:
 
 ```
-Argo jobs, Grafana ──► gluetun.vpn.svc.cluster.local:8888 ──► ProtonVPN ──► internet
-        │
-        └── direct to internet: blocked by NetworkPolicy
+Scrapers, icons of Vaultwarden ──► gluetun.vpn.svc.cluster.local:8888 ──► ProtonVPN ──► internet
+ntfy, backups, and a few more  ──► HTTPS over the home connection ──────────────────► internet
+Everything else                ──► blocked by NetworkPolicy
 ```
+
+| Goes through the VPN | Why |
+|---|---|
+| The scrapers | They read websites every hour |
+| The website icons of Vaultwarden | They come from every site in the vault, and those sites would see your address |
+
+What talks to a few known services goes out directly, so that alerts and backups work without the VPN: ntfy, Handrail, Grafana, Portainer, Cluster Secrets and the Vaultwarden backup. The list is `directInternet` in the [operator's values](../homecloud-operator/values.yaml).
+
+On the VM, only [searches and downloads](../../../vm/movies/README.md#what-goes-through-the-vpn) use a VPN, with a connection of their own.
 
 - **Proxy**: pods take the proxy settings from the ConfigMap `vpn-proxy`. The proxy looks up site names itself, over the VPN.
-- **Lockdown**: [homecloud-operator](../homecloud-operator/README.md#vpnegress) keeps the other namespaces from reaching the internet directly, and tests it every 6 hours.
+- **Lockdown**: [homecloud-operator](../homecloud-operator/README.md#vpnegress) keeps every other pod in those namespaces from reaching the internet directly, and tests it every 6 hours.
 - **Kill switch**: if the VPN drops, requests fail. They never fall back to the home connection.
 
 ### Not Covered
@@ -66,7 +75,7 @@ kubectl run vpn-test -n argo --rm -i --restart=Never --image=curlimages/curl:8.1
   -s -m 20 -x http://gluetun.vpn.svc.cluster.local:8888 https://ipinfo.io/ip
 ```
 
-Every namespace here should be `Safe`, which means that nothing gets out without the proxy:
+Every namespace here should be `Safe`, which means that a pod that is not on the list cannot get out without the proxy:
 
 ```bash
 kubectl get vpnegress -A
@@ -74,8 +83,12 @@ kubectl get vpnegress -A
 
 ## Adding a Workload
 
+If it visits websites:
+
 1. Add `envFrom` with the ConfigMap `vpn-proxy`, as in [`hourly.yaml`](../argo-workflows/templates/workflows/hourly.yaml)
 2. For a new namespace, add it to `vpnEgress.namespaces` in the [operator's values](../homecloud-operator/values.yaml)
+
+If it needs only a few known services, add it to `directInternet` there instead. If it needs no internet, do nothing.
 
 ## Replacing the Key
 

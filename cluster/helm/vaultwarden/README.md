@@ -37,7 +37,7 @@ Every night at 1:30, a job copies the vault and checks that the copy opens. If a
 
 ```
 Vaultwarden's data ──► copy ──► check ──► encrypt ──┬─► Garage, on the master's SSD
- (a worker's card)                                  └─► Gluetun ──► AWS S3, us-west-1 and us-west-2
+ (a worker's card)                                  └─► AWS S3, us-west-1 and us-west-2
 ```
 
 | Copy | Kept | Survives |

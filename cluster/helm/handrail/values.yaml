@@ -30,8 +30,8 @@ config:
     loki: http://loki.monitoring.svc.cluster.local:3100
     alertmanager: http://alertmanager.monitoring.svc.cluster.local:9093
     ntfy: http://ntfy.monitoring.svc.cluster.local:8080
-    # The way to GitHub, for "What changed in the last day"
-    proxy: http://gluetun.vpn.svc.cluster.local:8888
+    # A proxy on the way to GitHub and Tailscale. Empty goes there directly
+    proxy: ""
     gitea: http://gitea.homecloud.internal
 
   # The Pis, as in "machines" of the networking chart. "kubernetes" is the service that runs k3s, and

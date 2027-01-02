@@ -36,7 +36,7 @@ for item in /data/attachments /data/sends /data/rsa_key* /data/config.json; do
 done
 
 export AWS_EC2_METADATA_DISABLED=true AWS_MAX_ATTEMPTS=3
-# The newer way to upload, which aws picks by itself, hangs forever behind the VPN's proxy
+# The newer way to upload, which aws picks by itself, hangs forever behind a proxy
 export AWS_CONFIG_FILE=$work/aws.conf
 printf '[default]\ns3 =\n  preferred_transfer_client = classic\n' > "$AWS_CONFIG_FILE"
 

@@ -75,7 +75,7 @@ def as_json(data, status=200):
 STREAMED = object()  # What an app returns after it used Request.stream
 
 
-def serve(port, app, name, tls=None, connect=None):
+def serve(port, app, name, tls=None):
     """Starts a server in a thread. app(Request) returns a Response, or STREAMED."""
 
     class Handler(BaseHTTPRequestHandler):
@@ -114,23 +114,6 @@ def serve(port, app, name, tls=None, connect=None):
                 self.wfile.write(answer.body)
 
         do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_one
-
-        def do_CONNECT(self):
-            if not connect:
-                return self.send_error(405)
-            host, _, port_text = self.path.partition(":")
-            # connect() says where a name really leads, or None for nowhere
-            target = connect(host.lower(), int(port_text or 443))
-            try:
-                if not target:
-                    raise OSError("not a place this proxy leads to")
-                upstream = socket.create_connection(target, timeout=10)
-            except OSError:
-                return self.send_error(502)
-            self.send_response(200, "Connection established")
-            self.end_headers()
-            pump(self.connection, upstream)
-            self.close_connection = True
 
     class Server(Quiet, ThreadingHTTPServer):
         daemon_threads = True

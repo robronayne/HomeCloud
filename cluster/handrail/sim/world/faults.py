@@ -159,7 +159,7 @@ def kernel_says(world, machine, lines, since=None, every="30s"):
 
 @fault
 def cut(world, what, since=None):
-    """Something Handrail asks does not answer: prometheus, loki, alertmanager, kubernetes, database, proxy, vault, handrail-metrics."""
+    """Something Handrail asks does not answer: prometheus, loki, alertmanager, kubernetes, database, github, vault, handrail-metrics."""
     world.cut.add(what)
     if what == "kubernetes":
         world.kube.down = True

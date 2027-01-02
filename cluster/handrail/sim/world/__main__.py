@@ -16,8 +16,6 @@ from .machines import Commands
 from .model import World
 
 SCENARIO = pathlib.Path(os.environ.get("SIM_SCENARIO", "/scenario/scenario.yaml"))
-# Where a name that is asked through the VPN proxy really leads. Nothing else can be reached through it
-PROXIED = {"api.github.com": ("127.0.0.1", 443), "api.tailscale.com": ("127.0.0.1", 443)}
 
 
 def load_scenario(world):
@@ -130,8 +128,6 @@ def main():
     web.serve(443, net.outside(world), "kubernetes and the internet", tls=tls)
     web.serve(8088, net.vault_writer(world), "vault writer", tls=tls)
     web.serve(8443, net.edge(world), "edge", tls=tls)
-    web.serve(8888, lambda request: web.Response(405, "Only CONNECT"), "vpn proxy",
-              connect=lambda host, port: PROXIED.get(host) if "proxy" not in world.cut and port == 443 else None)
     world.relays = {"database": web.Relay(5432, "database", 5432, "database"), "vm": web.Relay(2222, "machine-vm", 2222, "vm ssh")}
     state["ready"] = True
     setup.ready()

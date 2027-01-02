@@ -19,7 +19,7 @@ module ServiceMaps
     ["Handrail database", "HandrailNoDatabase", {}, { database: :bad, postgres: :bad }],
     ["Cluster service", "OperatorDown", {}, { pods: :bad }],
     ["VM backup", "BackupFailed", { backup: "VM" }, { worked: :bad }],
-    ["Vaultwarden backup", "BackupFailed", { backup: "Vaultwarden" }, { vpn: :bad, worked: :bad }],
+    ["Vaultwarden backup", "BackupFailed", { backup: "Vaultwarden" }, { worked: :bad }],
     ["Master backup", "BackupLate", { backup: "Kubernetes" }, { recent: :bad }],
     ["Restore test", "RestoreTestFailed", { test: "actual" }, { worked: :bad }],
     ["Certificate renewal", "CertificateNotRenewed", { namespace: "monitoring", name: "grafana-tls" }, { certificate: :bad }],
