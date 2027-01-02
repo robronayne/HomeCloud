@@ -36,6 +36,10 @@ Then push to `main`. A new service also needs an icon in `files/icons/`, named a
 
 Glance fills in names like `${DOMAIN}` everywhere in `glance.yml`, even in comments. One it does not know stops it from starting.
 
+## The Trust Page
+
+Glance also serves **http://trust.homecloud.internal**, where a new device gets the certificate that it has to trust. It shows the steps for that device, and phones start the download by themselves. The file comes from the cluster, so it is always the current one. Uptime Kuma downloads the certificate every minute, and sends an alert to your phone if that fails. The page also has a tile on the home page. The page is [`files/trust.html`](./files/trust.html).
+
 ## Troubleshooting
 
 ```bash

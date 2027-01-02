@@ -80,3 +80,10 @@ spec:
               - configMap:
                   name: glance-services
                   optional: true
+              # From trust-manager, which also updates it. Never has the key
+              - configMap:
+                  name: {{ .Values.trust.caConfigMapName }}
+                  optional: true
+                  items:
+                    - key: ca.crt
+                      path: homecloud-ca.crt

@@ -101,7 +101,9 @@ Then try it from a phone hotspot.
 
 ## Other Devices
 
-Each one needs Tailscale, signed in, and the CA file that `trust_ca.sh` saves to `~/.homecloud/homecloud-ca.crt`. It holds no secrets, so it is safe to send.
+Each one needs Tailscale, signed in, and the CA. Open **http://trust.homecloud.internal** on the device and follow the steps. It holds no secrets, so anyone on the tailnet can download it. No device lets a website add it without asking you.
+
+By hand, with the file that `trust_ca.sh` saves to `~/.homecloud/homecloud-ca.crt`:
 
 - **iPhone or iPad**: AirDrop the file to it. Install it under **Settings → General → VPN & Device Management**, then turn it on under **Settings → General → About → Certificate Trust Settings**. It is not trusted until you do both
 - **Windows**: `certutil -addstore -user Root homecloud-ca.crt`

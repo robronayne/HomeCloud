@@ -31,4 +31,4 @@ else
   echo "This Mac now trusts it. Restart your browser if it was open."
 fi
 
-echo "For phones and other computers, copy over $CA_FILE"
+echo "For phones and other computers, open http://trust.homecloud.internal on them"

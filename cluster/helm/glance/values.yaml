@@ -45,6 +45,26 @@ homeService:
     path: /api/healthz
 
 # ==============================================================================
+# TRUST PAGE
+# ==============================================================================
+# http://trust.homecloud.internal, where a new device gets the one certificate it has to trust.
+# Without https, because that device would get a warning there
+trust:
+  host: trust
+  # Created by the networking chart
+  caConfigMapName: homecloud-ca
+  # The uptime check and the tile on the home page. It downloads the certificate the way a new
+  # device does, so it is also down if the file is missing
+  homeService:
+    displayName: Trust
+    check:
+      group: Services
+      url: http://trust.homecloud.internal/homecloud-ca.crt
+      # No alert of Prometheus is about what a page answers
+      alert: true
+    home: {order: 225, icon: trust, about: Certificate for new devices, link: trust}
+
+# ==============================================================================
 # BEHIND THE SCENES
 # ==============================================================================
 # What runs without a page or a check of its own. These become HomeServices. "name" is the
