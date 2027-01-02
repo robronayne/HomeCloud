@@ -107,6 +107,21 @@ secrets:
       restart:
         - {kind: Deployment, name: handrail}
 
+  # Lets Handrail sign devices out of Tailscale. What it may do is set where it is made, see "Tailscale"
+  # in cluster/handrail/README.md. It does not expire
+  - name: handrail-tailscale
+    namespace: monitoring
+    data:
+      username:
+        item: handrail-tailscale
+        field: username
+      password:
+        item: handrail-tailscale
+        field: password
+    credential:
+      restart:
+        - {kind: Deployment, name: handrail}
+
   - name: tailscale-auth
     namespace: networking
     data:

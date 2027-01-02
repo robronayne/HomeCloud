@@ -81,7 +81,7 @@ Read-only kubectl tables complement the Kubernetes API checks. The recovery rule
 
 ## Setting It Up
 
-1. Add two **Login** items in Vaultwarden, in the [shared collection](../helm/cluster-secrets/README.md#2-add-the-items). Let Vaultwarden generate both passwords:
+1. Add two **Login** items in Vaultwarden, in the [shared collection](../helm/cluster-secrets/README.md#2-add-the-items). Let Vaultwarden generate both passwords. Also add `handrail-tailscale`, as [below](#tailscale):
 
    | Item name | Password |
    |---|---|
@@ -111,6 +111,30 @@ Open an incident to verify the service map and check results. A remediation butt
 The logs of the machines reach Grafana once [Fluent Bit](../helm/fluent-bit/README.md) has its new settings: run `deploy_fluent_bit.yaml` in `cluster/ansible`, and `site.yaml --tags monitoring` in `vm/ansible`.
 
 Run step 2 again after a Pi got a new card, or after changing `handrail-database`. Run step 3 again after rebuilding the VM.
+
+### Tailscale
+
+The buttons that sign a device out or remove it need a login of their own:
+
+1. On [Trust credentials](https://login.tailscale.com/admin/settings/trust-credentials) in Tailscale, choose **Credential → OAuth**
+2. Under **Devices**, choose **Write** for **Core**, and the tag `tag:homecloud`. Leave everything else off
+3. Choose **Generate credential**. Keep the page open, because it shows the secret only once
+4. In Vaultwarden, add the **Login** item `handrail-tailscale` to the shared collection, with the client ID as username and the client secret as password
+5. Once `kubectl get externalsecret handrail-tailscale -n monitoring` says `SecretSynced`, restart Handrail. Only the first time, later changes do it for you:
+
+   ```bash
+   kubectl rollout restart -n monitoring deploy/handrail
+   ```
+
+**This login can sign out and remove every device on the tailnet**, also the cluster and the VM.
+
+| Button | Scope in Tailscale |
+|---|---|
+| Sign the device out, remove the device | `devices:core` |
+| Suspend a user, restore a user | Also `users`. It can delete people and change their roles too, so it is left out above |
+| Create an auth key | Also `auth_keys`. Useful only with the [vault writer](#credential-rotation) |
+
+To add a scope later, make a new credential, replace both fields of the item, and revoke the old one. Without the scope, such a button fails and changes nothing.
 
 ## Logs
 
