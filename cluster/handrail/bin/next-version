@@ -1,0 +1,72 @@
+#!/bin/bash
+# The version that this commit releases, or nothing if the image stays the same. GitHub runs it on main,
+# see "Versions" in ../README.md. The commits since the last release decide, by how they start:
+#
+#   feat!: or any other type with "!", or "BREAKING CHANGE:" in the text    major, 1.4.2 -> 2.0.0
+#   feat:                                                                   minor, 1.4.2 -> 1.5.0
+#   anything else                                                           patch, 1.4.2 -> 1.4.3
+#
+#   bin/next-version          prints the version
+#   bin/next-version notes    prints what is new in it, one line for each commit
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+CHART=cluster/helm/handrail/Chart.yaml
+TAG=handrail-v
+# What the image is made of
+IMAGE=(cluster/handrail ':!cluster/handrail/sim' ':!cluster/handrail/test' ':!cluster/handrail/bin/test' ':!cluster/handrail/bin/next-version'
+  ':!cluster/handrail/README.md' ':!cluster/handrail/HandrailShowcase.*' ':!cluster/handrail/Dockerfile.dockerignore')
+
+newest() { sed -n "s/^$TAG\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p" | sort -t . -k1,1n -k2,2n -k3,3n | tail -n 1; }
+
+here=$(git tag --points-at HEAD | newest)
+before=HEAD
+if [[ -n $here ]]; then
+  # Released already, such as when a build that failed is started again
+  before=HEAD^
+elif [[ -n $(git tag --contains HEAD | newest) ]]; then
+  # A newer commit was released first, and that has this one in it
+  exit 0
+fi
+
+version=$(git tag --merged "$before" | newest)
+if [[ -n $version ]]; then
+  since=$TAG$version
+else
+  # Before the first release that has a tag
+  version=$(sed -n 's/^appVersion: *"\{0,1\}\([0-9]*\.[0-9]*\.[0-9]*\)"\{0,1\}$/\1/p' "$CHART")
+  since=$(git log -1 --format=%H -G'^appVersion:' -- "$CHART")
+fi
+if [[ -z $version || -z $since ]]; then
+  echo "There is no version to start from, in a tag or in $CHART" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == notes ]]; then
+  git log --no-merges --format='- %s (%h)' "$since..HEAD" -- "${IMAGE[@]}"
+  exit 0
+fi
+if [[ -n $here ]]; then
+  echo "$here"
+  exit 0
+fi
+
+level=
+for commit in $(git log --no-merges --format=%H "$since..HEAD" -- "${IMAGE[@]}"); do
+  title=$(git log -1 --format=%s "$commit")
+  text=$(git log -1 --format=%b "$commit")
+  if [[ $title =~ ^[a-z]+(\([^\)]*\))?!: ]] || grep -qE '^BREAKING[ -]CHANGE:' <<< "$text"; then
+    level=major
+    break
+  elif [[ $title =~ ^feat(\([^\)]*\))?: ]]; then
+    level=minor
+  fi
+  level=${level:-patch}
+done
+
+IFS=. read -r major minor patch <<< "$version"
+case $level in
+  major) echo "$((major + 1)).0.0" ;;
+  minor) echo "$major.$((minor + 1)).0" ;;
+  patch) echo "$major.$minor.$((patch + 1))" ;;
+esac

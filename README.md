@@ -209,10 +209,10 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 
 ## CI
 
-- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, the alerts and the playbooks, and checks that a changed image has a new version.
+- `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, the alerts and the playbooks, and checks that a changed image has a new version. For Handrail, it says which version a merge releases.
 - `image-updates.yml`: puts new versions of the services on `main` once they are [3 days old](cluster/flux/README.md#image-updates).
 - `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
 - `test-handrail.yml`: runs [every test of Handrail](cluster/handrail/README.md#testing) on each pull request that changes the app, or what it works with.
-- `docker-build-handrail.yml`: runs those tests on `main` after each such change, then builds the [Handrail](cluster/handrail/README.md) image if its version is new.
+- `docker-build-handrail.yml`: runs those tests on `main` after each such change. If the app changed, it then [releases](cluster/handrail/README.md#versions) the next version.
 - `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the backups and the patching when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

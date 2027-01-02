@@ -3,7 +3,7 @@ name: handrail
 description: Handrail, which explains alerts and has buttons to repair them
 type: application
 version: 0.2.0
-# Also the tag of the image. Raise it with each change in ../../handrail
+# Also the tag of the image. GitHub raises both, see "Versions" in ../../handrail/README.md
 appVersion: "0.2.0"
 keywords:
   - incidents

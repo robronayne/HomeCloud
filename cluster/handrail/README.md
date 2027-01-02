@@ -160,10 +160,31 @@ Steps that no button can do are Markdown files beside what they are about, such 
 
 1. Change the code
 2. Run the [tests](#testing)
-3. Raise `appVersion` and `version` in the chart's [`Chart.yaml`](../helm/handrail/Chart.yaml). That is the tag of the image, and one that exists is never replaced
-4. Merge to `main`. GitHub runs all tests again and builds the image, and Flux installs it. Flux may be faster than the build, and then tries again every 2 minutes
+3. Merge to `main` with a commit message that starts as [below](#versions). GitHub runs all tests again and releases the next version, and Flux installs it
+
+A change of the [chart](../helm/handrail) itself is live a few minutes after the merge, and the new image about 15 minutes later. So a chart must also work with the image before it.
 
 **A new button** also needs a permission in [`rbac.yaml`](../helm/handrail/templates/rbac.yaml), a rule in [`admission.yaml`](../helm/handrail/templates/admission.yaml) if that permission allows more than the button does, and a line in [`permissions.sh`](../helm/handrail/tests/permissions.sh). For a Pi or the VM, add it to the script and to [`inside.sh`](test/remote/inside.sh).
+
+### Versions
+
+You never write a version. After each merge that changes the app, [GitHub](../../.github/workflows/docker-build-handrail.yml) looks at the commits since the last release, and takes the highest that fits:
+
+| A commit starts with | Release | Example |
+|---|---|---|
+| `feat!:`, `fix!:` or another type with `!`, or its text has `BREAKING CHANGE:` | Major | 1.4.2 → 2.0.0 |
+| `feat:` | Minor | 1.4.2 → 1.5.0 |
+| Anything else, such as `fix:` | Patch | 1.4.2 → 1.4.3 |
+
+With or without a scope, such as `feat(handrail):`. Use a major one when something has to be done by hand, such as running Ansible before the merge. If you squash the commits of a pull request, its title is what counts.
+
+Each release is a tag such as `handrail-v1.5.0`, an image with that version, and an entry under [Releases](https://github.com/robronayne/HomeCloud/releases) with its commits. Last, GitHub writes the version into [`Chart.yaml`](../helm/handrail/Chart.yaml) on `main`, which makes Flux install it. Run `git pull` before your next change, because of that commit.
+
+Changes of only the tests, the simulation or this page release nothing. Every pull request says which version it becomes, under **Handrail Version Check**. To see it yourself: `cluster/handrail/bin/next-version`
+
+If a release fails, open it under **Actions** and choose **Re-run failed jobs**. It goes on with the same version.
+
+**To go back**, revert the change. That is a new release too.
 
 ## Why It Is Made Like This
 

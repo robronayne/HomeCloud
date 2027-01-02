@@ -1,6 +1,6 @@
 # Built from the root of the repository, like the other images:
 #   docker build -f cluster/handrail/Dockerfile .
-# To release a change, raise the appVersion in ../helm/handrail/Chart.yaml.
+# GitHub builds it for each change on main, see "Versions" in README.md.
 ARG RUBY_IMAGE=ruby:3.4.13-slim-trixie
 ARG KUBECTL_IMAGE=registry.k8s.io/kubectl:v1.37.4
 
