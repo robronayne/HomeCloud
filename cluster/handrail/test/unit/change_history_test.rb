@@ -42,6 +42,44 @@ class ChangeHistoryTest < ActionDispatch::IntegrationTest
     assert_empty ChangeHistory.new(ChangeSources.new.maintenance).events
   end
 
+  test "the last update of the VM says how it went, as Prometheus writes it" do
+    now = Time.current.to_i
+    { "1" => :success, "0" => :failed }.each do |answer, state|
+      series = { "homecloud_update_success" => answer, "node_textfile_mtime_seconds" => (now - 3600).to_s }.map do |name, value|
+        { metric: { __name__: name, instance: "vm:9100", file: "/var/lib/homecloud/metrics/update.prom" }, values: [[now - 60, value]] }
+      end
+      stub_request(:get, %r{\A#{url(:prometheus)}/api/v1/query_range}).to_return(json(data: { result: series }))
+      event = ChangeHistory.new(ChangeSources.new.maintenance).events.sole
+      assert_equal ["VM update · vm", state, now - 3600], [event.title, event.state, event.at.to_i]
+    end
+  end
+
+  test "a release that waits for another one or is being upgraded has not failed" do
+    release = lambda do |name, status, reason, minutes|
+      object(name, namespace: "apps", status: { history: [{ status: "deployed", chartVersion: "2", lastDeployed: 5.hours.ago.iso8601 }],
+                                                conditions: [{ type: "Ready", status:, reason:, lastTransitionTime: minutes.minutes.ago.iso8601 }] })
+    end
+    kubernetes_has(Kubernetes.path(:helmrelease), items: [release.call("waits", "False", "DependencyNotReady", 2), release.call("upgrades", "Unknown", "Progressing", 1),
+                                                          release.call("stuck", "False", "DependencyNotReady", 90), release.call("broken", "False", "UpgradeFailed", 3),
+                                                          release.call("odd", "Unknown", "Other", 4)])
+    states = ChangeSources.new.releases.to_h { |event| [event.title.delete_prefix("apps/"), event.state] }
+    assert_equal({ "waits" => :running, "upgrades" => :running, "stuck" => :failed, "broken" => :failed, "odd" => :unknown }, states)
+  end
+
+  test "what GitHub said last stays when it refuses" do
+    stub_request(:get, /.*/).to_timeout
+    github = stub_request(:get, %r{api.github.com/repos/.*/commits}).to_return(json([{ commit: { message: "Prefer worker2", committer: { date: 1.hour.ago.iso8601 } } }]))
+    assert_equal "Prefer worker2", ChangeHistory.load.commit.title
+    github.to_return(status: 403, body: "{}")
+    travel 10.minutes do
+      history = ChangeHistory.load
+      assert_equal "Prefer worker2", history.commit.title
+      assert_includes history.problems, "GitHub (as of 10 minutes ago)"
+      assert_includes history.problems, "GitHub Actions"
+    end
+    travel(4.days) { assert_nil ChangeHistory.load.commit }
+  end
+
   test "keeps infrastructure changes and drops content jobs" do
     %w[wind-scraper-hourly swell-scraper-hourly lint].each { |name| assert_not ChangeSources.infrastructure?(name) }
     ["patching", "Update the Container Images", "database-migration"].each { |name| assert ChangeSources.infrastructure?(name) }
