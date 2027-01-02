@@ -19,4 +19,5 @@ metadata:
     {{- include "glance.labels" . | nindent 4 }}
 data:
   {{- (.Files.Glob "files/*.css").AsConfig | nindent 2 }}
+  {{- (.Files.Glob "files/*.html").AsConfig | nindent 2 }}
   {{- (.Files.Glob "files/icons/*.svg").AsConfig | nindent 2 }}
