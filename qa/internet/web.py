@@ -59,7 +59,13 @@ class Web(http.server.BaseHTTPRequestHandler):
         site = self.headers.get("Host", "")
         if site.endswith(".amazonaws.com"):
             return self.big_file(site)
-        messages.append({"path": self.path, "title": self.headers.get("Title"), "body": body[:2000]})
+        try:
+            sent = json.loads(body) if self.path == "/" else {}
+        except ValueError:
+            sent = {}
+        # ntfy takes the topic and the title from JSON as well
+        messages.append({"path": "/" + sent["topic"], "title": sent.get("title"), "body": sent.get("message", "")[:2000]} if "topic" in sent
+                        else {"path": self.path, "title": self.headers.get("Title"), "body": body[:2000]})
         self.answer(json.dumps({"id": str(len(messages)), "event": "message"}))
 
     def body(self):

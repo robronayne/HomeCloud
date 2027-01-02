@@ -25,9 +25,9 @@ groups:
           severity: warning
           priority: P2
         annotations:
-          title: "Disk errors logged on {{ $labels.node }}"
-          message: "Linux logged {{ $value }} of them in 15 minutes. Open the Logs dashboard in Grafana and choose the service kernel. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-          resolved: "No new disk errors on {{ $labels.node }}"
+          title: "{{ $labels.node }}: disk errors in the log"
+          message: "Linux logged {{ $value }} of them in 15 minutes. Open the Logs dashboard in Grafana and choose the service kernel."
+          resolved: "{{ $labels.node }}: no new disk errors in the log"
 
   - name: logins
     interval: 1m
@@ -56,7 +56,8 @@ groups:
             [10m])) >= 5
         labels:
           severity: warning
+          priority: P2
         annotations:
-          title: "{{ $value }} wrong passwords on {{ $labels.page }}"
-          message: "In 10 minutes, from {{ $labels.ip }}. If that was not you, find that address and remove the device: https://login.tailscale.com/admin/machines"
-          resolved: "No more wrong passwords on {{ $labels.page }} from {{ $labels.ip }}"
+          title: "{{ $labels.page }}: {{ $value }} wrong passwords"
+          message: "In 10 minutes, from {{ $labels.ip }}. If that was not you, find that address and remove the device."
+          resolved: "{{ $labels.page }}: no more wrong passwords from {{ $labels.ip }}"

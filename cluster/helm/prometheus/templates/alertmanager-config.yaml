@@ -25,13 +25,16 @@ data:
           receiver: nobody
         {{- end }}
         {{- if .Values.alertmanager.handrail.url }}
-        # "continue", so that the two after it still send it to your phone
+        # "continue", so that the ones after it still send it to your phone
         - receiver: handrail
           continue: true
         {{- end }}
-        - matchers: ['severity="critical"']
+        - matchers: ['priority="P1"']
           receiver: phone
           repeat_interval: 1h
+        - matchers: ['priority="P2"']
+          receiver: phone
+          repeat_interval: 24h
         - receiver: phone
     receivers:
       {{- if .Values.alertmanager.heartbeatUrl }}
@@ -52,7 +55,7 @@ data:
       {{- end }}
       - name: phone
         webhook_configs:
-          - url: {{ .Values.alertmanager.ntfyUrl }}
+          - url: {{ .Values.alertmanager.ntfyUrl | quote }}
             http_config:
               authorization:
                 credentials_file: /etc/ntfy/token

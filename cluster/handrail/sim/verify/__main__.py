@@ -108,8 +108,9 @@ class Verification:
         self.say("inbox", "the incident is in the list", entry is not None, self.fingerprint, front.text()[:400])
         if entry:
             title = (self.scenario.get("title") or self.found["annotations"].get("title") or "").format_map(self.found["labels"])
+            title = title[:1].upper() + title[1:]
             self.say("inbox", "its title says what is wrong, and where", title in entry.text(), title, entry.text())
-            wanted = self.expect.get("priority") or ("P1" if self.found["labels"].get("severity") == "critical" else "P3")
+            wanted = self.expect.get("priority") or self.found["labels"]["priority"]
             self.say("inbox", f"its priority is {wanted}", entry.first("mark").text() == wanted, wanted, entry.first("mark").text())
         self.say("inbox", "Watchdog is on no page", "Watchdog" not in front.text(), "no Watchdog", front.text()[:200])
         if "database" in (self.variant.get("without") or []):

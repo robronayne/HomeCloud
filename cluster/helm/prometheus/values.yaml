@@ -278,8 +278,9 @@ alertmanager:
     repository: prom/alertmanager
     tag: v0.35.1 # Flux uses the version in flux/releases/releases.yaml
     pullPolicy: IfNotPresent
-  # The topic, the template in the ntfy chart that writes the message, and what opens when you tap it
-  ntfyUrl: http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud&click=https://handrail.homecloud.internal
+  # The topic, the template in the ntfy chart that writes the message, and what opens when you tap
+  # it: the incident in Handrail. Alertmanager fills in the {{ }}
+  ntfyUrl: 'http://ntfy.monitoring.svc.cluster.local:8080/homecloud?template=homecloud{{ if ne .CommonLabels.alertname "HandrailDown" }}&click=https://handrail.homecloud.internal/alerts/{{ (index .Alerts 0).Fingerprint }}{{ end }}'
   # Created by the ntfy chart
   tokenSecretName: ntfy-login
   # The VM sends a message when this sign of life stops, since the cluster cannot. See "Heartbeat"

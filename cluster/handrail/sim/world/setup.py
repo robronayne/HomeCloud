@@ -124,7 +124,8 @@ def prometheus(world):
         "route": {"receiver": "phone", "group_by": ["..."], "group_wait": "1s", "group_interval": "5s", "repeat_interval": "72h", "routes": [
             {"matchers": ['alertname="Watchdog"'], "receiver": "heartbeat", "group_interval": "20s", "repeat_interval": "20s"},
             {"receiver": "handrail", "continue": True},
-            {"matchers": ['severity="critical"'], "receiver": "phone", "repeat_interval": "1h"},
+            {"matchers": ['priority="P1"'], "receiver": "phone", "repeat_interval": "1h"},
+            {"matchers": ['priority="P2"'], "receiver": "phone", "repeat_interval": "24h"},
             {"receiver": "phone"}]},
         "receivers": [
             {"name": "heartbeat", "webhook_configs": [{"url": notify["heartbeatUrl"], "send_resolved": False}]},

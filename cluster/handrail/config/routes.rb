@@ -9,6 +9,7 @@ Rails.application.routes.draw do
 
   post "alerts/:fingerprint/snooze", to: "snoozes#create", as: :alert_snooze, constraints: { fingerprint: /[0-9a-f]{1,32}/ }
   post "alerts/:fingerprint/close", to: "closures#create", as: :alert_closure, constraints: { fingerprint: /[0-9a-f]{1,32}/ }
+  post "alerts/:fingerprint/resolve", to: "closures#resolve", as: :alert_resolution, constraints: { fingerprint: /[0-9a-f]{1,32}/ }
   post "alerts/close", to: "closures#all", as: :alert_closures
   post "alerts/:fingerprint/commands", to: "commands#create", as: :alert_commands, constraints: { fingerprint: /[0-9a-f]{1,32}/ }
   resources :commands, only: :show do

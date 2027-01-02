@@ -11,40 +11,56 @@ Uptime Kuma ──────────────────┴─► ntfy
 
 ## What You Get Alerts For
 
-| Alert | When | Repeats |
+| Alert | When | Priority |
 |---|---|---|
-| A Pi is down | No answer for 3 minutes. All five Pis | Every hour |
-| Kubernetes is not working on a Pi | 5 minutes, while the Pi itself is on | Every hour |
-| A Pi is too hot | Over 75°C for 2 minutes | Every hour |
-| A disk is failing, missing, or read-only | Within minutes, see [the steps](../../ansible/roles/disk_health/README.md) | Every hour |
-| A disk has errors, or files are damaged | After the check that finds it | Every 3 days |
-| A backup failed, or has not worked for 36 hours | See [Backups](../../../backups/README.md) | Every 3 days |
-| A backup could not be restored | After the monthly test | Every 3 days |
-| The monthly patching failed, or a machine was not updated for 40 days | See [the steps](../patching/monthly-patching.md) | Every 3 days |
-| The VM does not hear the [heartbeat](../../../vm/README.md#heartbeat) | For 40 minutes | Every 3 days |
-| A certificate did not renew | Under 21 days left. They normally renew at 30 | Every 3 days |
-| Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | Every hour, or every 3 days for a warning |
-| Falco, Cilium or Kyverno is not running | 20 minutes | Every 3 days |
-| A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | Every 3 days |
-| Updating the VM failed | Right away, see [Updates](../../../vm/README.md#updates) | Every 3 days |
-| 5 wrong passwords on a page | Within 10 minutes, from one address | Every 3 days |
-| Something floods the logs | Over 500 MB in 6 hours | Every 3 days |
-| Old logs are not being deleted | For a day | Every 3 days |
-| A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | Every 3 days |
-| It cannot tell when a key expires | No date from Vaultwarden for a day | Every 3 days |
-| A new key does not work | 5 minutes after it was replaced | Every 3 days |
-| A pod can get around the VPN | Within minutes of the [test](../homecloud-operator/README.md#vpnegress) that finds it | Every hour |
-| The VPN lockdown was not tested | For a day | Every 3 days |
-| A volume is too large, or its service was stopped | See [VolumeBudget](../homecloud-operator/README.md#volumebudget) | Every 3 days, or every hour once it is stopped |
-| A service is not set up completely | For 30 minutes | Every 3 days |
-| The HomeCloud operator is down | 15 minutes | Every 3 days |
-| A chore is due, such as the [restore drill](../../../backups/restore-drill.md) | Ahead of time, see [the dates](../../../README.md#when-something-is-wrong) | Every 3 days |
-| Handrail is down, or cannot reach its database | 15 or 30 minutes | Every 3 days |
-| Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | Once |
+| A Pi is down | No answer for 3 minutes. All five Pis | P1 |
+| Kubernetes is not working on a Pi | 5 minutes, while the Pi itself is on | P1 |
+| A Pi is too hot | Over 75°C for 2 minutes | P1 |
+| A disk is failing, missing, or read-only | Within minutes, see [the steps](../../ansible/roles/disk_health/README.md) | P1 |
+| A disk has errors, or files are damaged | After the check that finds it | P2 |
+| A backup failed, or has not worked for 36 hours | See [Backups](../../../backups/README.md) | P3 if it failed, P2 after 36 hours |
+| A backup could not be restored | After the monthly test | P2 |
+| The monthly patching failed, or a machine was not updated for 40 days | See [the steps](../patching/monthly-patching.md) | P2, or P3 if it is late |
+| The VM does not hear the [heartbeat](../../../vm/README.md#heartbeat) | For 40 minutes | P2 |
+| A certificate did not renew | Under 21 days left. They normally renew at 30 | P2 |
+| Falco sees something suspicious | Right away, see [Falco](../falco/README.md#when-you-get-an-alert) | P1, or P2 for a warning |
+| Falco, Cilium or Kyverno is not running | 20 minutes | P2 |
+| A disk is almost full | Over 85% for 15 minutes. The Pis, the SSD, the VM, and the media drive | P2 |
+| Updating the VM failed | Right away, see [Updates](../../../vm/README.md#updates) | P2 |
+| 5 wrong passwords on a page | Within 10 minutes, from one address | P2 |
+| Something floods the logs | Over 500 MB in 6 hours | P3 |
+| Old logs are not being deleted | For a day | P3 |
+| A password or key on your list expires, such as both ProtonVPN keys | Under 30 days left | P3 |
+| It cannot tell when a key expires | No date from Vaultwarden for a day | P3 |
+| A new key does not work | 5 minutes after it was replaced | P2 |
+| A pod can get around the VPN | Within minutes of the [test](../homecloud-operator/README.md#vpnegress) that finds it | P1 |
+| The VPN lockdown was not tested | For a day | P3 |
+| A volume is too large, or its service was stopped | See [VolumeBudget](../homecloud-operator/README.md#volumebudget) | P3, or P2 once it is stopped |
+| A service is not set up completely | For 30 minutes | P3 |
+| The HomeCloud operator is down | 15 minutes | P2 |
+| A chore is due, such as the [restore drill](../../../backups/restore-drill.md) | Ahead of time, see [the dates](../../../README.md#when-something-is-wrong) | P3 |
+| Handrail is down, or cannot reach its database | 15 or 30 minutes | P3 |
+| Prometheus is down | After 3 failed checks, from Uptime Kuma. Prometheus sends all the others | P1 |
 
-Tapping a message opens [Handrail](../../handrail/README.md), which looks for the cause and offers the repair. You also get a message when each one is over. To silence a Pi while you work on it, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow). The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the keys are in the [cluster-secrets values](../cluster-secrets/values.yaml).
+Uptime Kuma sends the one about Prometheus once, and does not repeat it. To silence a Pi while you work on it, open a [`MaintenanceWindow`](../homecloud-operator/README.md#maintenancewindow). The alerts are in [`alerts.yaml`](../prometheus/files/alerts.yaml), and the keys are in the [cluster-secrets values](../cluster-secrets/values.yaml).
 
 **What it cannot tell you:** when the whole cluster is down, nothing here is left to send an alert. The [VM does that](../../../vm/README.md#heartbeat), through a topic of its own that you subscribe to once. If the power or internet at home goes out, neither can.
+
+## How They Are Written
+
+| | Meaning | Priority in ntfy | Repeats |
+|---|---|---|---|
+| 🔴 P1 | A machine, data or security is at risk now | 5 | Every hour |
+| 🟠 P2 | Something failed, or lost its protection | 4 | Every day |
+| 🟡 P3 | Can wait for a few days | 3 | Every 3 days |
+| 🟢 Resolved | An alert is over | 2 | Once |
+| 🔵 Info | News that is not an alert, such as maintenance | 2 | Once |
+
+- **Title**: the circle and the P1 to P3, as in `🔴 P1 Worker2: / is read-only`. Resolved and info have only the circle. Then what it is about, and what is wrong with it. The title when it is over starts the same way. ntfy and Handrail make its first letter a capital, so an alert can start with a name as it is
+- **Message**: what was seen, and what to do next
+- **Link**: the incident in [Handrail](../../handrail/README.md), which looks for the cause and offers the repair. Tapping the notification opens it too. Alerts that Handrail does not know, and the one that says Handrail is down, have no link and only say what was seen.
+
+The priority is the label `priority` of the alert, and Handrail shows the same one. The circles, and the P1 to P3 in the title, are only added for ntfy, so never write one in an alert. For Alertmanager, [`homecloud.yml`](files/homecloud.yml) adds them, the link and the number. For Uptime Kuma, [`uptime-kuma.yml`](files/uptime-kuma.yml) writes the whole message: P1 for Prometheus, and P2 for any other service with `alert: true`. The others follow the same table in their own code: the [operator](../../operator/internal/notify/notify.go), the [heartbeat of the VM](../../../vm/ansible/roles/heartbeat/files/homecloud-heartbeat.py), and the [family page](../../handrail/app/services/ntfy.rb) of Handrail.
 
 ## Installation
 

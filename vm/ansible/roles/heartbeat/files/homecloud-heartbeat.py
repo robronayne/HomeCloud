@@ -10,6 +10,7 @@ knows the name of the topic can read it, so the name is random and the message s
 """
 
 import http.server
+import json
 import os
 import threading
 import time
@@ -30,11 +31,13 @@ def log(message):
     print(message, flush=True)
 
 
-def send(title, message, priority):
-    """Returns whether ntfy.sh took it. The internet at home may be down as well."""
+def send(mark, title, message, priority):
+    """The marks and priorities are those of "How They Are Written" in cluster/helm/ntfy/README.md. Returns whether ntfy.sh took it. The internet at home may be down as well."""
     with open(TOPIC_FILE) as file:
         topic = file.read().strip()
-    request = urllib.request.Request(f"{NTFY_URL}/{topic}", data=message.encode(), headers={"Title": title, "Priority": priority})
+    # As JSON, because a header cannot hold the circle of the mark
+    body = {"topic": topic, "title": f"{mark} {title}", "message": message, "priority": priority}
+    request = urllib.request.Request(NTFY_URL, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=20):
             log(f"Sent: {title}")
@@ -75,7 +78,7 @@ class Watch:
             silent = now - self.last
             back = self.back
         if back:
-            if send("The HomeCloud cluster is back", "Nothing to do.", "default"):
+            if send("🟢", "Cluster is back", "Nothing to do.", 2):
                 with self.lock:
                     self.alerted = self.back = False
                 if os.path.exists(STATE_FILE):
@@ -83,9 +86,10 @@ class Watch:
         elif silent > SILENT_SECONDS and (not self.alerted or now - self.alerted_at > REMIND_SECONDS):
             log(f"No sign of life for {silent / 60:.0f} minutes")
             if send(
-                "The HomeCloud cluster is silent",
-                "No sign of life, so no other alert can reach you either. Check the power and the network of the Raspberry Pis.",
-                "urgent",
+                "🔴 P1",
+                "Cluster is silent",
+                f"No sign of life for {silent / 60:.0f} minutes. No other alert can reach you either.",
+                5,
             ):
                 with self.lock:
                     self.alerted = True

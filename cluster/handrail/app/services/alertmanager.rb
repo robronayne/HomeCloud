@@ -25,6 +25,10 @@ module Alertmanager
     rescue Unavailable
       nil
     end
+    # One that was marked as resolved is over for whoever looks at it, also while it still fires
+    marked = Database.try { SeenAlert.marked.occurrence(current).first&.to_alert } if current&.silenced
+    return marked if marked
+
     current || Database.try { SeenAlert.where(fingerprint:).order(starts_at: :desc).first&.to_alert }
   end
 
