@@ -41,6 +41,7 @@ Add these as **Login** items, owned by the organization and in that collection. 
 | `syncthing-login` | Syncthing web page name | Syncthing web page password |
 | `handrail-login` | anything | [Handrail](../../handrail/README.md) web page password, at least 12 characters |
 | `handrail-database` | anything | Handrail's PostgreSQL password. After changing it, run `deploy_handrail.yaml` |
+| `handrail-tailscale` | OAuth client ID | OAuth client secret. Both from [Tailscale](../../handrail/README.md#tailscale) |
 | `aws-vaultwarden-backup` | AWS access key ID | AWS secret access key. Both from [Terraform](../vaultwarden/README.md#setting-up-the-backups) |
 | `aws-machines-backup` | AWS access key ID | AWS secret access key. Both from [Terraform](../../../backups/README.md#setting-it-up) |
 
