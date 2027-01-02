@@ -6,6 +6,8 @@ class ChangeHistory
   FEEDS = { commits: "GitHub", pipelines: "GitHub Actions", releases: "Helm / Flux", workflows: "Argo",
             jobs: "CronJobs", maintenance: "Host metrics", ansible: "Ansible logs",
             certificates: "Certificates", secrets: "Secret sync" }.freeze
+  # GitHub refuses after 60 requests in an hour from the same address, which the whole home shares
+  KEPT = %i[commits pipelines].freeze
   attr_reader :events, :problems, :commit
 
   def initialize(rows, problems = [])
@@ -20,15 +22,25 @@ class ChangeHistory
     workers = FEEDS.map do |method, label|
       Thread.new do
         Rails.application.executor.wrap do
-          ttl = %i[commits pipelines].include?(method) ? 5.minutes : 1.minute
-          Rails.cache.fetch("automation/v3/#{method}", expires_in: ttl, race_condition_ttl: 5) { ChangeSources.new.public_send(method) }
+          [read(method), nil]
         end
       rescue Unavailable, ArgumentError, KeyError, TypeError => e
         Events.warn("history.failed", "The history has no #{label}: #{e.class}: #{e.message}", error: e.class.name)
-        label
+        rows, at = Rails.cache.read("automation/last/#{method}")
+        rows ? [rows, "#{label} (as of #{((Time.current - at) / 60).round} minutes ago)"] : [[], label]
       end
     end
-    sources = workers.map(&:value)
-    new(sources.grep(Array).flatten, sources.grep(String))
+    rows, problems = workers.map(&:value).transpose
+    new(rows.flatten, problems.compact)
   end
+
+  def self.read(method)
+    kept = KEPT.include?(method)
+    Rails.cache.fetch("automation/v3/#{method}", expires_in: kept ? 5.minutes : 1.minute, race_condition_ttl: 5) do
+      rows = ChangeSources.new.public_send(method)
+      Rails.cache.write("automation/last/#{method}", [rows, Time.current], expires_in: WINDOW) if kept
+      rows
+    end
+  end
+  private_class_method :read
 end

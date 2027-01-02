@@ -1,4 +1,6 @@
 class ChangeSources
+  # A release that waits this long for another one is stuck
+  WAITS = 1.hour
   # Include work that changes hosts or deployed configuration. Exclude content
   # scrapers, lint, builds, and other scheduled data collection.
   INFRASTRUCTURE = /patch|upgrade|deploy|rollout|maintenance|cleanup|prune|restart|rotat|renew|reconcil|migrat|failover|image.update|update.*image/i
@@ -34,7 +36,7 @@ class ChangeSources
       ready = Kubernetes.condition(release, "Ready")
       if ready && ready["status"] != "True"
         rows << event(ready["lastTransitionTime"], :deploy, name, "Helm / Flux",
-                      ready["status"] == "False" ? :failed : :unknown, "Flux Ready = #{ready['status']}\nReason = #{ready['reason']}", :deploy)
+                      readiness(ready), "Flux Ready = #{ready['status']}\nReason = #{ready['reason']}", :deploy)
       end
       latest = rows.compact.max_by(&:at)
       latest&.with(group: together(:deploy, name, latest.state))
@@ -94,7 +96,7 @@ class ChangeSources
     series.each do |row|
       next unless row.labels["__name__"] =~ /\Ahomecloud_(.+)_success\z/
       task = Regexp.last_match(1)
-      row.value.each { |time, value| outcomes[[task, identity(row), time]] = { 1 => :success, 0 => :failed }.fetch(value, :unknown) }
+      row.value.each { |time, value| outcomes[[task, identity(row), time]] = { 1.0 => :success, 0.0 => :failed }.fetch(value.to_f, :unknown) }
     end
     events = {}
     paired = {}
@@ -147,6 +149,14 @@ class ChangeSources
   end
 
   def resource(row) = row.fetch("metadata").values_at("namespace", "name").compact.join("/")
+
+  # After each commit, Flux upgrades a release once those that it depends on are ready. Neither is a failure
+  def readiness(ready)
+    return ready["reason"].to_s.start_with?("Progressing") ? :running : :unknown if ready["status"] != "False"
+
+    waiting = ready["reason"] == "DependencyNotReady" && Time.iso8601(ready["lastTransitionTime"]) > WAITS.ago
+    waiting ? :running : :failed
+  end
 
   def reconciliations(kind, label, field)
     Kubernetes.list(kind).map do |row|
