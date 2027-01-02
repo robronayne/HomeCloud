@@ -32,7 +32,7 @@ class PreviewController < PreferencesController
   def inbox
     @snoozes = @scenarios.to_h { |s| [s.id, sample_snoozes(s.id)] }
     @database = true
-    @activity = [2, 2, 1, 0, 0, 1, 2, 1, 1, 3, 4, 3, 1, 1, 2, 2, 1, 0, 1, 1, 3, 2, 1, 0, @alerts.size]
+    @activity = [2, 2, 1, 0, 0, 1, 2, 1, 1, 3, 4, 3, 1, 1, 2, 2, 1, 0, 1, 1, 3, 2, 1, @alerts.size]
     render "now/show"
   end
 

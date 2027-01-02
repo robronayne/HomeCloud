@@ -15,7 +15,7 @@ your phone ──► Handrail ──┬─► Prometheus, Loki, Alertmanager    
 
 | Page | What it shows |
 |---|---|
-| **Incidents** | Search the inbox, inspect 24 hours of concurrent incidents and open an incident for diagnostics, topology, remedies and command evidence. |
+| **Incidents** | Search the inbox, see how many alerts were triggered in each of the last 24 hours, and open an incident for diagnostics, topology, remedies and command evidence. |
 | **History** | Inspect the latest commit and recent infrastructure changes. Expand an automation for its reported outcome and evidence. |
 | **Settings** | Change inbox order, activity chart, compact rows, short logs, snooze duration, appearance and time zone on this device. Dark is the default. |
 
@@ -23,16 +23,24 @@ your phone ──► Handrail ──┬─► Prometheus, Loki, Alertmanager    
 
 Use the crossed bell on an inbox row. The default scope matches that incident's labels. Choosing the entire alert type matches its Alertmanager alertname on every host, including new occurrences. Choose 30 minutes, 1 hour, 4 hours or 8 hours. The Snoozed filter shows active matching incidents. Use the bell there to resume a matching Handrail snooze before it expires.
 
-Alertmanager silences affect all matching receivers, including ntfy and the Handrail webhook. Monitoring continues. Previously delivered messages stay on the phone. Missing webhook events can leave gaps in the 24-hour chart, which combines stored incident lifetimes with current alerts. The local preview only changes its own browser session.
+Alertmanager silences affect all matching receivers, including ntfy and the Handrail webhook. Monitoring continues. Previously delivered messages stay on the phone. An alert that started and ended while snoozed is missing from the 24-hour chart, because nothing told Handrail about it. The local preview only changes its own browser session.
+
+### Marking an alert as resolved
+
+When no button can repair an alert, such as one about security, its page has another button: **Mark as resolved**. Use it once you have looked into it. The alert moves to Resolved and sends no more messages **until it is over**, as with [closing](#closing-an-alert). It repairs nothing.
+
+For a Falco alert, that also covers new matches of the same rule on the same Pi, until there was none for about 25 minutes.
 
 ### Closing an alert
 
-The **X** beside an alert under Snoozed or Resolved removes it from Handrail for good. An open alert has no X: snooze it first, on its row, or on its page when no button can fix it.
+The **X** beside an alert under Snoozed or Resolved removes it from both lists. An open alert has no X: snooze it first, or [mark it as resolved](#marking-an-alert-as-resolved).
+
+Only the lists forget it. The database keeps every alert, and Handrail is not allowed to delete any. So the activity chart, which counts each alert in the hour in which it was triggered, stays the same whatever you close.
 
 | What you close | What happens |
 |---|---|
 | A resolved alert | It disappears from the list |
-| **Close all**, under Resolved | The whole list disappears, also the ones that do not fit on the page. The history on the activity chart stays |
+| **Close all**, under Resolved | The whole list disappears, also the ones that do not fit on the page |
 | A snoozed alert that still fires | It disappears and sends no more messages **until it is over**. When the same problem comes back after that, you get a new alert |
 
 Closing fixes nothing. After a failed patching, for example, that Pi is not updated until the next one works. So an alert that still fires after 35 days comes back.

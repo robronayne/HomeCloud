@@ -132,11 +132,11 @@ document.addEventListener("input", event => {
   const band = slider.closest(".activity-band")
   const i = Number(slider.value)
   const count = JSON.parse(slider.dataset.activity)[i]
-  const when = i === 24 ? "Now" : (24-i) + "h ago"
+  const when = i === 23 ? "Last hour" : (24-i) + "h ago"
   band.querySelectorAll(".time-point").forEach((point, j) => point.classList.toggle("chosen", j === i))
   band.querySelector(".activity-count strong").textContent = count
   band.querySelector(".activity-title small").textContent = when
-  slider.setAttribute("aria-valuetext", when + ", " + count + " active")
+  slider.setAttribute("aria-valuetext", when + ", " + count + " triggered")
 })
 
 document.addEventListener("click", event => {

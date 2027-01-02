@@ -103,6 +103,63 @@ class DatabaseTest < ActionDispatch::IntegrationTest
     assert_requested silence, times: 2
   end
 
+  test "an alert that is marked as resolved stays under Resolved, also while it still fires" do
+    raw = raw_alert("SuspiciousActivity", { rule_name: "A rule" }, starts_at: 2.hours.ago)
+    labels = raw[:labels].map { |name, value| { name:, value:, isRegex: false, isEqual: true } }
+    api = "#{url(:alertmanager)}/api/v2/silences"
+    webhook(raw)
+    alerts_are([raw])
+    silence = stub_request(:post, api).to_return(json(silenceID: "s1"))
+    post "/alerts/abc123/resolve", params: { occurrence: Time.iso8601(raw[:startsAt]).iso8601(6) }
+    assert_redirected_to "/?filter=closed"
+    assert_requested silence, times: 1
+
+    quiet = raw.merge(status: { state: "suppressed", silencedBy: ["s1"] })
+    stub_request(:get, api).to_return(json([{ id: "s1", createdBy: "handrail", comment: AlertClosure::COMMENT, status: { state: "active" }, matchers: labels }]))
+    alerts_are([quiet, raw_alert("Watchdog", fingerprint: "dd")])
+    webhook(raw) # Alertmanager restarted, and sent it once more
+    AlertClosure.sweep
+    get "/?filter=closed"
+    assert_equal %w[0 0 1], css_select(".filters a span").map(&:text)
+    assert_select ".inbox-row time", "less than a minute ago"
+    get "/alerts/abc123"
+    assert_select "p", /Resolved less than a minute ago/
+    assert_select "form[action$='/resolve']", 0
+
+    stub_request(:delete, "#{url(:alertmanager)}/api/v2/silence/s1").to_return(status: 200)
+    alerts_are([raw_alert("Watchdog", fingerprint: "dd")])
+    AlertClosure.sweep
+    travel(AlertClosure::GRACE + 1.minute) { AlertClosure.sweep }
+    assert SeenAlert.sole.ends_at
+    stub_request(:get, api).to_return(json([]))
+    get "/?filter=closed"
+    assert_select ".inbox-row", 1
+    post "/alerts/close", params: { until: css_select(".close-all input[name=until]").first["value"] }
+    follow_redirect!
+    assert_select ".inbox-row", 0
+  end
+
+  test "the activity chart counts every alert that was triggered, whatever is removed from the lists" do
+    firing = raw_alert("SuspiciousActivity", { node: "master" }, fingerprint: "aa", starts_at: 130.minutes.ago)
+    webhook(firing, raw_alert("PiHot", { node: "master" }, fingerprint: "bb", starts_at: 30.minutes.ago))
+    webhook(raw_alert("DiskMissing", { node: "master" }, fingerprint: "cc", starts_at: 20.minutes.ago),
+            raw_alert("DiskMissing", { node: "worker1" }, fingerprint: "dd", starts_at: 5.hours.ago - 1.minute), status: "resolved")
+    chart = -> { get("/") && JSON.parse(css_select("[data-activity]").first["data-activity"]) }
+    alerts_are([firing])
+    before = chart.call
+    assert_equal [1, 0, 0, 1, 0, 2], before.last(6)
+    assert_select ".activity-count strong", "4"
+
+    stub_request(:post, "#{url(:alertmanager)}/api/v2/silences").to_return(json(silenceID: "s1"))
+    post "/alerts/aa/resolve", params: { occurrence: Time.iso8601(firing[:startsAt]).iso8601(6) }
+    alerts_are([])
+    assert_equal before, chart.call
+    AlertClosure.remove_all(Time.current)
+    assert_equal 0, SeenAlert.resolved.count
+    assert_equal before, chart.call
+    assert_equal 4, SeenAlert.count
+  end
+
   test "a diagnosed incident records the exact command" do
     raw = raw_alert("PiOutOfService", { node: "worker2" })
     alerts_are([raw])

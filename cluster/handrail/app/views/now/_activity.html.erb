@@ -1,10 +1,10 @@
 <% values = @activity %>
 <% ceiling = [values.max, 2].max.to_f %>
-<% points = values.each_with_index.map { |v, i| [i * 20, (76 - 64 * v / ceiling).round(2)] } %>
-<% path = "M#{points.first.join(" ")} " + points.each_cons(2).map { |(x, y), (x2, y2)| "C#{x+9} #{y} #{x2-9} #{y2} #{x2} #{y2}" }.join(" ") %>
-<section class="activity-band" aria-label="Active incidents over the last 24 hours">
+<% points = values.each_with_index.map { |v, i| [(480.0 * i / (values.size - 1)).round(1), (76 - 64 * v / ceiling).round(2)] } %>
+<% path = "M#{points.first.join(" ")} " + points.each_cons(2).map { |(x, y), (x2, y2)| "C#{(x+9).round(1)} #{y} #{(x2-9).round(1)} #{y2} #{x2} #{y2}" }.join(" ") %>
+<section class="activity-band" aria-label="Alerts triggered in the last 24 hours">
   <div class="activity-title"><span><%= glyph(:activity) %> Incident activity</span><small>Last 24h</small></div>
-  <div class="activity-count"><strong><%= values.last %></strong> active <span>Peak <%= values.max %></span></div>
+  <div class="activity-count"><strong><%= values.sum %></strong> triggered <span>Peak <%= values.max %> per hour</span></div>
   <div class="activity-plot">
     <svg viewBox="0 0 480 82" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -19,11 +19,11 @@
         <g class="time-point">
           <rect x="<%= x-10 %>" y="0" width="20" height="82" fill="transparent"/>
           <circle cx="<%= x %>" cy="<%= y %>" r="4"/>
-          <title><%= i == 24 ? "Now" : "#{24-i}h ago" %> · <%= "up to " unless i == 24 %><%= values[i] %> active</title>
+          <title><%= i == 23 ? "Last hour" : "#{24-i}h ago" %> · <%= values[i] %> triggered</title>
         </g>
       <% end %>
     </svg>
-    <input type="range" min="0" max="24" value="24" aria-label="Inspect active incidents by hour" data-activity="<%= values.to_json %>">
+    <input type="range" min="0" max="23" value="23" aria-label="Inspect triggered alerts by hour" data-activity="<%= values.to_json %>">
   </div>
   <div class="axis"><span>24h ago</span><span>18h</span><span>12h</span><span>6h</span><span>Now</span></div>
 </section>

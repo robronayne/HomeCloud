@@ -15,8 +15,8 @@ class NowController < ApplicationController
   ensure
     unless performed?
       @resolved, @resolved_count = Database.try([[], 0]) do
-        resolved = SeenAlert.where(closed_at: nil).where.not(ends_at: nil)
-        [resolved.order(ends_at: :desc).limit(20).map(&:to_alert), resolved.count]
+        resolved = SeenAlert.resolved
+        [resolved.order(Arel.sql("#{SeenAlert::OVER_AT} DESC")).limit(20).map(&:to_alert), resolved.count]
       end
       @database = Database.up?
       @activity = IncidentActivity.series(@alerts) if @database && !@unavailable && helpers.preferences["trend"]
