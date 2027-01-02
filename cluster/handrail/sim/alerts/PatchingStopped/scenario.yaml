@@ -1,0 +1,47 @@
+alert: PatchingStopped
+family: patching_failed
+variants:
+  precheck_failed:
+    summary: The patching did not start, because something was wrong before
+    faults:
+      - patching_run: {since: 5h, at_step: check, says: "Nothing was changed. There is an alert: BackupFailed"}
+    expect:
+      labels: {severity: warning}
+      checks: {patching: {state: bad, says: "/check: FAILED/"}, log: {says: /Nothing was changed/}, pis: ok, open: ok, services: ok}
+      likely: log
+      finding: /preflight check blocked/
+      rule_metrics_elsewhere: it reads the patching itself, step by step, from Kubernetes
+      remedy: {check: log, action: start_patching}
+    fix:
+      command: /kubectl create -f -/
+      arrives: /patching_started/
+    after: {resolved: false, why: the rule looks back a whole day}
+  service_not_started:
+    summary: Everything was updated, and then File Browser did not start again
+    faults:
+      - patching_run: {since: 5h, at_step: verify, says: "Not everything runs again: apps/filebrowser"}
+      - deployment_crashing: {namespace: apps, name: filebrowser, since: 4h}
+    expect:
+      checks: {patching: bad, services: {state: bad, says: /filebrowser/}, pis: ok}
+      likely: services
+      finding: /pods are unavailable/
+      rule_metrics_elsewhere: it reads the patching itself, step by step, from Kubernetes
+      remedy: {check: services, action: restart_service, with: {service: apps/filebrowser}}
+    fix: {command: /kubectl rollout restart deployment.filebrowser -n apps/}
+    after:
+      resolved: false
+      why: the rule looks back a whole day
+      checks: {services: ok}
+  vpn_leak_after:
+    summary: Since the update, pods get around the VPN
+    faults:
+      - patching_run: {since: 5h, at_step: verify, says: "Pods in portainer get around the VPN"}
+      - vpn_leak: {namespace: portainer, since: 4h}
+    also: [VpnLeak]
+    expect:
+      checks: {safe: {state: bad, says: /portainer/}}
+      likely: safe
+      finding: /VPN egress check did not report Safe/
+      rule_metrics_elsewhere: it reads the patching itself, step by step, from Kubernetes
+      # The alert VpnLeak fires too. It knows the namespace, and has the button
+      remedy: none

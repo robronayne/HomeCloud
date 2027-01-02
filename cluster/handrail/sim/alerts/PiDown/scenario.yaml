@@ -1,0 +1,96 @@
+alert: PiDown
+family: pi_down
+title: "Metrics unavailable on {node}"
+# "neighbor" of homecloud-handrail.sh takes only the real addresses of the Pis
+real_addresses: true
+variants:
+  no_power:
+    summary: The plug of worker2 is out
+    faults:
+      - machine_off: {machine: worker2, since: 12m}
+    also: [SecurityServiceDown, KubernetesDown]
+    expect:
+      labels: {node: worker2, severity: critical}
+      checks: {answers: bad, others: ok, network: {state: bad, says: /ping no/}, ssh: unknown, power: ok, last_start: unknown}
+      likely: network
+      finding: /peer ping failed/
+      map:
+        - {name: worker2, state: bad, status: Down}
+      silent: [exporter]
+      remedy: none
+    after:
+      by_hand: [{plug_in: {machine: worker2}}]
+      resolved: true
+  hung:
+    summary: worker2 has power and network, but Linux on it hangs
+    faults:
+      - machine_off: {machine: worker2, since: 12m, hangs: true}
+    also: [SecurityServiceDown, KubernetesDown]
+    expect:
+      labels: {node: worker2}
+      checks: {answers: bad, others: ok, network: {says: /network REACHABLE/}, ssh: unknown, last_start: unknown}
+      likely: network
+      finding: /ping reply or a cached neighbor/
+      silent: [exporter]
+      remedy: none
+    after:
+      by_hand: [{plug_in: {machine: worker2}}]
+      resolved: true
+  exporter_only:
+    summary: worker2 works, but does not report
+    faults:
+      - exporter_stopped: {machine: worker2, since: 12m}
+    expect:
+      labels: {node: worker2}
+      checks: {answers: bad, others: ok, network: {state: ok, says: /ping yes/}, ssh: {state: info, says: /load average/}, exporter: bad}
+      likely: exporter
+      finding: /local node_exporter check failed/
+      map:
+        - {name: worker2, state: waiting, status: Reachable}
+      remedy: {check: exporter, action: restart_exporter, with: {machine: worker2}}
+    fix:
+      command: /ssh worker2 restart-exporter/
+      arrives: /systemctl restart node_exporter/
+    after: {resolved: true}
+  weak_power:
+    summary: The power supply of worker2 was too weak, and then it went off
+    faults:
+      - weak_power: {machine: worker2, since: 3h}
+      - machine_off: {machine: worker2, since: 12m}
+    also: [SecurityServiceDown, KubernetesDown]
+    expect:
+      labels: {node: worker2}
+      checks: {answers: bad, power: bad, network: bad, ssh: unknown, last_start: unknown}
+      likely: power
+      finding: /reported undervoltage/
+      silent: [exporter]
+      remedy: none
+    after:
+      by_hand: [{plug_in: {machine: worker2}}]
+      resolved: true
+  card_errors:
+    summary: The card of worker2 gave errors before it stopped
+    faults:
+      - kernel_says: {machine: worker2, since: 50m, lines: ["mmc0: cache flush error -110", "I/O error, dev mmcblk0, sector 2371584 op 0x1:(WRITE) flags 0x800"]}
+      - machine_off: {machine: worker2, since: 45m}
+    also: [SecurityServiceDown, KubernetesDown]
+    expect:
+      labels: {node: worker2}
+      checks: {answers: bad, kernel: {state: info, says: /I.O error/}, ssh: unknown, last_start: unknown}
+      likely: kernel
+      finding: /logged storage errors/
+      silent: [exporter]
+      remedy: none
+  several_down:
+    summary: worker2 and worker3 went off at the same moment
+    faults:
+      - machine_off: {machine: worker2, since: 12m}
+      - machine_off: {machine: worker3, since: 12m}
+    also: [SecurityServiceDown, KubernetesDown, OperatorDown]
+    expect:
+      labels: {node: worker2}
+      checks: {answers: bad, others: {state: bad, says: /worker3/}, ssh: unknown, last_start: unknown}
+      likely: others
+      finding: /cannot scrape multiple Pis/
+      silent: [exporter]
+      remedy: none

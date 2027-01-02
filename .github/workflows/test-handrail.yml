@@ -1,10 +1,10 @@
 name: Test Handrail
-# Every test of the app, each time something changes that it is made of or works with. A push to any
-# branch starts it, so a pull request shows the result too. On main, docker-build-handrail.yml runs
-# it, and builds no image unless all of it passes.
+# Every test of the app, each time something changes that it is made of or works with. On a pull
+# request it tests the change together with main. On main, docker-build-handrail.yml runs it, and
+# builds no image unless all of it passes. Both have the same paths.
 on:
-  push:
-    branches-ignore:
+  pull_request:
+    branches:
       - main
     paths:
       - 'cluster/handrail/**'
@@ -17,7 +17,9 @@ on:
       - 'cluster/helm/prometheus/files/alerts.yaml'
       - 'cluster/helm/loki/files/rules.yaml'
       - 'cluster/helm/homecloud-operator/crds/**'
+      - 'qa/**'
       - '.github/workflows/test-handrail.yml'
+      - '.github/workflows/docker-build-handrail.yml'
   workflow_call:
   workflow_dispatch:   # Allow manual trigger
 
@@ -40,3 +42,44 @@ jobs:
 
       - name: Run the tests
         run: cluster/handrail/bin/test ${{ matrix.suite }}
+
+  # Each alert, from its cause to the recovery. In parts, because one after the other takes an hour
+  simulation:
+    name: Handrail simulation ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check that each alert has a scenario
+        run: cluster/handrail/sim/bin/sim doctor
+
+      - name: Build the images
+        run: cluster/handrail/sim/bin/sim build
+
+      - name: Run the scenarios
+        env:
+          SIM_BRIEF: 1
+          SIM_SHARD: ${{ matrix.part }}
+        run: cluster/handrail/sim/bin/sim verify all
+
+  qa-page:
+    name: Handrail test page and drills
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test the page
+        run: python3 -m unittest discover qa/lab
+
+      - name: Test the drills
+        run: python3 -m unittest discover -s qa -p 'test_handrail*'
+
+      - name: Check the containers of QA
+        run: docker compose -f qa/compose.yaml config -q

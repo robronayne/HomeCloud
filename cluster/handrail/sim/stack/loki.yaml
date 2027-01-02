@@ -1,0 +1,15 @@
+# For the alerts that are made from logs, or whose checks read them
+services:
+  loki:
+    image: ${LOKI_IMAGE:-mirror.gcr.io/grafana/loki:3.7.11}
+    depends_on:
+      world: {condition: service_healthy}
+    command: [-config.file=/etc/loki.yaml]
+    user: "0"
+    volumes:
+      - ../../stack/config/loki.yaml:/etc/loki.yaml:ro
+      - shared:/shared:ro
+    tmpfs:
+      - /loki
+    networks: [sim]
+    mem_limit: 384m

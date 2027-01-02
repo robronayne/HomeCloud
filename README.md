@@ -205,14 +205,14 @@ See the [networking chart](cluster/helm/networking/README.md) and [Moving or Unp
 
 ## Trying Changes
 
-[`qa/`](qa/README.md) is a small copy of the Pis, the cluster, the VM and the networks between them, in Docker on your Mac. It uses the same playbooks and charts as the real thing, so a change can be tried there before it is on `main`.
+[`qa/`](qa/README.md) is a small copy of the Pis, the cluster, the VM and the networks between them, in Docker on your Mac. It uses the same playbooks and charts as the real thing, so a change can be tried there before it is on `main`. It also has a page to [test Handrail by hand](qa/README.md#testing-handrail-by-hand).
 
 ## CI
 
 - `check-linting.yml`: lints Helm charts and shell scripts and checks for trailing newlines on pull requests to `main`. Also tests the operator, the alerts and the playbooks, and checks that a changed image has a new version.
 - `image-updates.yml`: puts new versions of the services on `main` once they are [3 days old](cluster/flux/README.md#image-updates).
 - `docker-build-operator.yml`: builds the [operator](cluster/operator/README.md) image when its version is new on `main`.
-- `test-handrail.yml`: runs [every test of Handrail](cluster/handrail/README.md#testing) on each push that changes the app, or what it works with.
-- `docker-build-handrail.yml`: runs those tests, then builds the [Handrail](cluster/handrail/README.md) image when its version is new on `main`.
+- `test-handrail.yml`: runs [every test of Handrail](cluster/handrail/README.md#testing) on each pull request that changes the app, or what it works with.
+- `docker-build-handrail.yml`: runs those tests on `main` after each such change, then builds the [Handrail](cluster/handrail/README.md) image if its version is new.
 - `docker-build-tools.yml`: builds the [tools image](cluster/tools/README.md) for the backups and the patching when its version is new on `main`.
 - `docker-build-scraper.yml`: builds and pushes the multi-arch scraper image when `cluster/web-scraping/` changes on `main`.

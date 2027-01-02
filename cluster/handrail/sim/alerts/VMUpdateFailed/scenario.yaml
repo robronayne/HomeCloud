@@ -1,0 +1,39 @@
+alert: VMUpdateFailed
+family: vm_update_failed
+variants:
+  download_failed:
+    summary: An image could not be downloaded
+    faults:
+      - update_failed: {since: 9h, says: ["Pulling images", "Error response from daemon: net/http: TLS handshake timeout"]}
+    expect:
+      labels: {severity: warning}
+      checks: {updated: bad, "on": ok, space: ok, services: ok, log: {says: /TLS handshake/}}
+      likely: log
+      finding: /network or registry error/
+      remedy: {check: log, action: update_vm}
+    fix:
+      command: /ssh vm update/
+      arrives: /homecloud-update/
+    after: {resolved: true}
+  service_unhealthy:
+    summary: Emby does not start with its new version
+    faults:
+      - update_failed: {since: 9h, says: ["Container emby  Starting", "container emby is unhealthy"]}
+    expect:
+      checks: {updated: bad, "on": ok, log: {says: /unhealthy/}}
+      likely: log
+      finding: /unhealthy container/
+      remedy: {check: log, action: update_vm}
+    fix: {command: /ssh vm update/}
+    after: {resolved: true}
+  disk_full:
+    summary: The VM has no room for new images
+    faults:
+      - disk_full: {machine: vm, percent: 97, since: 10h}
+      - update_failed: {since: 9h, says: ["failed to register layer: no space left on device"]}
+    also: [DiskAlmostFull]
+    expect:
+      checks: {updated: bad, space: bad}
+      likely: space
+      finding: /VM root filesystem has 5% or less/
+      remedy: none

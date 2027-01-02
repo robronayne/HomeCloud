@@ -1,0 +1,43 @@
+# Each thing that Handrail asks, away in turn. The pages open, say what they cannot tell, and offer nothing without evidence.
+# The alert is only there to have an incident to open
+alert: PiOutOfService
+family: pi_paused
+variants:
+  prometheus:
+    summary: Prometheus does not answer Handrail
+    buttons: [uncordon]  # Kubernetes itself says that the node is cordoned
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: prometheus}}]
+    pages:
+      /: /Node worker2 is cordoned/
+      ":alert": /Prometheus (does not answer|answered 5)/
+      /runs: [/Partial history/, /Host metrics/]
+      /settings: /Settings/
+  loki:
+    summary: Loki does not answer Handrail
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: loki}}]
+    pages:
+      /: /Node worker2 is cordoned/
+      /runs: [/Partial history/, /Ansible logs/]
+      /settings: /Settings/
+  kubernetes:
+    summary: The Kubernetes API does not answer
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: kubernetes}}]
+    pages:
+      /: /Node worker2 is cordoned/
+      ":alert": /Kubernetes (does not answer|answered 5|query failed)/
+      /runs: [/Partial history/, /Helm/]
+      /settings: /Settings/
+  alertmanager:
+    summary: Alertmanager does not answer Handrail
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: alertmanager}}]
+    pages:
+      /: /Current alerts are unavailable/
+      ":alert": /Node worker2 is cordoned/
+      /runs: /Infrastructure changes/
+      /settings: /Settings/
+  proxy:
+    summary: The VPN proxy, which is the way to GitHub, is away
+    faults: [{node_cordoned: {node: worker2, since: 40m}}, {cut: {what: proxy}}]
+    pages:
+      /: /Node worker2 is cordoned/
+      /runs: [/Partial history/, /GitHub/]

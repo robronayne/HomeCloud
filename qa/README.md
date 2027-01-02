@@ -12,7 +12,7 @@ flowchart LR
     laptop["<b>laptop</b><br>a device of the owner"]
     subgraph vm["<b>vm</b> · Debian, systemd, Docker"]
       heartbeat["heartbeat :9095"]
-      vmx["Node Exporter, cAdvisor,<br>Fluent Bit"]
+      vmx["Node Exporter, cAdvisor,<br>Fluent Bit, Handrail's SSH"]
       gluetun2["Gluetun"] --- dl["downloads<br>(stand-ins)"]
       media[("media disk<br>ext4 image")]
     end
@@ -79,7 +79,53 @@ Change the file in this repository, then run the part it belongs to. It uses you
 | A playbook or role for the Pis | `bin/qa play deploy_node_exporter` |
 | Something for the VM | `bin/qa vm heartbeat`, with the tag of the role |
 | The operator, or the tools image | `bin/qa images`, then `bin/qa install homecloud-operator` |
+| Handrail | `bin/qa handrail`. With the name of a branch, or the folder of another checkout, it takes the app from there |
 | The access policy of the tailnet | `docker compose restart internet`, then `bin/qa check` |
+
+### Testing Handrail by Hand
+
+On the test page you break something for real. In another window, you repair it in Handrail.
+
+![The test page: scenarios on the left, what the chosen one does in the middle, and what happens now on the right](HandrailTestPage.png)
+
+**Once**, and it takes about 15 minutes:
+
+```bash
+cd qa
+bin/qa build
+bin/qa setup
+bin/qa handrail        # Again after each change of the app
+```
+
+**Each time:**
+
+```bash
+bin/qa lab             # http://localhost:3500. Ctrl+C ends the page
+```
+
+1. Press **Make them fast**, unless the page says that alerts fire after about a minute. Otherwise some take up to a day
+2. Choose a scenario, and read **What to look for in Handrail**
+3. Press **Break it**. **How far it is** follows it from the machine to Prometheus and into Handrail, in one to three minutes
+4. Press **Open Handrail**, which is at `http://127.0.0.1:3400`. The password is `only-for-the-simulation`
+5. Open the incident and compare it with what the page says:
+   - The checks end, and the likely cause is the thing that you broke
+   - The service map shows the same
+   - Only the expected button is there, and it names the right machine or service
+6. Press the button. Its steps and its output appear, and the feed on the test page shows what really changed
+7. Wait until the alert is over, and look for it under **Resolved**. Where no button can help, the page has one for what a person would do by hand
+8. Press **Put everything back** before the next scenario, also when something did not work. The page remembers what is broken, even after you close it
+
+**To test a release**, do at least one scenario of each group on the left, one without a repair button (**postgres loses its power**), and **Handrail loses its database**.
+
+| Good to know | |
+|---|---|
+| "Made-up reading" | Nothing breaks. The scenario writes a measurement that a container cannot take, such as a temperature |
+| Grey scenarios | They need a second worker. Set QA up with `QA_WORKERS=3` and enough memory |
+| A leak that you did not cause | With a full memory, pods can start before their network policy. Break one thing at a time, and wait for the next test |
+| Alerts without a scenario | They are listed on the left, at the end, with the reason |
+| Who can open it | Only this computer. The page works on the containers of QA and on nothing else |
+
+Four faults can also be caused [without the page](HANDRAIL-DRILLS.md), and end by themselves if you forget them.
 
 ### Breaking Something
 
@@ -111,7 +157,7 @@ The rule: run the real program wherever it can run, and replace only the thing a
 
 | Real | Here | Why this is a good alternative | What it cannot show |
 |---|---|---|---|
-| A Raspberry Pi | A container that starts Debian with **systemd**, with its own SSH, address and boot ID | The playbooks, services and timers see an ordinary Debian. A full virtual machine for each would need several times the memory | Its own kernel: all share the one of Docker, so when a drive of one machine fails, the kernel logs of all of them show it, and `DiskErrorLogged` fires for each. No temperature, voltage or SMART values |
+| A Raspberry Pi | A container that starts Debian with **systemd**, with its own SSH, address and boot ID | The playbooks, services, timers and `homecloud-handrail.sh` see an ordinary Debian. A full virtual machine for each would need several times the memory | Its own kernel: all share the one of Docker, so when a drive of one machine fails, the kernel logs of all of them show it, and `DiskErrorLogged` fires for each. No temperature, voltage or SMART values |
 | The power plug | `power`, the first program in each container. It ends the machine at once and takes its network down | Nothing is shut down cleanly, as in a real power cut. A restart gives a new boot ID, so logs and uptime behave | Damage to the card from a power cut |
 | k3s | The **same version of k3s**, installed by the real role | Scheduling, storage, Traefik, DNS and network policies are the real thing | Speed. Its deadlines are longer here, since one computer does the work of six |
 | The SSD, the database's drive, and `media.vhdx` | An **ext4 file system in a file**, behind a layer of Linux (device mapper) that can answer with errors | Mounts, fstab, free space and "read-only after an error" are real. Pulling it out gives the kernel errors of a real drive. The VHDX is also an ext4 image that something else attaches first | USB, SMART, and the format of the VHDX file itself |
@@ -121,15 +167,16 @@ The rule: run the real program wherever it can run, and replace only the thing a
 | Docker on the Pis | A small script that runs the same image in the engine of k3s | A Pi uses Docker only to upload its backups. A second engine needs memory that is not there | Anything else that Docker can do |
 | ntfy.sh, ipinfo.io, AWS S3 | A small web server with their names and certificates | It keeps what it is sent, so a test can read the message or the backup. Your phone and your AWS account are never involved | Prices, storage classes and permissions of AWS |
 | Vaultwarden's login for the cluster | The real Vaultwarden and External Secrets. Between them, a small server gives the answers of `bw serve` | Secrets reach the cluster on the real path, with made-up values. The real tool needs an account that a person makes by hand | An expired session of the Bitwarden tool |
-| Emby, Immich, Sonarr and the rest | A container with the same name and port that answers "ok". Those with a backup send a small one | The proxy, uptime checks, container metrics and logs need something with that name, and not the app itself. The database for the restore test is a real one | Anything about the apps |
+| Emby, Immich, Sonarr and the rest | A container with the same name and port that answers "ok". Those with a backup send a small one | The proxy, uptime checks, container metrics, logs and restart buttons need something with that name, and not the app itself. The database for the restore test is a real one | Anything about the apps |
 
 ### What Is Left Out
 
 - **Dashboards and apps in the cluster** that nothing else depends on: Glance, Grafana, Portainer, Pi-hole, FileBrowser and Syncthing
 - **Cilium, Falco and Kyverno**, because there is not enough memory for them. Cilium only watches traffic on the real cluster, and k3s does the blocking, so the VPN lockdown is the same here
 - **The scrapers** of the surf data, whose image is private
-- **The VM's nightly update** from GitHub (`homecloud-update`)
+- **The VM's nightly update** from GitHub (`homecloud-update`), so Handrail's button for it says that it does not exist
 - **Flux**: `bin/qa install` installs the charts itself, in the versions from Flux's own file, so that you can try something before it is on `main`
+- **Handrail** is not part of `setup`. `bin/qa handrail` adds it. To test every alert automatically, it has [its own simulation](../cluster/handrail/sim/README.md), with one small stack for each
 
 ## Safety
 
@@ -150,4 +197,6 @@ The rule: run the real program wherever it can run, and replace only the thing a
 | `control/` | The computer that runs Ansible, kubectl and helm. `values/` has what differs from the real charts |
 | `internet/` | Everything outside the house |
 | `vm/` | The settings of the VM that differ, and the stand-ins for its apps |
+| `lab/` | The test page: `scenarios.py` has all it can break, `lab.py` runs them, and `window.py` watches the cluster and passes your browser on to Handrail |
+| `bin/handrail-drill` | Causes [one of four faults](HANDRAIL-DRILLS.md) without the test page |
 | `check.py`, `compare.py` | The tests, and the comparison with the real cluster |

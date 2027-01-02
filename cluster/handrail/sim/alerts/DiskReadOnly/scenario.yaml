@@ -1,0 +1,30 @@
+alert: DiskReadOnly
+family: disk_failing
+title: "Read-only filesystem on {node}"
+variants:
+  worker_card:
+    summary: The card of worker1 had an error, and Linux stopped writing to it
+    faults:
+      - disk_read_only: {machine: worker1, since: 40m}
+    expect:
+      labels: {node: worker1, mountpoint: /, severity: critical}
+      checks: {writable: bad, writes: bad, mounted: ok, power: ok, log: {state: bad, says: /read-only/}, copies: {says: /vaultwarden/}}
+      finding: /Copy the data before rebooting/
+      map:
+        - {name: Write access, state: bad, status: Read only}
+      rule_metrics: [node_filesystem_readonly]
+      remedy: {check: writes, action: rescue_data, with: {node: worker1}}
+    fix:
+      command: /rescue-send \| ssh master rescue-receive worker1/
+      says: /rescue archive was copied to the SSD/
+    after: {resolved: false, why: the card has to be replaced}
+  master_ssd:
+    summary: The SSD of the master can only be read
+    faults:
+      - disk_read_only: {machine: master, mount: /mnt/ssd, since: 40m}
+    expect:
+      labels: {node: master, mountpoint: /mnt/ssd}
+      checks: {writable: bad, writes: bad, healthy: ok, mounted: ok}
+      finding: /Copy the data before rebooting/
+      rule_metrics: [node_filesystem_readonly]
+      remedy: none

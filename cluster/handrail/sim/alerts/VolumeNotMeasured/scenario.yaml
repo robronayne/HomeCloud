@@ -1,0 +1,19 @@
+alert: VolumeNotMeasured
+family: volume_full
+title: "Volume usage unknown for {claim}"
+variants:
+  no_measurement:
+    summary: The operator cannot look at the volume of Portainer
+    faults:
+      - volume_not_measured: {namespace: portainer, claim: portainer, since: 3h}
+    expect:
+      labels: {claim: portainer, namespace: portainer, severity: warning}
+      checks: {measured: bad, running: ok}
+      likely: measured
+      finding: /could not measure the volume/
+      nothing: [homecloud_volume_used_bytes, 'service="portainer']
+      silent: [budget]
+      remedy: none
+    after:
+      by_hand: [{measure_again: {namespace: portainer, claim: portainer}}]
+      resolved: true

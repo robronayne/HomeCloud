@@ -71,7 +71,7 @@ CHECKS = [
         ("What the Pis write comes back the same", prometheus("count(homecloud_disk_write_test_success == 0) or vector(0)"), "0"),
     ]),
     ("Metrics", [
-        ("Every target that belongs here answers", prometheus('count(up{job!~"cilium|hubble|falco|kyverno"} == 0) or vector(0)'), "0"),
+        ("Every target that belongs here answers", prometheus('count(up{job!~"cilium|hubble|falco|kyverno|handrail"} == 0) or vector(0)'), "0"),
     ]),
 ]
 

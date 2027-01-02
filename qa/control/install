@@ -11,6 +11,8 @@ RELEASES = {r["metadata"]["name"]: r for r in yaml.safe_load_all(open(CLUSTER / 
 LEFT_OUT = {"cilium", "cilium-policies", "falco", "kyverno", "kyverno-policies", "filebrowser", "glance", "grafana", "pihole", "portainer", "syncthing"}
 ORDER = ["homecloud-operator", "gluetun", "networking", "prometheus", "garage", "loki", "fluent-bit", "ntfy", "uptime-kuma", "vm-services",
          "vaultwarden", "cluster-secrets", "argo-workflows", "patching"]
+# Only when named. Its image comes from cluster/handrail, which has tests of its own
+EXTRA = {"handrail"}
 WITH = {"networking": ["cert-manager", "trust-manager"], "cluster-secrets": ["external-secrets"], "argo-workflows": ["argo-crds"]}
 
 # ProtonVPN is a WireGuard server here. Gluetun only knows the real ones by itself
@@ -73,7 +75,7 @@ def secret(namespace, name, **data):
 
 def prepare():
     run("kubectl", "apply", "-f", str(CLUSTER / "flux/releases/namespaces.yaml"))
-    # Flux is not here, but a chart can need its namespace
+    # Flux is not here, but Handrail has permissions in its namespace
     for name in ("external-secrets", "flux-system"):
         apply({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}})
     # On a new cluster these two are made by hand too, see the READMEs
@@ -134,7 +136,7 @@ def install(name):
             print(f"  {item} is not ready yet: {done.stderr.strip()[-200:]}", flush=True)
 
 if __name__ == "__main__":
-    missing = set(RELEASES) - set(ORDER) - LEFT_OUT
+    missing = set(RELEASES) - set(ORDER) - LEFT_OUT - EXTRA
     if missing:
         print(f"New in Flux, and not known here: {', '.join(sorted(missing))}. Add them to ORDER or LEFT_OUT")
     prepare()

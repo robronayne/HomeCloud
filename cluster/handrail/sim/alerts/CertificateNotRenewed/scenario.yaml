@@ -1,0 +1,18 @@
+alert: CertificateNotRenewed
+family: certificate_not_renewed
+variants:
+  not_renewed:
+    summary: The certificate of the pages should have renewed 12 days ago
+    faults:
+      - certificate_old: {namespace: kube-system, name: homecloud-internal, days: 18, says: ['E1230 controller.go:167] "re-queuing item due to error processing" err="Internal error: failed calling webhook"']}
+    expect:
+      labels: {name: homecloud-internal, namespace: kube-system, severity: warning}
+      checks: {certificate: ok, left: {says: /18 days/}, manager: ok, log: {says: /failed calling webhook/}}
+      finding: /nearing expiry/
+      map:
+        - {name: Controller rollout, state: ok}
+      # Handrail may not restart cert-manager, see "restart" in the values of its chart
+      remedy: none
+    after:
+      by_hand: [{renew_certificate: {namespace: kube-system, name: homecloud-internal}}]
+      resolved: true

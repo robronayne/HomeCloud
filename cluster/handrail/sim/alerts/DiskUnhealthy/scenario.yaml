@@ -1,0 +1,16 @@
+alert: DiskUnhealthy
+family: disk_failing
+title: "SMART failure on {node}"
+variants:
+  master_ssd:
+    summary: The SSD says that it will fail
+    faults:
+      - drive_unhealthy: {machine: master, since: 5h}
+    expect:
+      labels: {node: master, disk: sda, severity: critical}
+      checks: {healthy: bad, writes: ok, writable: ok}
+      likely: healthy
+      finding: /Copy the data before rebooting/
+      map:
+        - {name: SSD health, state: bad}
+      remedy: none

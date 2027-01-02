@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Cause a temporary fault in a running local HomeCloud QA environment."""
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, timeout=45).strip()
+
+
+def machine(service, *args):
+    # Never use the host's kubectl context, SSH config, or filesystem as a target.
+    container = f"homecloud-qa-{service}-1"
+    info = json.loads(run("docker", "inspect", "--format", "{{json .Config.Labels}}", container))
+    if (info.get("com.docker.compose.project"), info.get("com.docker.compose.service")) != ("homecloud-qa", service):
+        sys.exit("Unexpected QA container")
+    return run("docker", "exec", container, "/sim/power", "enter", *args)
+
+
+def vm(*args):
+    return machine("vm", *args)
+
+
+def db(*args):
+    return machine("postgres", *args)
+
+
+def master(*args):
+    return machine("master", *args)
+
+
+def node():
+    obj = json.loads(master("kubectl", "get", "node", "worker1", "--request-timeout=20s", "-o", "json"))
+    ready = any(c["type"] == "Ready" and c["status"] == "True" for c in obj["status"]["conditions"])
+    return ready, bool(obj["spec"].get("unschedulable"))
+
+
+# Unlinked reservations cannot overwrite a real file and disappear when the process exits.
+PRESSURE = """
+import os, subprocess, tempfile, time
+path = '/mnt/media'
+mnt = subprocess.check_output(['findmnt','-n','-o','SOURCE,FSTYPE','--mountpoint',path]).decode().split()
+if mnt != ['/drives/sda','ext4']:
+    raise SystemExit("Unexpected media mount")
+with tempfile.TemporaryFile(dir=path) as file:
+    st = os.fstatvfs(file.fileno())
+    size = st.f_blocks * st.f_frsize
+    avail = st.f_bavail * st.f_frsize
+    if not (1.5 * 2**30 < size < 2.1 * 2**30 and avail > size * .3):
+        raise SystemExit("Expected a healthy 2 GiB QA disk")
+    if os.fstat(file.fileno()).st_dev != os.stat('/drives/sda').st_rdev:
+        raise SystemExit("Wrong device")
+    os.posix_fallocate(file.fileno(), 0, int(avail - .11 * size))
+    time.sleep(1800)
+"""
+
+
+# Policies add up, so this one undoes the lockdown of the namespace: its pods really reach the internet with the
+# address of the house. The deployment is there to be stopped, and has two pods to see what a restore does with them
+LEAK = json.dumps({"apiVersion": "v1", "kind": "List", "items": [
+    {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "qa-leak", "namespace": "apps"},
+     "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{}]}},
+    {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "qa-leak", "namespace": "apps"},
+     "spec": {"replicas": 2, "selector": {"matchLabels": {"app": "qa-leak"}},
+              "template": {"metadata": {"labels": {"app": "qa-leak"}},
+                           "spec": {"terminationGracePeriodSeconds": 5, "automountServiceAccountToken": False, "containers": [{
+                               "name": "idle", "image": "docker.io/rancher/mirrored-library-busybox:1.38.0", "command": ["sleep", "infinity"],
+                               "resources": {"limits": {"memory": "16Mi"}},
+                               "securityContext": {"allowPrivilegeEscalation": False, "runAsNonRoot": True, "runAsUser": 65534,
+                                                   "capabilities": {"drop": ["ALL"]}}}]}}}}]})
+TIMER = "handrail-qa-restore-leak"
+
+
+def retest():
+    # As the operator does it once a day, and Handrail's button at any time
+    print(master("kubectl", "patch", "vpnegress", "vpn", "-n", "apps", "--subresource=status", "--type=merge",
+                 "-p", '{"status":{"testedAt":null}}', "--request-timeout=25s"))
+
+
+def start(case):
+    if case == "media":
+        if shutil.disk_usage("/").free < 5 * 2**30:
+            sys.exit("Need 5 GiB free on the host")
+        vm("systemd-run", "--collect", "--unit=handrail-qa-media", "--property=RuntimeMaxSec=1830",
+           "/usr/bin/python3", "-u", "-c", PRESSURE)
+        time.sleep(1)
+        vm("systemctl", "is-active", "--quiet", "handrail-qa-media.service")
+        print(vm("df", "-h", "/mnt/media"))
+    elif case == "exporter":
+        db("systemctl", "is-active", "--quiet", "node_exporter.service")
+        db("systemd-run", "--unit=handrail-qa-restore-exporter", "--collect", "--on-active=12min",
+           "/usr/bin/systemctl", "start", "node_exporter.service")
+        db("systemctl", "stop", "node_exporter.service")
+    elif case == "leak":
+        if master("kubectl", "get", "deployment,networkpolicy", "-n", "apps", "-o", "name", "--request-timeout=25s") != "networkpolicy.networking.k8s.io/vpn-egress":
+            sys.exit("Expected the namespace apps with only its lockdown")
+        master("systemd-run", f"--unit={TIMER}", "--collect", "--on-active=60min", "/usr/local/bin/kubectl",
+               "delete", "networkpolicy/qa-leak", "deployment/qa-leak", "-n", "apps", "--ignore-not-found")
+        print(master("sh", "-c", 'printf %s "$1" | kubectl apply -f - --request-timeout=25s', "sh", LEAK))
+        print(master("kubectl", "rollout", "status", "deployment/qa-leak", "-n", "apps", "--timeout=40s"))
+        retest()
+    else:
+        if node() != (True, False):
+            sys.exit("Expected a healthy schedulable worker1")
+        master("systemd-run", "--unit=handrail-qa-restore-worker", "--collect", "--on-active=75min",
+               "/usr/local/bin/kubectl", "uncordon", "worker1")
+        print(master("kubectl", "cordon", "worker1", "--request-timeout=25s"))
+
+
+def restore(case):
+    if case == "media":
+        vm("systemctl", "stop", "handrail-qa-media.service")
+        print(vm("df", "-h", "/mnt/media"))
+    elif case == "exporter":
+        db("systemctl", "is-active", "--quiet", "handrail-qa-restore-exporter.timer")
+        db("systemctl", "start", "node_exporter.service")
+        db("systemctl", "stop", "handrail-qa-restore-exporter.timer")
+    elif case == "leak":
+        # The deployment stays, so that Handrail can start it again. "clean" removes it
+        master("systemctl", "is-active", "--quiet", f"{TIMER}.timer")
+        print(master("kubectl", "delete", "networkpolicy", "qa-leak", "-n", "apps", "--ignore-not-found", "--request-timeout=25s"))
+    else:
+        master("systemctl", "is-active", "--quiet", "handrail-qa-restore-worker.timer")
+        if node()[1]:
+            print(master("kubectl", "uncordon", "worker1", "--request-timeout=25s"))
+        master("systemctl", "stop", "handrail-qa-restore-worker.timer")
+
+
+def clean(case):
+    if case != "leak":
+        sys.exit("Only the leak leaves something behind")
+    master("systemctl", "is-active", "--quiet", f"{TIMER}.timer")
+    print(master("kubectl", "delete", "networkpolicy/qa-leak", "deployment/qa-leak", "-n", "apps", "--ignore-not-found", "--request-timeout=25s"))
+    master("systemctl", "stop", f"{TIMER}.timer")
+
+
+def status(case):
+    alert, target = {
+        "worker": ("PiOutOfService", {"node": "worker1"}),
+        "media": ("DiskAlmostFull", {"instance": "vm:9100", "mountpoint": "/mnt/media"}),
+        "exporter": ("PiDown", {"node": "postgres"}),
+        "leak": ("VpnLeak", {"namespace": "apps"}),
+    }[case]
+    if case == "media":
+        print(vm("df", "-h", "/mnt/media"))
+    elif case == "worker":
+        ready, paused = node()
+        print(f"worker1 ready={ready}, cordoned={paused}")
+    elif case == "leak":
+        print(master("kubectl", "get", "vpnegress,networkpolicy,deployment", "-n", "apps", "--request-timeout=25s"))
+    else:
+        print(db("systemctl", "show", "node_exporter.service", "-p", "ActiveState"))
+
+    def get(path):
+        return json.loads(master("kubectl", "--request-timeout=30s", "get", "--raw",
+                                 "/api/v1/namespaces/monitoring/services/" + path))
+
+    def matches(row):
+        labels = row["labels"]
+        return labels.get("alertname") == alert and all(labels.get(k) == v for k, v in target.items())
+
+    rules = get("prometheus:9090/proxy/api/v1/rules?type=alert")["data"]["groups"]
+    rule = next(r for group in rules for r in group["rules"] if r["name"] == alert)
+    if rule["health"] != "ok":
+        sys.exit(f"{alert} rule health is {rule['health']}. Check the last evaluation before proceeding.")
+    states = [row["state"] for row in rule.get("alerts", []) if matches(row)]
+    print(f"{alert} in Prometheus (hold {rule['duration']} s):", states or "inactive")
+    alerts = get("alertmanager:9093/proxy/api/v2/alerts")
+    print("Alertmanager:", [(a["status"]["state"], "/alerts/" + a["fingerprint"]) for a in alerts if matches(a)] or "absent")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("operation", choices=["start", "status", "restore", "clean"])
+    cli.add_argument("case", choices=["media", "exporter", "worker", "leak"])
+    args = cli.parse_args()
+    {"start": start, "status": status, "restore": restore, "clean": clean}[args.operation](args.case)

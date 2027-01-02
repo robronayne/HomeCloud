@@ -56,6 +56,17 @@ services:
       - login:/login
       - control:/root
 
+  # What the test page of bin/qa lab sees, and the way of this computer's browser to Handrail. Changes nothing
+  window:
+    image: homecloud-qa-control
+    command: [python3, -u, /lab/window.py]
+    init: true
+    networks: {home: {ipv4_address: 10.77.0.8}}
+    ports: ["127.0.0.1:3400:3400", "127.0.0.1:3401:3401"]
+    volumes: [./lab:/lab:ro, control:/root:ro]
+    environment: {KUBECONFIG: /root/.kube/k3sconfig}
+    mem_limit: 96m
+
   # Tailscale's servers, ProtonVPN and a few websites. The only thing that both the house and the VM can reach
   internet:
     image: homecloud-qa-internet

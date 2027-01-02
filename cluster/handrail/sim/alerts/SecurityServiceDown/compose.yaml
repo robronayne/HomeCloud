@@ -1,0 +1,7 @@
+# Start it with bin/sim up SecurityServiceDown. See ../../README.md
+name: ${SIM_PROJECT:-handrail-sim}
+include:
+  - project_directory: .
+    path:
+      - ../../stack/core.yaml
+      - ../../stack/loki.yaml

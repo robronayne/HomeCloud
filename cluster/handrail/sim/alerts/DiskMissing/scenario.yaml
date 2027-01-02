@@ -1,0 +1,62 @@
+alert: DiskMissing
+family: drive_missing
+title: "Missing mount {mount} on {node}"
+variants:
+  ssd_unmounted:
+    summary: The SSD is not mounted, and nothing says why
+    faults:
+      - ssd_missing: {since: 15m}
+    expect:
+      labels: {node: master, mount: /mnt/ssd, severity: critical}
+      checks: {mounted: bad, drive: {says: /unmounted/}, power: ok, ready: unknown}
+      likely: mounted
+      finding: /expected mount is missing/
+      remedy: {check: mounted, action: mount_ssd}
+    fix:
+      command: /ssh master mount-ssd/
+      arrives: /mount .mnt.ssd/
+      says: /SSD is mounted and the master is Ready/
+    after: {resolved: true}
+  usb_disconnect:
+    summary: The cable of the SSD was loose, and it is back under another name
+    faults:
+      - ssd_missing: {how: renamed, since: 25m}
+      - kernel_says: {machine: master, since: 26m, lines: ["usb 2-1: USB disconnect, device number 2", "sd 0:0:0:0: [sdb] Attached SCSI disk"]}
+    expect:
+      labels: {node: master}
+      checks: {mounted: bad, kernel: {says: /USB disconnect/}, ready: unknown}
+      likely: kernel
+      finding: /logged a disconnect/
+      remedy: {check: kernel, action: restart_pi, with: {machine: master}}
+    fix:
+      command: /ssh master restart/
+      arrives: /systemctl reboot/
+    after: {resolved: true}
+  weak_power:
+    summary: The power supply is too weak for the drive
+    faults:
+      - weak_power: {machine: master, since: 3h}
+      - ssd_missing: {since: 25m}
+    expect:
+      labels: {node: master}
+      checks: {mounted: bad, power: bad, ready: unknown}
+      likely: power
+      finding: /reported undervoltage/
+      remedy: none
+  drive_dead:
+    summary: The SSD gives errors and cannot be mounted any more
+    faults:
+      - kernel_says: {machine: master, since: 32m, lines: ["sd 0:0:0:0: [sda] tag#7 FAILED Result: hostbyte=DID_ERROR", "I/O error, dev sda, sector 1187 op 0x0:(READ) flags 0x3000"]}
+      - ssd_missing: {how: dead, since: 30m}
+    expect:
+      labels: {node: master}
+      checks: {mounted: bad, kernel: {says: /I.O error/}, ready: unknown}
+      likely: kernel
+      finding: /storage or filesystem errors/
+      remedy: {check: kernel, action: mount_ssd}
+    fix:
+      command: /ssh master mount-ssd/
+      ends: failed
+      silent: /Kubernetes/  # It runs from that drive
+      says: /cannot be mounted/
+    after: {resolved: false, why: the drive is dead}

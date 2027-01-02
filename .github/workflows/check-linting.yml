@@ -118,7 +118,7 @@ jobs:
       - name: Check that a change has a new version
         run: |
           if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- cluster/handrail \
-            ':!cluster/handrail/test' ':!cluster/handrail/bin/test' ':!cluster/handrail/README.md' ':!cluster/handrail/HandrailShowcase.*'; then
+            ':!cluster/handrail/sim' ':!cluster/handrail/test' ':!cluster/handrail/bin/test' ':!cluster/handrail/README.md' ':!cluster/handrail/HandrailShowcase.*' ':!cluster/handrail/Dockerfile.dockerignore'; then
             exit 0
           fi
           chart=cluster/helm/handrail/Chart.yaml

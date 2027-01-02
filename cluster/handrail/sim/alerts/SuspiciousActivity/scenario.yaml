@@ -1,0 +1,21 @@
+alert: SuspiciousActivity
+family: suspicious_activity
+variants:
+  shell_in_container:
+    summary: Somebody opened a shell in a container on worker3
+    faults:
+      - falco_saw: {node: worker3, rule: Terminal shell in container, priority: 4, since: 2m, says: ["Warning Terminal shell in container | user=root container=portainer command=sh -i pod=portainer-7d namespace=portainer"]}
+    expect:
+      labels: {rule_name: Terminal shell in container, instance: worker3, severity: warning}
+      checks: {events: {says: /command=sh -i/}, logins: {says: /Accepted publickey/}, deployed: {says: /0/}}
+      finding: /Verify the process, container and rule/
+      # The alert does not say in which namespace, so there is nothing to stop
+      remedy: none
+  critical:
+    summary: A program wrote to a folder of binaries. Priority 2 is critical
+    faults:
+      - falco_saw: {node: worker1, rule: Drop and execute new binary in container, priority: 2, since: 2m}
+    expect:
+      labels: {instance: worker1, severity: critical}
+      checks: {events: {says: /Drop and execute/}}
+      remedy: none

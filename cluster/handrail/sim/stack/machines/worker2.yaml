@@ -1,0 +1,18 @@
+services:
+  machine-worker2:
+    image: handrail-sim-machine
+    build:
+      context: ../../../../..
+      dockerfile: cluster/handrail/sim/machine/Dockerfile
+      args:
+        DEBIAN_IMAGE: ${DEBIAN_IMAGE:-public.ecr.aws/docker/library/debian:trixie}
+    environment: {SIM_MACHINE: worker2}
+    hostname: worker2
+    init: true
+    depends_on:
+      world: {condition: service_healthy}
+    volumes:
+      - shared:/shared:ro
+    networks:
+      sim: {ipv4_address: "${SIM_NET:-10.77.0}.12"}
+    mem_limit: 64m

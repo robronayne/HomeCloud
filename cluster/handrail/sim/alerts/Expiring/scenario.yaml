@@ -1,0 +1,123 @@
+alert: Expiring
+family: key_rotation
+variants:
+  vpn_cluster:
+    summary: The ProtonVPN key of the cluster ends in 9 days
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: vpn, name: protonvpn, days: 9}
+    expect:
+      labels: {name: protonvpn, namespace: vpn, severity: warning}
+      checks: {expires: bad, works: ok, known: ok, vault: ok}
+      likely: expires
+      finding: /rotation is due for protonvpn/
+      map:
+        - {name: Vault sync, state: ok}
+        - {name: Rotation reminder, state: bad, status: Due}
+      remedy: {check: expires, action: replace_vpn_key, with: {item: protonvpn-wireguard-cluster}}
+    fix:
+      input: {key: c2ltdWxhdGVkLWtleS1vbmx5LW5vdC1hLXJlYWwtMSE=}
+      command: /kubectl annotate externalsecret protonvpn -n vpn/
+      arrives: ['/vault_write.*protonvpn-wireguard-cluster/', /credential_verified/]
+      vault: {protonvpn-wireguard-cluster: key}
+      says: /VPN verification passed/
+    after: {resolved: true}
+  vpn_cluster_manual:
+    summary: The same, with no vault writer, as in the cluster now
+    faults:
+      - credential_expires: {namespace: vpn, name: protonvpn, days: 9}
+    expect:
+      labels: {name: protonvpn}
+      checks: {expires: bad, works: ok, known: ok, vault: ok}
+      likely: expires
+      manual: true
+      remedy: none
+  vpn_rejected:
+    summary: The new ProtonVPN key is pasted, and does not connect
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: vpn, name: protonvpn, days: 9}
+      - next_key_fails: {namespace: vpn, name: protonvpn}
+    also: [CredentialNotWorking]
+    expect:
+      labels: {name: protonvpn}
+      checks: {expires: bad, known: ok}
+      remedy: {check: expires, action: replace_vpn_key, with: {item: protonvpn-wireguard-cluster}}
+    fix:
+      input: {key: c2ltdWxhdGVkLWtleS1vbmx5LW5vdC1hLXJlYWwtMiE=}
+      ends: failed
+      says: /VPN verification failed/
+  grafana_password:
+    summary: The password of Grafana is a year old
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: monitoring, name: grafana-admin, days: 6}
+    expect:
+      labels: {name: grafana-admin}
+      checks: {expires: bad, known: ok, vault: ok}
+      likely: expires
+      remedy: {check: expires, action: new_password, with: {item: grafana-login}}
+    fix:
+      command: /kubectl annotate externalsecret grafana-admin -n monitoring/
+      arrives: '/vault_write.*grafana-login/'
+    after: {resolved: true}
+  tailscale_key:
+    summary: The auth key of Tailscale ends in 5 days
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: networking, name: tailscale-auth, days: 5}
+    expect:
+      labels: {name: tailscale-auth}
+      checks: {expires: bad, known: ok, vault: ok}
+      likely: expires
+      remedy: {check: expires, action: new_tailscale_key, with: {item: tailscale-auth-key}}
+    fix:
+      command: /kubectl annotate externalsecret tailscale-auth -n networking/
+      arrives: ['/"POST".*tailnet.-.keys/', '/vault_write.*tailscale-auth-key/']
+    after: {resolved: true}
+  vpn_vm:
+    summary: The ProtonVPN key of the VM ends in 9 days
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: vpn, name: protonvpn-vm, days: 9}
+    expect:
+      labels: {name: protonvpn-vm}
+      checks: {expires: bad, known: ok, vault: ok, address: {says: /downloads 185/}}
+      likely: expires
+      remedy: {check: expires, action: replace_vpn_key, with: {item: protonvpn-wireguard-vm}}
+    fix:
+      input: {key: c2ltdWxhdGVkLWtleS1vbmx5LW5vdC1hLXJlYWwtMyE=}
+      command: /ssh vm set-vpn-key/
+      arrives: ['/vault_write.*protonvpn-wireguard-vm/', /docker compose up|compose.*up -d/]
+      vault: {protonvpn-wireguard-vm: key}
+      says: /different public IP addresses/
+    after: {resolved: true}
+  vault_unreachable:
+    summary: A key ends soon, and the cluster cannot read Vaultwarden
+    vault_writer: true
+    faults:
+      - credential_expires: {namespace: vpn, name: protonvpn, days: 9}
+      - deployment_crashing: {namespace: vault, name: cluster-secrets, since: 1h}
+    expect:
+      labels: {name: protonvpn}
+      checks: {vault: bad, expires: bad}
+      likely: vault
+      finding: /cluster-secrets deployment is unavailable/
+      remedy: {check: vault, action: restart_service, with: {service: vault/cluster-secrets}}
+    fix: {command: /kubectl rollout restart deployment.cluster-secrets -n vault/}
+    after:
+      resolved: false
+      why: the key still has to be replaced, and the next button does that
+      checks: {vault: ok}
+      next: replace_vpn_key
+  chore:
+    summary: The restore drill is due, which only a person can do
+    faults:
+      - credential_expires: {namespace: monitoring, name: restore-drill, days: 9}
+    expect:
+      labels: {name: restore-drill, severity: warning}
+      checks: {expires: bad, known: ok, vault: ok}
+      likely: expires
+      finding: /This chore is due/
+      guide: /backups.restore-drill.md/
+      remedy: none

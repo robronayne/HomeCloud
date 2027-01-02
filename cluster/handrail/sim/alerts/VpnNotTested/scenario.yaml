@@ -1,0 +1,21 @@
+alert: VpnNotTested
+family: vpn_leak
+title: "VPN test overdue in {namespace}"
+variants:
+  no_answer:
+    summary: The tests of apps have given no answer for 30 hours
+    faults:
+      - vpn_not_tested: {namespace: apps, ago: 30h}
+    expect:
+      labels: {namespace: apps, severity: warning}
+      checks: {leak: {state: waiting, says: /No clear answer/}, locked: ok, vpn: ok}
+      likely: leak
+      finding: /No conclusive leak test/
+      rule_metrics_elsewhere: it asks the VpnEgress itself, which the metrics are made from
+      nothing: ['service=~?"vpn-test']
+      remedy: {check: leak, action: test_lockdown, with: {namespace: apps}}
+    fix:
+      command: /kubectl patch vpnegress vpn -n apps/
+      arrives: '/lockdown_tested.*Safe/'
+      says: /No test pod bypassed the VPN/
+    after: {resolved: true}

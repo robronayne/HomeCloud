@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA test page</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M6 1h4v1H9v4l5 8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1l5-8V2H6z' fill='%23257de0'/></svg>">
+<style>
+:root { color-scheme: light dark;
+  --page: light-dark(#f9f9f9, #0b0b0b); --card: light-dark(#fff, #191919); --ink: light-dark(#191919, #efefef); --soft: light-dark(#666, #9c9c9c);
+  --line: light-dark(#e7e7e7, #303030); --edge: light-dark(#c2c2c2, #474747); --blue: light-dark(#257de0, #338ced); --wash: light-dark(#eef5fd, #16263a);
+  --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d; --goodtext: light-dark(#006c10, #53c556); --badtext: light-dark(#b52526, #ff8585) }
+* { box-sizing: border-box }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto auto 1fr / 300px minmax(380px, 1fr) minmax(280px, 380px); font: 14px/1.5 system-ui, sans-serif; background: var(--page); color: var(--ink) }
+header, #notice { grid-column: 1 / -1 }
+header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line) }
+h1 { font-size: 15px; margin: 0 } h2 { font-size: 20px; line-height: 1.3; margin: 0 } h3 { font-size: 13px; margin: 0 0 8px; color: var(--soft); font-weight: 600 }
+p { margin: 0; max-width: 68ch } .soft { color: var(--soft) } .grow { flex: 1 } .small { font-size: 12.5px }
+button, .button { font: inherit; font-weight: 550; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: 7px; padding: 6px 13px; cursor: pointer; text-decoration: none; display: inline-block }
+button:hover:not(:disabled), .button:hover { border-color: var(--soft) } button:disabled { opacity: .45; cursor: default }
+.main { background: var(--blue); border-color: var(--blue); color: #fff } :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+#notice { padding: 9px 16px; background: var(--wash); border-bottom: 1px solid var(--line) } #notice:empty { display: none }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 14px } .chip { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--edge); flex: none } .dot.good { background: var(--good) } .dot.warn { background: var(--warn); border-radius: 2px } .dot.bad { background: var(--bad); border-radius: 0; transform: rotate(45deg) }
+nav, main, aside { overflow-y: auto; min-height: 0 } nav { border-right: 1px solid var(--line); padding: 10px 8px 24px } aside { border-left: 1px solid var(--line); padding: 16px }
+nav h3 { margin: 14px 8px 4px } nav button { width: 100%; text-align: left; border: 0; background: none; font-weight: 400; padding: 6px 8px; display: flex; gap: 8px; align-items: baseline }
+nav button:hover { background: var(--line) } nav button[aria-current=true] { background: var(--wash); font-weight: 600 } nav .dot { visibility: hidden; align-self: center } nav .dot.warn, nav .dot.bad, nav .dot.good { visibility: visible } nav button.off { color: var(--soft) }
+nav details { margin: 16px 8px 0 } nav dt { font-weight: 550; margin-top: 8px } nav dd { margin: 0; color: var(--soft) }
+main { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px } .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.tag { font-size: 12px; border: 1px solid var(--edge); border-radius: 5px; padding: 1px 7px } .two { display: grid; gap: 14px } .two h3 { margin-bottom: 2px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px }
+ol.steps { list-style: none; margin: 0; padding: 0 } .steps li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; padding: 5px 0; color: var(--soft) } .steps li.done { color: var(--ink) } .steps li.now { color: var(--ink); font-weight: 600 }
+.mark { width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--edge); border-radius: 50%; display: grid; place-items: center; font-size: 10px; line-height: 1 } .done .mark { background: var(--good); border-color: var(--good); color: #0b0b0b } .now .mark { border-color: var(--blue); border-right-color: transparent; animation: turn 1.2s linear infinite } .time { font-variant-numeric: tabular-nums; font-weight: 400; color: var(--soft) }
+@keyframes turn { to { transform: rotate(1turn) } } @media (prefers-reduced-motion: reduce) { .now .mark { animation: none } }
+#chart { position: relative; height: 150px } #chart svg { width: 100%; height: 100%; display: block; overflow: visible } #tip { position: absolute; top: -4px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 8px; pointer-events: none; white-space: nowrap; font-size: 12.5px } #chart text { fill: var(--soft); font-size: 11px }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 10px } .facts b { font-weight: 600 }
+pre { margin: 4px 0 12px; padding: 8px 10px; background: var(--page); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; max-height: 220px; overflow-y: auto } summary { cursor: pointer }
+#feed { list-style: none; margin: 0; padding: 0 } #feed li { display: grid; grid-template-columns: 9px 1fr auto; gap: 9px; padding: 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere } #feed .dot { margin-top: 6px } #feed .who { color: var(--soft); font-size: 12px; display: block }
+.error { color: var(--badtext) } label.chip { cursor: pointer }
+@media (max-width: 1050px) { body { height: auto; grid-template: auto auto auto auto / 260px 1fr } aside { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line) } nav { max-height: 100vh } }
+@media (max-width: 640px) { body { display: block } nav { max-height: 40vh; border-bottom: 1px solid var(--line) } }
+</style>
+</head>
+<body>
+<header>
+  <h1>QA test page</h1><div class="chips" id="machines"></div><span class="grow"></span>
+  <span class="small" id="speed"></span><button id="fast"></button>
+  <span class="small soft">Password: <button id="password" title="Copy it" style="padding:1px 8px;font-weight:400">only-for-the-simulation</button></span>
+  <a class="button main" id="handrail" target="handrail">Open Handrail</a>
+</header>
+<div id="notice" role="status"></div>
+<nav id="list" aria-label="Scenarios"></nav>
+<main id="main"></main>
+<aside><h3>What happens now</h3>
+  <div class="row small" style="margin-bottom:8px" id="filters"></div>
+  <ul id="feed"></ul></aside>
+<script>
+const $ = id => document.getElementById(id)
+// Everything from the cluster goes in as text, and never as HTML
+function el(tag, props = {}, ...inside) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v) } e.append(...inside.filter(x => x !== null && x !== undefined && x !== false)); return e }
+const svg = (tag, props, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in props) e.setAttribute(k, props[k]); if (text) e.textContent = text; return e }
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+const long = s => s < 60 ? `${Math.max(0, Math.round(s))} s` : `${Math.floor(s / 60)} min${Math.round(s % 60) ? ` ${Math.round(s % 60)} s` : ""}`
+const KINDS = { you: "You", alert: "Alerts", handrail: "Handrail", cluster: "Cluster" }, kindOf = k => KINDS[k] ? k : "cluster"
+const hidden = new Set()
+let all, state, chosen = location.hash.slice(1), said = "", drawn = {}
+
+async function post(path) {
+  said = ""
+  const answer = await fetch("/api/" + path, { method: "POST", headers: { "X-QA-Lab": "yes" } }).then(a => a.json()).catch(() => ({ error: "The test page does not run any more. Start it again: bin/qa lab" }))
+  said = answer.error || ""
+  await refresh()
+}
+function choose(id) { chosen = id; history.replaceState(null, "", "#" + id); said = ""; drawn = {}; $("main").scrollTop = 0; refresh() }
+const runOf = id => { const r = state.runs[id]; return r && r.state !== "over" ? r : null }
+// Redraws only what changed, so that a click, a selection and an open list survive
+function put(key, target, data, make) { const now = JSON.stringify(data); if (drawn[key] === now) return; drawn[key] = now; target.replaceChildren(...[make()].flat().filter(Boolean)) }
+
+function list() {
+  put("list", $("list"), [chosen, state.runs && Object.values(state.runs).map(r => [r.id, r.state, !!r.marks.arrived, !!r.marks.cleared]), Object.keys(state.things.node || {})], () => {
+    const out = []; let group
+    for (const s of all.scenarios) {
+      if (s.group !== group) out.push(el("h3", {}, group = s.group))
+      const r = runOf(s.id), missing = s.needs && !(state.things.node || {})[s.needs]
+      const look = !r ? "" : r.state === "failed" ? "bad" : r.marks.cleared ? "good" : r.marks.arrived ? "bad" : "warn"
+      out.push(el("button", { onclick: () => choose(s.id), className: missing ? "off" : "", "aria-current": s.id === chosen }, el("span", { className: "dot " + look }), el("span", {}, s.title, el("span", { className: "small soft", style: "display:block;font-weight:400" }, s.alert + (r ? " · active" : missing ? " · needs " + s.needs : s.made_up ? " · made-up reading" : "")))))
+    }
+    out.push(el("details", { className: "small" }, el("summary", {}, "Alerts without a scenario"), el("dl", {}, ...all.not_here.flatMap(([n, w]) => [el("dt", {}, n), el("dd", {}, w)]))))
+    return out
+  })
+}
+
+function steps(s, r) {
+  const m = r ? r.marks : {}, rule = state.rules[s.alert], out = []
+  const add = (text, at, extra) => out.push({ text, at, extra })
+  add(s.made_up ? "The made-up reading is written" : "It breaks", m.broken)
+  add("Prometheus notices it", m.pending)
+  add(`The alert fires${rule && rule.hold ? `, after ${long(rule.hold)} without a change` : ""}`, m.firing)
+  add("Handrail shows it", m.arrived, r && r.fingerprint ? el("a", { href: `${all.handrail}/alerts/${r.fingerprint}`, target: "handrail" }, "Open this incident") : null)
+  add("You press a button in Handrail", m.pressed)
+  if (s.fix) add(`By hand: ${s.fix.charAt(0).toLowerCase() + s.fix.slice(1)}`, m.fixed)
+  add("The alert is over", m.cleared)
+  // The last three can come in any order, and not all of them are needed
+  const auto = out.slice(0, 4).findIndex(x => !x.at)
+  return el("ol", { className: "steps" }, ...out.map((x, i) => el("li", { className: x.at ? "done" : r && r.state !== "failed" && i === auto ? "now" : "" }, el("span", { className: "mark" }, x.at ? "✓" : ""), el("span", {}, x.text, x.extra ? " · " : "", x.extra), el("span", { className: "time" }, x.at ? `${clock(x.at)}` : ""))))
+}
+
+function chart(target, s, points, r) {
+  target.replaceChildren()
+  if (points.length < 2) return target.append(el("p", { className: "soft" }, "Nothing was measured in the last 30 minutes"))
+  const W = target.clientWidth, H = 150, L = 44, B = 20, unit = s.line[1]
+  const end = state.now, from = end - 1800, values = points.map(p => p[1])
+  let low = Math.min(0, ...values), high = Math.max(...values, low + 1); if (unit) high += (high - low) * .1
+  const x = t => L + (t - from) / 1800 * (W - L - 8), y = v => 8 + (high - v) / (high - low) * (H - B - 12)
+  const show = v => (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : v.toFixed(1)) + unit
+  const g = svg("svg", { role: "img", "aria-label": `${s.line[0]}, last 30 minutes. Now ${show(values.at(-1))}` })
+  for (const v of unit ? [low, (low + high) / 2, high] : [0, 1]) g.append(svg("line", { x1: L, x2: W - 8, y1: y(v), y2: y(v), stroke: "var(--line)" }), svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, show(v).replace(unit, "")))
+  for (const ago of [30, 20, 10, 0]) g.append(svg("text", { x: x(end - ago * 60), y: H - 4, "text-anchor": ago ? "middle" : "end" }, ago ? `-${ago} min` : "now"))
+  if (r) for (const [k, text, row] of [["broken", "broken", 26], ["pressed", "button", 40], ["fixed", "by hand", 54]]) if (r.marks[k] > from) g.append(svg("line", { x1: x(r.marks[k]), x2: x(r.marks[k]), y1: 8, y2: H - B, stroke: "var(--soft)", "stroke-dasharray": "3 3" }), svg("text", { x: x(r.marks[k]) - 4, y: row, "text-anchor": "end" }, text))
+  let d = "", before = 0
+  for (const [t, v] of points) { if (t < from) continue; d += !d || t - before > 45 ? `M${x(t)} ${y(v)}` : unit ? `L${x(t)} ${y(v)}` : `H${x(t)}V${y(v)}`; before = t }
+  const hair = svg("line", { y1: 8, y2: H - B, stroke: "var(--edge)", visibility: "hidden" }), dot = svg("circle", { r: 4, fill: "var(--blue)", stroke: "var(--card)", "stroke-width": 2, visibility: "hidden" })
+  g.append(svg("path", { d, fill: "none", stroke: "var(--blue)", "stroke-width": 2, "stroke-linejoin": "round" }), hair, dot)
+  const tip = el("div", { id: "tip", hidden: true }); target.append(g, tip)
+  target.onpointermove = e => { const at = e.clientX - target.getBoundingClientRect().left, p = points.reduce((a, b) => Math.abs(x(b[0]) - at) < Math.abs(x(a[0]) - at) ? b : a), px = x(p[0]); for (const o of [hair, dot]) o.setAttribute("visibility", "visible"); hair.setAttribute("x1", px); hair.setAttribute("x2", px); dot.setAttribute("cx", px); dot.setAttribute("cy", y(p[1])); tip.hidden = false; tip.replaceChildren(el("b", {}, show(p[1])), " " + clock(p[0])); tip.style.left = Math.min(px + 8, W - tip.offsetWidth - 4) + "px" }
+  target.onpointerleave = () => { tip.hidden = true; for (const o of [hair, dot]) o.setAttribute("visibility", "hidden") }
+}
+
+function main() {
+  const s = all.scenarios.find(x => x.id === chosen)
+  const r = runOf(s.id), missing = s.needs && !(state.things.node || {})[s.needs]
+  if (drawn.id !== s.id) {
+    drawn = { ...drawn, id: s.id, top: 0, buttons: 0, steps: 0, chart: 0, facts: 0, log: 0 }
+    $("main").replaceChildren(el("div", { id: "top" }), el("div", { id: "buttons" }), el("section", { className: "card", id: "steps" }), el("section", { className: "card" }, el("h3", {}, s.line[0]), el("div", { id: "chart" }), el("div", { id: "facts", className: "facts" })),
+      el("details", {}, el("summary", {}, "The commands behind this"), el("div", { id: "log" })))
+  }
+  put("top", $("top"), [s.id], () => el("div", { className: "two" }, el("div", {}, el("h2", {}, s.title), el("div", { className: "row", style: "margin-top:6px" }, el("span", { className: "tag" }, s.alert), s.made_up && el("span", { className: "tag" }, "Made-up reading: nothing really breaks"))),
+    el("div", {}, el("h3", {}, "What it does"), el("p", {}, s.what)), el("div", {}, el("h3", {}, "What to look for in Handrail"), el("p", {}, s.expect))))
+  const others = Object.values(state.runs).filter(x => x.state !== "over" && x.id !== s.id).map(x => all.scenarios.find(y => y.id === x.id).title)
+  put("buttons", $("buttons"), [r && [r.state, r.problem], state.job, said, missing, others, state.connected], () => {
+    const busy = !!state.job, mine = busy && state.job.id === s.id, out = []
+    if (!r) out.push(el("button", { className: "main", disabled: busy || missing || !state.connected, onclick: () => (!others.length || confirm(`Still broken: ${others.join(", ")}.\n\nBreaking more at once makes it harder to see what causes what. Go on?`)) && post("start/" + s.id) }, "Break it"))
+    else {
+      if (s.fix) out.push(el("button", { disabled: busy, onclick: () => post("fix/" + s.id) }, s.fix))
+      out.push(el("button", { disabled: busy, onclick: () => post("undo/" + s.id) }, "Put everything back"))
+    }
+    const text = said || (mine ? { start: "Breaking it …", fix: "Working on it …", undo: "Putting everything back …" }[state.job.what] : busy ? "Something else is running" : missing ? `There is no ${s.needs}. Set QA up with QA_WORKERS=2 or 3, which needs more memory` : r && r.problem ? `That did not work. ${r.problem}` : r && r.state === "unsure" ? "This page stopped in the middle. Put everything back to be sure" : r && r.marks.cleared ? "The alert is over. Put everything back before the next one" : "")
+    return el("div", { className: "two" }, el("div", { className: "row" }, ...out, mine && el("span", { className: "soft" }, text)), text && !mine && el("p", { className: said || (r && r.problem) ? "error" : "soft" }, text))
+  })
+  put("steps", $("steps"), [r && r.marks, r && r.fingerprint, r && r.state, state.rules[s.alert]], () => [el("h3", {}, "How far it is"), steps(s, r)])
+  const points = state.lines[s.id] || [], size = $("chart").clientWidth
+  if (!$("chart").matches(":hover")) { const key = JSON.stringify([points.at(-1), r && r.marks, size, points.length]); if (drawn.chart !== key) { drawn.chart = key; chart($("chart"), s, points, r) } }
+  put("facts", $("facts"), state.facts[s.id] || [], () => (state.facts[s.id] || []).map(([k, v]) => el("span", {}, el("span", { className: "soft" }, k + " "), el("b", {}, v))))
+  const log = (state.runs[s.id] || {}).log || []
+  put("log", $("log"), log, () => log.length ? log.map(l => [el("div", { className: "small soft" }, `${clock(l.at)} · ${l.where}${l.ok ? "" : " · failed"}`), el("pre", {}, `$ ${l.command}\n${l.output}`)]).flat()
+    : Object.entries(s.commands).filter(([k]) => k !== "fix" || s.fix).map(([k, c]) => [el("div", { className: "small soft" }, { start: "Break it", fix: s.fix, undo: "Put everything back" }[k]), el("pre", {}, c.map(([w, t]) => `${w}: ${t}`).join("\n") || "Nothing")]).flat())
+}
+
+function around() {
+  const nodes = state.things.node || {}
+  put("machines", $("machines"), [state.machines, nodes, state.alerts.length], () => [...Object.entries(state.machines).map(([n, m]) => {
+    const k = nodes[n], [look, text] = m.plug !== "on" ? ["bad", "off"] : k && !k.ready ? ["bad", "Kubernetes down"] : k && k.paused ? ["warn", "paused"] : ["good", "on"]
+    return el("span", { className: "chip" }, el("span", { className: "dot " + look }), n, el("span", { className: "soft" }, text)) }),
+    el("span", { className: "chip" }, el("b", {}, String(state.alerts.length)), state.alerts.length === 1 ? "alert" : "alerts")])
+  const fast = (state.rules.PiOutOfService || {}).hold <= 60, known = !!state.rules.PiOutOfService
+  $("speed").textContent = known ? (fast ? "Alerts fire after about a minute" : "Alerts fire at their real times, up to a day") : ""
+  $("fast").hidden = !known; $("fast").disabled = !!state.job; $("fast").textContent = fast ? "Use the real times" : "Make them fast"; $("fast").onclick = () => post(fast ? "fast/off" : "fast/on")
+  const notes = []
+  if (!state.connected) notes.push("The simulation does not answer. Is it running? Try: bin/qa up")
+  else if (state.problem) notes.push(state.problem + ". What you see below can be old")
+  else if (Object.keys(state.things.deployment || {}).length && !state.things.deployment["monitoring/handrail"]) notes.push("Handrail is not installed in this simulation. Run: bin/qa handrail")
+  if (state.job && !state.job.id) notes.push("Prometheus restarts with other times. This takes a few minutes")
+  put("notice", $("notice"), notes, () => notes.map(n => el("div", {}, n)))
+}
+
+function feed() {
+  const rows = state.feed.filter(e => !hidden.has(kindOf(e.kind))).reverse().slice(0, 120)
+  put("feed", $("feed"), rows, () => rows.length ? rows.map(e => el("li", {}, el("span", { className: "dot " + e.tone }), el("span", {}, e.text, el("span", { className: "who" }, KINDS[kindOf(e.kind)])), el("span", { className: "time small" }, clock(e.at)))) : el("li", {}, el("span"), el("span", { className: "soft" }, "Nothing yet. Choose a scenario and break something")))
+  put("filters", $("filters"), [...hidden], () => Object.entries(KINDS).map(([k, t]) => el("label", { className: "chip" }, el("input", { type: "checkbox", checked: !hidden.has(k), onchange: e => { e.target.checked ? hidden.delete(k) : hidden.add(k); feed() } }), t)))
+}
+
+async function refresh() {
+  try { state = await fetch("/api/state?shown=" + encodeURIComponent(chosen)).then(a => a.json()) }
+  catch { $("notice").textContent = "The test page does not run any more. Start it again: bin/qa lab"; drawn.notice = ""; return }
+  around(); list(); main(); feed()
+}
+$("password").onclick = async e => { await navigator.clipboard.writeText("only-for-the-simulation"); e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "only-for-the-simulation", 1200) }
+addEventListener("resize", () => { drawn.chart = ""; state && main() })
+;(async () => {
+  all = await fetch("/api/scenarios").then(a => a.json())
+  if (!all.scenarios.some(s => s.id === chosen)) chosen = all.scenarios[0].id
+  $("handrail").href = all.handrail
+  await refresh()
+  document.querySelector("nav [aria-current=true]")?.scrollIntoView({ block: "nearest" })
+  for (;;) { await new Promise(r => setTimeout(r, document.hidden ? 5000 : 1500)); await refresh() }
+})()
+</script>
+</body>
+</html>

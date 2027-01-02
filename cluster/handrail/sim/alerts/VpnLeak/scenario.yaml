@@ -1,0 +1,61 @@
+alert: VpnLeak
+family: vpn_leak
+title: "VPN egress failure in {namespace}"
+variants:
+  leak:
+    summary: Pods of Portainer reach the internet with the home address
+    faults:
+      - vpn_leak: {namespace: portainer, pods: 2, since: 30m}
+    expect:
+      labels: {namespace: portainer, severity: critical}
+      checks: {leak: {state: bad, says: /2 test pods bypassed the VPN/}, locked: ok, vpn: ok, cilium: ok, others: ok, running: {says: /1/}}
+      likely: leak
+      finding: /through the home IP address/
+      map:
+        - {name: Leak test, state: bad, status: Leak}
+      rule_metrics_elsewhere: it asks the VpnEgress itself, which the metrics are made from
+      remedy: {check: leak, action: stop_namespace, with: {namespace: portainer}}
+    fix:
+      command: /kubectl scale deployment portainer -n portainer --replicas=0/
+      arrives: /deployment_stopped/
+    after:
+      resolved: false
+      why: the next test shows whether it is over, and the next button starts one
+      next: test_lockdown
+  lockdown_missing:
+    summary: The network policy of apps is gone
+    faults:
+      - lockdown_missing: {namespace: apps, since: 20m}
+    expect:
+      labels: {namespace: apps}
+      checks: {leak: ok, locked: {state: bad, says: /policy is not there/}, vpn: ok}
+      likely: locked
+      finding: /does not report an active lockdown/
+      rule_metrics_elsewhere: it asks the VpnEgress itself, which the metrics are made from
+      nothing: ['service=~?"vpn-test']
+      remedy: {check: locked, action: stop_namespace, with: {namespace: apps}}
+    fix:
+      command: [/kubectl scale deployment filebrowser -n apps --replicas=0/, /kubectl scale deployment syncthing -n apps --replicas=0/]
+  vpn_stopped:
+    summary: Pods get out, and the VPN crashes too
+    faults:
+      - vpn_leak: {namespace: portainer, pods: 6, since: 30m}
+      - deployment_crashing: {namespace: vpn, name: gluetun, since: 35m}
+    expect:
+      labels: {namespace: portainer}
+      checks: {leak: bad, vpn: bad}
+      likely: leak
+      map:
+        - {name: Gluetun, state: bad, status: Down}
+      rule_metrics_elsewhere: it asks the VpnEgress itself, which the metrics are made from
+      remedy:
+        - {check: leak, action: stop_namespace, with: {namespace: portainer}}
+        - {check: vpn, action: restart_service, with: {service: vpn/gluetun}}
+    fix:
+      action: restart_service
+      command: /kubectl rollout restart deployment.gluetun -n vpn/
+    after:
+      resolved: false
+      why: the pods still get out
+      checks: {vpn: ok, leak: bad}
+      next: stop_namespace

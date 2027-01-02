@@ -1,0 +1,18 @@
+alert: VolumeStopped
+family: volume_full
+title: "Volume limit reached for {claim}"
+variants:
+  over_hard_limit:
+    summary: File Browser filled its volume, and the operator stopped it
+    faults:
+      - volume_stopped: {namespace: apps, claim: filebrowser, since: 1h}
+    expect:
+      labels: {claim: filebrowser, namespace: apps, severity: critical}
+      checks: {budget: bad, running: bad}
+      likely: running
+      finding: /stopped the workload for filebrowser/
+      nothing: ['service=~?"filebrowser']
+      remedy: none
+    after:
+      by_hand: [{raise_limit: {namespace: apps, claim: filebrowser}}]
+      resolved: true

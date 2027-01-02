@@ -1,0 +1,5 @@
+*
+!cluster/handrail/sim/machine
+!cluster/ansible/roles/handrail
+!vm/ansible/roles/handrail
+!vm/ansible/group_vars/all.yaml

@@ -1,0 +1,29 @@
+alert: DiskErrors
+family: disk_failing
+title: "Disk errors on {node}"
+variants:
+  filesystem_errors:
+    summary: Linux counted errors in the file system of worker1
+    faults:
+      - filesystem_errors: {machine: worker1, count: 3, since: 2h}
+    expect:
+      labels: {node: worker1, mount: /, severity: warning}
+      checks: {writes: ok, writable: ok, log: {state: bad, says: /counted 3 errors/}}
+      rule_metrics: [homecloud_disk_filesystem_errors]
+      finding: /disk errors|filesystem errors/
+      remedy: {check: log, action: rescue_data, with: {node: worker1}}
+    fix: {command: /rescue-send \| ssh master rescue-receive worker1/}
+    after: {resolved: false, why: the count stays until the card is replaced}
+  bad_sectors:
+    summary: The SSD of the master replaced 8 of its sectors. No log line says so
+    faults:
+      - bad_sectors: {machine: master, count: 8, since: 2d}
+    expect:
+      labels: {node: master, disk: sda}
+      checks: {writes: ok, healthy: ok, errors: bad}
+      rule_metrics: [homecloud_disk_smart_bad_sectors]
+      likely: errors
+      finding: /read errors or bad sectors/
+      remedy: {check: errors, action: check_disk, with: {machine: master, kind: write}}
+    fix: {command: /ssh master disk-check write/}
+    after: {resolved: false, why: the count stays until the drive is replaced}

@@ -1,0 +1,21 @@
+alert: HeartbeatNotReceived
+family: heartbeat_lost
+title: "Cluster heartbeat overdue"
+variants:
+  vm_not_listening:
+    summary: What listens on the VM is not running
+    faults:
+      - heartbeat_not_heard: {since: 2h}
+    expect:
+      labels: {severity: warning}
+      checks: {"on": ok, last: bad, tailnet: ok, sender: {says: /connection refused/}, receiver: {says: /KILL/}}
+      likely: last
+      finding: /Check the heartbeat receiver/
+      map:
+        - {name: WSL 2 VM, state: ok}
+        - {name: Heartbeat, state: bad}
+      remedy: {check: last, action: update_vm}
+    fix:
+      command: /ssh vm update/
+      arrives: /homecloud-update/
+    after: {resolved: true}

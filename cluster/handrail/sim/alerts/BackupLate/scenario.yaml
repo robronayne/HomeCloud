@@ -1,0 +1,32 @@
+alert: BackupLate
+family: backup_failed
+variants:
+  vm_off:
+    summary: The PC has been off for three days
+    faults:
+      - machine_off: {machine: vm, since: 3d}
+    expect:
+      labels: {service: Actual, severity: warning}
+      checks: {vm: bad, log: unknown}
+      likely: vm
+      finding: /cannot scrape the VM/
+      silent: [worked]
+      nothing: [homecloud_backup]
+      remedy: none
+    after:
+      by_hand: [{plug_in: {machine: vm}}]
+      resolved: false
+      why: it lasts until the next backup, and the next button starts one
+      checks: {vm: ok}
+      next: back_up_machine
+  pi_timer:
+    summary: The timer for the SSD backup does not run any more
+    faults:
+      - backup_old: {machine: master, title: SSD apps backup, ago: 3d}
+    expect:
+      labels: {service: SSD}
+      checks: {recent: bad, log: info}
+      likely: recent
+      remedy: {check: recent, action: back_up_machine, with: {job: master/ssd}}
+    fix: {command: /ssh master backup ssd/}
+    after: {resolved: true}

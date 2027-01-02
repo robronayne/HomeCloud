@@ -1,0 +1,46 @@
+alert: PiHot
+family: pi_hot
+title: "High temperature on {node}"
+variants:
+  busy:
+    summary: All processors of worker2 work
+    faults:
+      - hot: {machine: worker2, celsius: 81, busy: true, since: 15m}
+    expect:
+      labels: {node: worker2, severity: critical}
+      checks: {cool: bad, others: ok, fan: ok, busy: bad}
+      likely: busy
+      finding: /averaged at least three cores/
+      map:
+        - {name: CPU load, state: bad, status: High}
+        - {name: Temperature, state: bad, status: Hot}
+      remedy: {check: busy, action: cordon, with: {node: worker2}}
+    fix:
+      command: /kubectl cordon worker2/
+      arrives: /"PATCH".*nodes.worker2/
+    after: {resolved: false, why: what runs there goes on. It only gets nothing new}
+  room_hot:
+    summary: It is warm around all of them
+    faults:
+      - hot: {machine: worker2, celsius: 79, since: 30m}
+      - hot: {machine: worker1, celsius: 72, since: 30m}
+      - hot: {machine: worker3, celsius: 73, since: 30m}
+    expect:
+      labels: {node: worker2}
+      checks: {cool: bad, others: bad, busy: ok}
+      likely: others
+      finding: /Multiple hosts report elevated temperatures/
+      remedy: none
+    after:
+      by_hand: [{hot: {machine: worker2, celsius: 55}}]
+      resolved: true
+  no_airflow:
+    summary: Something blocks the air of worker2
+    faults:
+      - hot: {machine: worker2, celsius: 80, since: 30m}
+    expect:
+      labels: {node: worker2}
+      checks: {cool: bad, others: ok, busy: ok}
+      likely: cool
+      finding: /Check fan operation and airflow on worker2/
+      remedy: none

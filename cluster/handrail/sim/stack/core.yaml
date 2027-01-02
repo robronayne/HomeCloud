@@ -1,0 +1,165 @@
+# What every simulated alert needs. Included by alerts/<Alert>/compose.yaml, with the folder of the alert as
+# the project directory, so ../.. is cluster/handrail/sim and ../../../../.. the repository. See ../README.md
+services:
+  # The simulated HomeCloud, and the way in and out of Handrail
+  world:
+    image: handrail-sim-world
+    build:
+      context: ../..
+      dockerfile: world/Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-mirror.gcr.io/library/python:3.13-slim}
+    init: true
+    environment:
+      SIM_NET: ${SIM_NET:-10.77.0}
+      SIM_VARIANT: ${SIM_VARIANT:-default}
+      SIM_PASSWORD: ${SIM_PASSWORD:-only-for-the-simulation}
+      SIM_DB_PASSWORD: ${SIM_DB_PASSWORD:-only-for-the-simulation}
+      HANDRAIL_WEBHOOK_TOKEN: ${SIM_WEBHOOK_TOKEN:-only-for-the-simulation-webhook}
+      TAILSCALE_CLIENT_ID: sim-client
+      TAILSCALE_CLIENT_SECRET: sim-client-secret
+    volumes:
+      - ../../world:/sim/world:ro
+      - ../../verify:/sim/verify:ro
+      - .:/scenario:ro
+      - ../../../../../cluster/helm:/repo/cluster/helm:ro
+      - shared:/shared
+    networks:
+      sim:
+        ipv4_address: ${SIM_NET:-10.77.0}.2
+        aliases:
+          - handrail.monitoring.svc.cluster.local
+          - prometheus.monitoring.svc.cluster.local
+          - loki.monitoring.svc.cluster.local
+          - alertmanager.monitoring.svc.cluster.local
+          - ntfy.monitoring.svc.cluster.local
+          - gluetun.vpn.svc.cluster.local
+          - cluster-secrets.vault.svc.cluster.local
+          - vm.networking.svc.cluster.local
+          - kubernetes.default.svc
+          - postgres
+          - api.github.com
+          - api.tailscale.com
+      tailnet: {}
+    ports:
+      - 127.0.0.1:${SIM_PORT:-8443}:8443
+      - 127.0.0.1:${SIM_CONTROL_PORT:-8900}:8900
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://127.0.0.1:8900/healthz', timeout=3)"]
+      interval: 2s
+      timeout: 4s
+      retries: 60
+    mem_limit: 256m
+
+  # Reached as "postgres" through the world, which can cut it off
+  database:
+    image: ${POSTGRES_IMAGE:-mirror.gcr.io/library/postgres:17-alpine}
+    environment:
+      POSTGRES_PASSWORD: ${SIM_DB_PASSWORD:-only-for-the-simulation}
+    volumes:
+      - ../../stack/config/database.sh:/docker-entrypoint-initdb.d/handrail.sh:ro
+      - ../../../../../cluster/postgres:/repo/cluster/postgres:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [sim]
+    healthcheck:
+      # Over the network, where it only listens once it has set itself up
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1]
+      interval: 2s
+      retries: 60
+    mem_limit: 192m
+
+  # The image that goes to the cluster, with the settings of cluster/helm/handrail/templates/deployment.yaml
+  handrail:
+    image: ${SIM_APP_IMAGE:-handrail-sim-app}
+    build:
+      context: ../../../../..
+      dockerfile: cluster/handrail/Dockerfile
+      args:
+        RUBY_IMAGE: ${RUBY_IMAGE:-mirror.gcr.io/library/ruby:3.4.13-slim-trixie}
+    depends_on:
+      world: {condition: service_healthy}
+      database: {condition: service_healthy}
+    environment:
+      HANDRAIL_CONFIG: /config/handrail.yml
+      TZ_NAME: America/Los_Angeles
+      NODE_NAME: worker1
+      HANDRAIL_PASSWORD: ${SIM_PASSWORD:-only-for-the-simulation}
+      SECRET_KEY_BASE: ${SIM_SECRET_KEY_BASE:-only-for-the-simulation-only-for-the-simulation-only-for-the-simulation}
+      HANDRAIL_WEBHOOK_TOKEN: ${SIM_WEBHOOK_TOKEN:-only-for-the-simulation-webhook}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: handrail
+      DB_USER: handrail
+      DB_PASSWORD: ${SIM_DB_PASSWORD:-only-for-the-simulation}
+      TAILSCALE_CLIENT_ID: sim-client
+      TAILSCALE_CLIENT_SECRET: sim-client-secret
+      # What Kubernetes sets in every pod
+      KUBERNETES_SERVICE_HOST: kubernetes.default.svc
+      KUBERNETES_SERVICE_PORT: "443"
+      # Only here: the authority of the simulator, and its vault writer when a variant has one
+      SSL_CERT_FILE: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      HANDRAIL_VAULT_CA_FILE: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      HANDRAIL_VAULT_WRITER_URL: ${SIM_VAULT_WRITER_URL:-http://cluster-secrets.vault.svc.cluster.local:8088}
+    volumes:
+      - {type: volume, source: shared, target: /config, read_only: true, volume: {subpath: handrail/config}}
+      - {type: volume, source: shared, target: /ssh, read_only: true, volume: {subpath: handrail/ssh}}
+      - {type: volume, source: shared, target: /ssh-vm, read_only: true, volume: {subpath: handrail/ssh-vm}}
+      - {type: volume, source: shared, target: /var/run/secrets/kubernetes.io/serviceaccount, read_only: true, volume: {subpath: handrail/serviceaccount}}
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [sim]
+    healthcheck:
+      test: [CMD, ruby, -rnet/http, -e, "exit Net::HTTP.get_response(URI('http://127.0.0.1:3000/up')).code == '200'"]
+      interval: 3s
+      timeout: 10s
+      retries: 60
+    mem_limit: 512m
+
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE:-quay.io/prometheus/alertmanager:v0.35.1}
+    depends_on:
+      world: {condition: service_healthy}
+    command: [--config.file=/shared/alertmanager/alertmanager.yml, --storage.path=/tmp, --cluster.listen-address=]
+    volumes:
+      - shared:/shared:ro
+    networks: [sim]
+    mem_limit: 128m
+
+  # Loads the past from the world first. After Handrail, or HandrailDown would fire while it starts
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-quay.io/prometheus/prometheus:v3.17.0}
+    depends_on:
+      world: {condition: service_healthy}
+      handrail: {condition: service_healthy}
+      alertmanager: {condition: service_started}
+    entrypoint: [/bin/sh, /prometheus.sh]
+    volumes:
+      - ../../stack/config/prometheus.sh:/prometheus.sh:ro
+      - shared:/shared:ro
+    networks: [sim]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9090/-/ready"]
+      interval: 2s
+      retries: 90
+    mem_limit: 512m
+
+volumes:
+  shared: {}
+
+networks:
+  # The network of the real Pis, so that their addresses lead to simulated machines. "bin/sim verify" runs
+  # several stacks beside each other, and all but the first use a part of the pod network, 10.42.x. What has no fixed
+  # address gets one from the upper half
+  sim:
+    ipam:
+      config:
+        - {subnet: "${SIM_NET:-10.77.0}.0/24", gateway: "${SIM_NET:-10.77.0}.1", ip_range: "${SIM_NET:-10.77.0}.128/25"}
+  # The VM accepts Handrail only from Tailscale addresses
+  tailnet:
+    ipam:
+      config:
+        - {subnet: "${SIM_TAILNET:-100.64.77}.0/28"}

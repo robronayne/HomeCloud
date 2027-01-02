@@ -1,0 +1,58 @@
+#!/bin/bash
+# Sets the machine up as the Ansible roles do, with the lines that are in them, and runs sshd while the
+# simulator says that the machine is on
+set -euo pipefail
+name=$SIM_MACHINE
+echo "$name" > /sim/name
+if [[ $name == vm ]]; then role=/roles/vm; else role=/roles/pi; fi
+
+install -m 755 "$role/files/homecloud-handrail.sh" /usr/local/sbin/homecloud-handrail
+useradd --system --shell /bin/sh --create-home --password '*' handrail
+sed -n 's/^ *\(handrail ALL=.*\)$/\1/p' "$role/tasks/main.yaml" > /etc/sudoers.d/homecloud-handrail
+visudo -cqf /etc/sudoers.d/homecloud-handrail
+options=$(sed -n "s/^ *key_options: '\(.*\)'$/\1/p" "$role/tasks/main.yaml")
+[[ $options == restrict,from=*command=* ]] || { echo "No key_options in $role"; exit 1; }
+install -d -o handrail -m 700 ~handrail/.ssh
+echo "$options $(< /shared/machines/handrail.pub)" > ~handrail/.ssh/authorized_keys
+install -m 600 /shared/machines/host_key /etc/ssh/ssh_host_ed25519_key
+
+mkdir -p /etc/homecloud-backup/jobs /etc/homecloud-backup/restore-tests /etc/homecloud /etc/systemd/system
+printf 'AWS_ACCESS_KEY_ID=AKIASIMULATEDOLDKEY0\nAWS_SECRET_ACCESS_KEY=the-old-one\n' > /etc/homecloud-backup/aws
+port=22
+case $name in
+  master)
+    touch /etc/systemd/system/k3s.service /etc/homecloud-backup/jobs/{kubernetes,ssd}
+    mkdir -p /mnt/ssd /var/lib/rancher/k3s
+    touch /var/lib/rancher/k3s/.homecloud-ssd
+    ;;
+  worker*)
+    touch /etc/systemd/system/k3s-agent.service
+    mkdir -p /var/lib/rancher/k3s/storage/pvc-sim /var/lib/homecloud/patch
+    echo "the only copy of something" > /var/lib/rancher/k3s/storage/pvc-sim/data
+    cp -p /usr/local/bin/k3s /var/lib/homecloud/patch/k3s-before
+    ;;
+  vm)
+    port=2222
+    sed -n 's/^handrail_containers: \[\(.*\)\]$/\1/p' /roles/vm.yaml | tr -d ' ' | tr ',' '\n' > /etc/homecloud/handrail-containers
+    touch /etc/homecloud-backup/jobs/{actual,settings} /etc/homecloud-backup/restore-tests/immich
+    mkdir -p /opt/homecloud/stacks/{movies,photos,papra}
+    echo "WIREGUARD_PRIVATE_KEY=the-old-one" > /opt/homecloud/stacks/movies/.env
+    for stack in photos papra; do printf 'AWS_ACCESS_KEY_ID=old\nAWS_SECRET_ACCESS_KEY=old\n' > "/opt/homecloud/stacks/$stack/.env"; done
+    ;;
+esac
+
+# Only a fingerprint of each secret it holds, so that the verifier can see that a new one arrived
+held() { sed -n "s/^$1=//p" "$2" 2> /dev/null | tr -d '\n' | sha256sum | cut -c1-64; }
+sshd=
+while true; do
+  state=$(/usr/bin/curl -s -m 3 "http://world:8900/machine/$name/state?aws=$(held AWS_SECRET_ACCESS_KEY /etc/homecloud-backup/aws)&vpn=$(held WIREGUARD_PRIVATE_KEY /opt/homecloud/stacks/movies/.env)&photos=$(held AWS_SECRET_ACCESS_KEY /opt/homecloud/stacks/photos/.env)" || echo unknown)
+  if [[ $state == on && -z $sshd ]]; then
+    /usr/sbin/sshd -D -e -p "$port" -o PasswordAuthentication=no -o UseDNS=no &
+    sshd=$!
+  elif [[ $state == off && -n $sshd ]]; then
+    pkill -KILL sshd 2> /dev/null || kill -KILL "$sshd" 2> /dev/null || true
+    wait "$sshd" 2> /dev/null || true
+    sshd=
+  fi
+  sleep 1
+done

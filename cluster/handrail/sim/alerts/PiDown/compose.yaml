@@ -1,0 +1,9 @@
+# Start it with bin/sim up PiDown. See ../../README.md
+name: ${SIM_PROJECT:-handrail-sim}
+include:
+  - project_directory: .
+    path:
+      - ../../stack/core.yaml
+      - ../../stack/loki.yaml
+      - ../../stack/machines/master.yaml
+      - ../../stack/machines/worker2.yaml

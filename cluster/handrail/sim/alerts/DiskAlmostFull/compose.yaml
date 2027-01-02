@@ -1,0 +1,8 @@
+# Start it with bin/sim up DiskAlmostFull. See ../../README.md
+name: ${SIM_PROJECT:-handrail-sim}
+include:
+  - project_directory: .
+    path:
+      - ../../stack/core.yaml
+      - ../../stack/machines/worker2.yaml
+      - ../../stack/machines/vm.yaml

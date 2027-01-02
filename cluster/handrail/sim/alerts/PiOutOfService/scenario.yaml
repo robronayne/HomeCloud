@@ -1,0 +1,67 @@
+alert: PiOutOfService
+family: pi_paused
+title: "Node {node} is cordoned"
+variants:
+  manual_cordon:
+    summary: Someone cordoned worker2 by hand and forgot
+    faults:
+      - node_cordoned: {node: worker2, since: 40m}
+    expect:
+      labels: {node: worker2, severity: warning}
+      checks: {ready: ok, open: waiting, patching: info, pods: ok, health: {state: info, says: /load average/}}
+      likely: open
+      finding: /worker2 is Ready but cordoned/
+      map:
+        - {name: Scheduling, state: waiting, status: Cordoned}
+        - {name: Ready condition, state: ok}
+        - {name: Assigned pods, state: ok}
+      remedy: {check: open, action: uncordon, with: {node: worker2}}
+    fix:
+      command: /kubectl uncordon worker2/
+      arrives: /"PATCH".*nodes.worker2/
+    after: {resolved: true}
+  patching_stopped_halfway:
+    summary: The monthly patching failed at worker2 and left it cordoned
+    faults:
+      - patching_run: {since: 3h, at_step: worker2, says: "Gave up after 15 minutes: apt did not finish on worker2"}
+      - node_cordoned: {node: worker2, since: 2h}
+    also: [PatchingStopped]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: ok, open: waiting, patching: {state: bad, says: "/worker2: FAILED/"}, pods: ok}
+      finding: /patch workflow failed/
+      remedy: {check: open, action: uncordon, with: {node: worker2}}
+    fix: {command: /kubectl uncordon worker2/}
+    after: {resolved: true}
+  kubernetes_broken:
+    summary: The node is cordoned, and Kubernetes on it broke
+    faults:
+      - node_cordoned: {node: worker2, since: 40m}
+      - kubelet_stopped: {node: worker2, since: 35m}
+    also: [KubernetesDown, SecurityServiceDown, CertificateNotRenewed]
+    expect:
+      labels: {node: worker2}
+      checks: {ready: bad, open: waiting, pods: bad}
+      likely: ready
+      finding: /does not report worker2 as Ready/
+      map:
+        - {name: Ready condition, state: bad}
+      remedy: {check: ready, action: restart_kubernetes, with: {node: worker2}}
+    fix:
+      command: /ssh worker2 restart-kubernetes/
+      arrives: '/systemctl restart k3s-agent/'
+    after:
+      resolved: false
+      why: it is still cordoned, and the next button is for that
+      checks: {ready: ok}
+      next: uncordon
+  patching_running:
+    summary: The patching is at worker2 right now
+    faults:
+      - patching_run: {since: 25m, phase: Running, at_step: worker2}
+      - node_cordoned: {node: worker2, since: 4m}
+    expect:
+      labels: {node: worker2}
+      checks: {patching: waiting}
+      finding: /patch workflow is running/
+      remedy: none
