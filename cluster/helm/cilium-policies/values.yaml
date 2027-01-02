@@ -9,10 +9,13 @@ metadata:
 # ==============================================================================
 # RULES
 # ==============================================================================
-# Who can connect to each service. Everything else is reported, or blocked if
-# policyAuditMode is false in ../cilium/values.yaml.
-#   labels  The pod to protect
+# Who can connect to each service, and what a risky one can connect to. Everything else is
+# reported, or blocked if policyAuditMode is false in ../cilium/values.yaml.
+#   labels  The pod that the rule is about
 #   from    What can connect to it, and to which ports. Without labels, the whole namespace.
+#           Without "from", everything can
+#   to      What it can connect to, in the same way. Besides a namespace, this can be an entity of
+#           Cilium, or a cidr with exceptions. Without "to", everything
 #
 # The Pis themselves can always connect, because Kubernetes checks if each pod is healthy.
 # Traefik can too, if the service has a page: homecloud-operator adds that rule for each
@@ -67,7 +70,32 @@ policies:
     labels:
       app.kubernetes.io/name: loki
     from:
+      # Sends the logs
       - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: fluent-bit
+        ports: [3100]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: grafana
+        ports: [3100]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: prometheus
+        ports: [3100]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: handrail
+        ports: [3100]
+      # Shows errors and traffic on the home page
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: glance
+        ports: [3100]
+      # Checks that Loki is up
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: uptime-kuma
         ports: [3100]
 
   - name: prometheus
@@ -103,10 +131,58 @@ policies:
     labels:
       app.kubernetes.io/component: alertmanager
     from:
+      # These two send the alerts
       - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: prometheus
+        ports: [9093]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: loki
+        ports: [9093]
+      - namespace: monitoring
+        labels:
+          app.kubernetes.io/name: handrail
         ports: [9093]
       # Silences alerts during maintenance
       - namespace: homecloud
         labels:
           app.kubernetes.io/name: homecloud-operator
         ports: [9093]
+
+  # Reads pages from the internet, so it is a likely way in
+  - name: web-scraper
+    namespace: argo
+    labels:
+      app.kubernetes.io/name: web-scraper
+    to:
+      - namespace: kube-system
+        labels:
+          k8s-app: kube-dns
+        ports: [53]
+        protocols: [UDP, TCP]
+      # Saves its logs
+      - namespace: storage
+        labels:
+          app.kubernetes.io/name: garage
+        ports: [3900]
+      # The only way to the internet
+      - namespace: vpn
+        labels:
+          app.kubernetes.io/name: gluetun
+        ports: [8888]
+      # PostgreSQL, where the data goes
+      - cidr: 10.77.0.20/32
+        ports: [5432]
+      # Argo's part of the pod reports the result to Kubernetes
+      - entity: kube-apiserver
+        ports: [6443]
+
+  # Its proxy would otherwise pass the scrapers on to pods on the same Pi
+  - name: gluetun
+    namespace: vpn
+    labels:
+      app.kubernetes.io/name: gluetun
+    to:
+      - cidr: 0.0.0.0/0
+        except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]

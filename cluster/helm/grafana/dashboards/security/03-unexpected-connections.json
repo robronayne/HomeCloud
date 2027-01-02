@@ -3,7 +3,7 @@
     "type": "prometheus",
     "uid": "prometheus"
   },
-  "description": "Connections to a sensitive service that no rule in the cilium-policies chart allows. They are only blocked if policyAuditMode is false.",
+  "description": "Connections to a sensitive service, or from a scraper, that no rule in the cilium-policies chart allows. They are only blocked if policyAuditMode is false.",
   "fieldConfig": {
     "defaults": {
       "color": {

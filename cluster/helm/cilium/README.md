@@ -18,8 +18,17 @@ It runs on top of the network that comes with k3s and does not replace it. Pods 
 | Vaultwarden | Traefik, Cluster Secrets |
 | Garage | Traefik, Loki, Prometheus, the scrapers, and the Vaultwarden backup |
 | Portainer | Traefik |
-| Loki, Prometheus | Traefik, and the `monitoring` namespace |
-| Alertmanager | The `monitoring` namespace |
+| Loki | Traefik, Fluent Bit, Grafana, Prometheus, Handrail, Glance, and Uptime Kuma |
+| Prometheus | Traefik, the `monitoring` namespace, and the patching |
+| Alertmanager | Prometheus, Loki, Handrail, and HomeCloud Operator |
+| Handrail | Traefik, Prometheus, and Alertmanager |
+
+Two more rules are about what a pod can reach, because it handles content from the internet:
+
+| Service | What it can connect to |
+|---|---|
+| The scrapers | DNS, Garage, Gluetun, PostgreSQL, and the Kubernetes API, where Argo reports the result. Not Traefik, so none of the web pages |
+| Gluetun | The internet. Its proxy would otherwise pass the scrapers on to pods on its own Pi |
 
 **They only report for now.** The Network - Security dashboard in Grafana lists every connection that no rule allows, but nothing is blocked.
 
@@ -33,7 +42,7 @@ The [VPN lockdown](../homecloud-operator/README.md#vpnegress) is separate. k3s e
 
    ```bash
    kubectl rollout restart -n kube-system deploy/traefik deploy/coredns
-   for n in vault storage portainer monitoring; do kubectl rollout restart -n $n deploy; done
+   for n in vault storage portainer monitoring vpn; do kubectl rollout restart -n $n deploy; done
    kubectl get ciliumendpoints -A   # Every pod in these namespaces should be listed
    ```
 

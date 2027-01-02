@@ -1,8 +1,8 @@
 apiVersion: v2
 name: cilium-policies
-description: The rules for which pods can reach the sensitive services
+description: The rules for which pods can reach the sensitive services, and what the scrapers can reach
 type: application
-version: 0.3.0
+version: 0.4.0
 keywords:
   - cilium
   - network-policy

@@ -91,9 +91,10 @@ cilium:
       enabled: false
     metrics:
       enabled:
-        - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+        # The scrapers belong to no Deployment, so they go by their app label
+        - drop:sourceContext=workload-name|app|reserved-identity;destinationContext=workload-name|app|reserved-identity
         - flow:sourceContext=namespace|reserved-identity;destinationContext=namespace|reserved-identity
-        - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+        - policy:sourceContext=workload-name|app|reserved-identity;destinationContext=workload-name|app|reserved-identity
 
   # ==============================================================================
   # RESOURCE MANAGEMENT
