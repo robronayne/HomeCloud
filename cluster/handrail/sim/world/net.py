@@ -203,6 +203,8 @@ def outside(world):
         if request.host == "api.tailscale.com":
             return tailscale(world, request)
         if request.host == "api.github.com":
+            if "github" in world.cut:
+                return web.Response(503, "GitHub does not answer")
             return github(world, request)
         return world.kube.app(request)
     return answer

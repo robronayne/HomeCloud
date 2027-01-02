@@ -176,9 +176,7 @@ class IncidentMap
     age = optional("Backup age", :scheduler, :recent, bad: "Overdue")
     case @response.job
     when "vault"
-      link(area("Kubernetes", pair(area("Vault namespace", node("Vaultwarden job", :vault, :log)),
-                                   area("VPN namespace", node("Gluetun", :vpn, :vpn)))),
-           area("S3 backup", result, last, age))
+      link(area("Vault namespace", node("Vaultwarden job", :vault, :log)), area("S3 backup", result, last, age))
     when %r{\Amaster/}
       link(area("Node master", pair(result, node("Journal", :server, :log))), area("S3 backup", last, age))
     else
