@@ -189,7 +189,7 @@ If a drive of this simulation failed in the last 7 days, Handrail blames the dis
          line=("Hours since the last answer", " h", '(time() - homecloud_vpn_egress_answered_timestamp_seconds{namespace="apps"}) / 3600'), facts=[]),
     dict(id="vpn", group="Security and keys", title="ProtonVPN does not accept the key", alert=("CredentialNotWorking", {"name": "protonvpn"}),
          what="The VPN server stops answering, and the operator checks the key again. To the cluster that looks the same as a rejected key.",
-         expect="Handrail should suggest a new key, with instructions. Other alerts can follow, because updates and uploads go through the VPN.",
+         expect="Handrail should suggest a new key, with instructions. The scrapers have no internet meanwhile.",
          start=[("internet", "vpn off"), ("control", CREDENTIAL + "--subresource=status --type=merge -p '{\"status\":{\"verified\":\"Pending\"}}'")],
          fix=("Let the VPN server answer again", [("internet", "vpn on"), ("control", CREDENTIAL + "--subresource=status --type=merge -p '{\"status\":{\"verified\":\"Pending\"}}'")]),
          undo=[("internet", "vpn on"), ("control", CREDENTIAL + "--subresource=status --type=merge -p '{\"status\":{\"verified\":\"Pending\"}}'")],

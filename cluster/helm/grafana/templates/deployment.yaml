@@ -91,10 +91,6 @@ spec:
           value: {{ .Values.publicUrl | quote }}
         - name: GF_PATHS_PROVISIONING
           value: "/etc/grafana/provisioning"
-        envFrom:
-          # HTTP_PROXY and the like, created by the VpnEgress of this namespace
-          - configMapRef:
-              name: vpn-proxy
         ports:
         - containerPort: {{ .Values.service.targetPort }}
           name: http

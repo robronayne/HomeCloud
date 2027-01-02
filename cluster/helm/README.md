@@ -19,7 +19,7 @@ This directory contains Helm charts for deploying services to the Raspberry Pi k
 - **[Handrail Chart](./handrail/README.md)** - Explains alerts on your phone, with checks and buttons
 - **[Argo Workflows Chart](./argo-workflows/README.md)** - Workflow orchestration and scheduling
 - **[Garage Chart](./garage/README.md)** - Object storage
-- **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for outbound traffic
+- **[Gluetun Chart](./gluetun/README.md)** - ProtonVPN gateway for what visits websites
 - **[Vaultwarden Chart](./vaultwarden/README.md)** - Password manager
 - **[Cluster Secrets Chart](./cluster-secrets/README.md)** - Copies secrets from Vaultwarden into Kubernetes
 - **[Pi-hole Chart](./pihole/README.md)** - Blocks ads for devices on the home network
@@ -240,7 +240,7 @@ kubectl get crds | grep argoproj.io
 
 #### 2. Deploy the HomeCloud Operator
 
-The other charts use the kinds it adds, so it comes first. It also keeps their namespaces off the internet until the VPN is up:
+The other charts use the kinds it adds, so it comes first. It also decides which pods reach the internet directly, and which only through the VPN:
 
 ```bash
 kubectl apply -f ../../flux/releases/namespaces.yaml
@@ -294,7 +294,7 @@ Cap the size of Loki's bucket too, as shown in the [Loki README](./loki/README.m
 
 #### 6. Deploy Gluetun
 
-Argo jobs and Grafana reach the internet only through this proxy. It needs a ProtonVPN key, so follow the [Gluetun README](./gluetun/README.md).
+The scrapers reach the internet only through this proxy. It needs a ProtonVPN key, so follow the [Gluetun README](./gluetun/README.md).
 
 #### 7. Deploy Networking
 

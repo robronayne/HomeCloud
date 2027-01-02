@@ -26,7 +26,7 @@ secrets:
       verify:
         exec: https_proxy=http://127.0.0.1:8888 wget -qO- https://ipinfo.io/ip
         mustNotEqual: homeAddress
-      help: "Without it the scrapers stop, and so do these alerts. New key: https://account.proton.me/u/0/vpn/WireGuard"
+      help: "Without it the scrapers stop. New key: https://account.proton.me/u/0/vpn/WireGuard"
       runbook: cluster/helm/gluetun/vpn-keys.md#cluster
 
   - name: grafana-admin

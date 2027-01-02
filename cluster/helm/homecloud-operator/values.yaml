@@ -19,9 +19,9 @@ image:
 # ==============================================================================
 # VPN LOCKDOWN
 # ==============================================================================
-# Pods in these namespaces reach the internet only through Gluetun. The list is here and not in
-# the gluetun chart so that the lockdown is in place before anything else is deployed. The
-# namespaces must already exist.
+# Pods in these namespaces reach the internet only through Gluetun, except for those under
+# directInternet below. The list is here and not in the gluetun chart so that the lockdown is in
+# place before anything else is deployed. The namespaces must already exist.
 vpnEgress:
   namespaces:
     - apps
@@ -37,6 +37,29 @@ vpnEgress:
   test:
     every: 6h
     pods: 6
+
+# ==============================================================================
+# INTERNET WITHOUT THE VPN
+# ==============================================================================
+# The only pods in the namespaces above that reach the internet directly, over HTTPS. They talk to
+# a few known services, which may see the address of the house. Leave out what visits websites: the
+# scrapers, and the website icons of Vaultwarden. The rest has no use for the internet.
+directInternet:
+  ports: [443]
+  # The networks at home, the tailnet, and the like. The cluster and the Pis are allowed above
+  except:
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 169.254.0.0/16
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+  pods:
+    - {namespace: monitoring, name: ntfy}            # ntfy.sh, which wakes your phone
+    - {namespace: monitoring, name: handrail}        # GitHub and Tailscale
+    - {namespace: monitoring, name: grafana}         # Looks for updates and plugins
+    - {namespace: portainer, name: portainer}        # Looks for updates and templates
+    - {namespace: vault, name: cluster-secrets}      # Downloads the Bitwarden CLI from GitHub
+    - {namespace: vault, name: vaultwarden-backup}   # AWS
 
 # ==============================================================================
 # PERMISSIONS

@@ -4,7 +4,7 @@ For the alert **The ProtonVPN key is about to expire**. It takes about 5 minutes
 
 | Alert | What stops when it expires | Go to |
 |---|---|---|
-| ProtonVPN key of the cluster | The scrapers and phone alerts | [Cluster](#cluster) |
+| ProtonVPN key of the cluster | The scrapers, and new website icons in Vaultwarden | [Cluster](#cluster) |
 | ProtonVPN key of the VM | Downloads and searches | [VM](#vm) |
 
 The two keys are separate. Replace only the one in the alert.

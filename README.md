@@ -178,7 +178,7 @@ Tap the alert on your phone. It opens in [Handrail](cluster/handrail/README.md),
 | [Replacing a microSD card or the SSD](cluster/boot/replace-card.md) | It is broken, or about to be |
 | [Monthly patching](cluster/helm/patching/monthly-patching.md) | It stopped halfway, or you want to do it now |
 | [Replacing the AWS keys](backups/aws-keys.md) | One leaked. They never expire, so there is no reminder |
-| [Replacing a ProtonVPN key](cluster/helm/gluetun/vpn-keys.md) | Yearly. Scrapers and phone alerts, or downloads, stop without it |
+| [Replacing a ProtonVPN key](cluster/helm/gluetun/vpn-keys.md) | Yearly. The scrapers, or downloads, stop without it |
 | [Kubernetes certificates](cluster/ansible/kubernetes-certificates.md) | Yearly. `kubectl` stops working on your Mac without it |
 | [Tailscale sign-ins and keys](tailscale/sign-ins-and-keys.md) | Every 180 days, for a device that expires |
 | [What nothing updates](cluster/flux/manual-updates.md) | Every 3 months |

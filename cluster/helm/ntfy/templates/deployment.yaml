@@ -69,10 +69,6 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.config.loginSecretName }}
                   key: auth-tokens
-          envFrom:
-            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
-            - configMapRef:
-                name: vpn-proxy
           ports:
             - name: http
               containerPort: 8080

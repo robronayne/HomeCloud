@@ -1,0 +1,28 @@
+{{- /* Adds to the lockdown of the namespace, since a pod may do what any of its policies allows */}}
+{{- range .Values.directInternet.pods }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: direct-internet-{{ .name }}
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "homecloud-operator.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $.Values.directInternet.except | nindent 14 }}
+      ports:
+        {{- range $.Values.directInternet.ports }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+{{- end }}

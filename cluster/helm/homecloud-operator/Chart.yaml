@@ -2,7 +2,7 @@ apiVersion: v2
 name: homecloud-operator
 description: Keeps credentials, services, volumes, and the VPN lockdown the way their custom resources say
 type: application
-version: 0.2.0
+version: 0.3.0
 # The version of the image too. Raise it with every change in cluster/operator, or the change
 # is not built.
 appVersion: "0.2.0"

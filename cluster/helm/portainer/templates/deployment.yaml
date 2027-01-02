@@ -40,10 +40,6 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.config.agentSecretName }}
                   key: secret
-          envFrom:
-            # HTTP_PROXY and the like, created by the VpnEgress of this namespace
-            - configMapRef:
-                name: vpn-proxy
           ports:
             - name: http
               containerPort: 9000

@@ -48,7 +48,7 @@ Tapping a message opens [Handrail](../../handrail/README.md), which looks for th
 
 ## Installation
 
-Needs [networking](../networking/README.md) and [gluetun](../gluetun/README.md). Run these from `cluster/`:
+Needs [networking](../networking/README.md). Run these from `cluster/`:
 
 ```bash
 helm upgrade --install ntfy ./helm/ntfy -n monitoring
@@ -80,7 +80,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Title: Test" -d "It works" https://nt
 
 ## Privacy
 
-Apple only accepts pushes from the maker of the app, so ntfy.sh has to wake the phone. It gets a scrambled topic name and a message number, through the VPN. The message itself never leaves your network.
+Apple only accepts pushes from the maker of the app, so ntfy.sh has to wake the phone. It gets a scrambled topic name and a message number, and sees the address of your home. The message itself never leaves your network.
 
 ## Troubleshooting
 
@@ -92,6 +92,6 @@ kubectl logs -n monitoring deploy/alertmanager
 - **The notification only says "New message"**: the phone could not reach the cluster, for example because another VPN was on. Turn on Tailscale, open ntfy, and pull down on the list. The app does not check for missed messages by itself when you switch back to it
 - **Messages only appear when you open the app**: the default server does not match exactly. Fix it, then remove the subscription and add it again
 - **No banner, but the message is there when you pull down**: the push did not reach the phone. Check that notifications are allowed for ntfy, restart the phone, and add the subscription again
-- **`Unable to publish poll request`** in the log: ntfy.sh could not be reached. Check the [gluetun](../gluetun/README.md) pod
+- **`Unable to publish poll request`** in the log: ntfy.sh could not be reached. Check the internet connection of the house, and that ntfy is under `directInternet` in the [operator's values](../homecloud-operator/values.yaml)
 
 Messages are kept for 3 days, and are lost if the pod restarts.
