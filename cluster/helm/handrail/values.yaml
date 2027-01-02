@@ -144,7 +144,7 @@ homeService:
   home:
     order: 175
     icon: handrail
-    about: What to do when something breaks
+    about: Incident response for HomeCloud
 
 # ==============================================================================
 # RESOURCE MANAGEMENT
