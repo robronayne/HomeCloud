@@ -37,19 +37,19 @@ tests:
       - eval_time: 5m
         alertname: DiskReadOnly
         exp_alerts:
-          - exp_labels: {severity: critical, node: worker2, instance: "worker2:9100", mountpoint: /}
+          - exp_labels: {severity: critical, priority: P1, node: worker2, instance: "worker2:9100", mountpoint: /}
             exp_annotations:
-              title: worker2 can no longer write to /
-              message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before you have read: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-              resolved: worker2 can write to / again
+              title: "worker2: / is read-only"
+              message: "The disk had an error, so Linux stopped writing to it. Do not restart the Pi before its data is copied."
+              resolved: "worker2: / is writable again"
       - eval_time: 5m
         alertname: DiskTestFailed
         exp_alerts:
-          - exp_labels: {severity: critical, node: worker3, instance: "worker3:9100", mount: /}
+          - exp_labels: {severity: critical, priority: P1, node: worker3, instance: "worker3:9100", mount: /}
             exp_annotations:
-              title: / on worker3 is failing
-              message: "A test file could not be written, or came back different. Replace this disk soon. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-              resolved: / on worker3 passes its test again
+              title: "worker3: / failed its write test"
+              message: "A test file could not be written, or came back different. Replace this disk soon."
+              resolved: "worker3: / passes its write test again"
 
   - name: errors, damage, and a drive that is gone
     interval: 1m
@@ -64,16 +64,16 @@ tests:
       - eval_time: 5m
         alertname: DiskErrors
         exp_alerts:
-          - exp_labels: {severity: warning, node: master, instance: "master:9100", mount: /, what: errors in the file system on /}
+          - exp_labels: {severity: warning, priority: P2, node: master, instance: "master:9100", mount: /, what: errors in the file system on /}
             exp_annotations:
-              title: master has errors in the file system on /
-              message: "3 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-              resolved: The disk of master has no errors any more
-          - exp_labels: {severity: warning, node: master, instance: "master:9100", disk: mmcblk0, what: spots on mmcblk0 that cannot be read}
+              title: "master: errors in the file system on /"
+              message: "3 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it."
+              resolved: "master: no more disk errors"
+          - exp_labels: {severity: warning, priority: P2, node: master, instance: "master:9100", disk: mmcblk0, what: spots on mmcblk0 that cannot be read}
             exp_annotations:
-              title: master has spots on mmcblk0 that cannot be read
-              message: "7 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it. Steps: https://github.com/robronayne/HomeCloud/blob/main/cluster/ansible/roles/disk_health/README.md"
-              resolved: The disk of master has no errors any more
+              title: "master: spots on mmcblk0 that cannot be read"
+              message: "7 counted. The cause can be a loose cable, weak power or a worn disk, so look closer before you replace it."
+              resolved: "master: no more disk errors"
     promql_expr_test:
       - expr: count by (alertname, node) (ALERTS{alertstate="firing"})
         eval_time: 5m
@@ -128,24 +128,24 @@ tests:
       - eval_time: 2d
         alertname: BackupFailed
         exp_alerts:
-          - exp_labels: {severity: warning, job: raspberry-pi-nodes, instance: "master:9100", backup: Kubernetes database backup}
+          - exp_labels: {severity: warning, priority: P3, job: raspberry-pi-nodes, instance: "master:9100", backup: Kubernetes database backup}
             exp_annotations:
-              title: Kubernetes database backup failed
+              title: "Kubernetes database backup: failed"
               message: "It tries again tonight. To see why, run on the Pi master:9100: journalctl -u 'homecloud-backup@*'"
-              resolved: Kubernetes database backup works again
+              resolved: "Kubernetes database backup: works again"
       - eval_time: 2d
         alertname: BackupLate
         exp_alerts:
-          - exp_labels: {severity: warning, service: SSD, job: raspberry-pi-nodes}
+          - exp_labels: {severity: warning, priority: P2, service: SSD, job: raspberry-pi-nodes}
             exp_annotations:
-              title: SSD is not being backed up
+              title: "SSD: backup is late"
               message: "The last full backup was 2d 0h 0m 0s ago. Run on the Pi: systemctl list-timers 'homecloud-backup@*'"
-              resolved: SSD is backed up again
-          - exp_labels: {severity: warning, service: Actual, job: vm}
+              resolved: "SSD: backed up again"
+          - exp_labels: {severity: warning, priority: P2, service: Actual, job: vm}
             exp_annotations:
-              title: Actual is not being backed up
+              title: "Actual: backup is late"
               message: The last full backup was 2d 0h 0m 0s ago. Check that the PC and the VM are on.
-              resolved: Actual is backed up again
+              resolved: "Actual: backed up again"
     promql_expr_test:
       - expr: count by (alertname) (ALERTS{alertstate="firing", alertname=~"Restore.*"})
         eval_time: 2d
@@ -191,11 +191,11 @@ tests:
       - eval_time: 100m
         alertname: HandrailNoDatabase
         exp_alerts:
-          - exp_labels: {severity: warning, job: handrail}
+          - exp_labels: {severity: warning, priority: P3, job: handrail}
             exp_annotations:
-              title: Handrail cannot reach its database
+              title: "Handrail: no database"
               message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
-              resolved: Handrail reaches its database again
+              resolved: "Handrail: database is back"
       - {eval_time: 200m, alertname: HandrailDown, exp_alerts: []}
 
   - name: Handrail has no database because the postgres Pi is down, which is one alert and not two
@@ -210,11 +210,11 @@ tests:
       - eval_time: 110m
         alertname: HandrailNoDatabase
         exp_alerts:
-          - exp_labels: {severity: warning, job: handrail}
+          - exp_labels: {severity: warning, priority: P3, job: handrail}
             exp_annotations:
-              title: Handrail cannot reach its database
+              title: "Handrail: no database"
               message: "Its checks and buttons work, but it does not remember what you do. Look at the postgres Pi, and at the item handrail-database in Vaultwarden."
-              resolved: Handrail reaches its database again
+              resolved: "Handrail: database is back"
 
   - name: Handrail is gone
     interval: 1m
@@ -224,8 +224,8 @@ tests:
       - eval_time: 80m
         alertname: HandrailDown
         exp_alerts:
-          - exp_labels: {severity: warning}
+          - exp_labels: {severity: warning, priority: P3}
             exp_annotations:
               title: Handrail is down
-              message: "The alerts still arrive, but without its checks and buttons. Run: kubectl describe pod -n monitoring -l app.kubernetes.io/name=handrail"
+              message: "It has not answered for 15 minutes. Alerts still arrive, but without its checks and buttons."
               resolved: Handrail is back

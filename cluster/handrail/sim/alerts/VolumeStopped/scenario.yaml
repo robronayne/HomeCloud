@@ -7,7 +7,7 @@ variants:
     faults:
       - volume_stopped: {namespace: apps, claim: filebrowser, since: 1h}
     expect:
-      labels: {claim: filebrowser, namespace: apps, severity: critical}
+      labels: {claim: filebrowser, namespace: apps, severity: warning}
       checks: {budget: bad, running: bad}
       likely: running
       finding: /stopped the workload for filebrowser/
