@@ -39,11 +39,33 @@ class AlertClosureTest < ActionDispatch::IntegrationTest
     assert_select "form[action$='/close']", 0
   end
 
+  test "without a button that can fix it, another one marks it as resolved" do
+    get "/alerts/abc123"
+    assert_select "form[action='/alerts/abc123/resolve'] button.button", "Mark as resolved"
+    assert_select "form[action='/alerts/abc123/resolve'] input[name=occurrence][value='#{@values[:occurrence]}']"
+    snoozed
+    get "/alerts/abc123"
+    assert_select "form[action$='/resolve']", 0
+  end
+
+  test "nothing is marked as resolved without the database, or once it changed" do
+    replace(Database, :up?) { false }
+    post "/alerts/abc123/resolve", params: @values
+    assert_equal "PostgreSQL is unavailable. Nothing was marked as resolved.", flash[:alert]
+    post "/alerts/abc123/resolve", params: { occurrence: 1.day.ago.iso8601(6) }
+    assert_equal "This incident has changed. Nothing was marked as resolved.", flash[:alert]
+    replace(Database, :up?) { true }
+    stub_request(:post, @api).to_timeout
+    post "/alerts/abc123/resolve", params: @values
+    assert_equal "Alertmanager could not confirm the change. Nothing was marked as resolved.", flash[:alert]
+  end
+
   test "its page offers no snooze while a button can fix it" do
     @results.merge!(services: result(:ok), open: result(:waiting))
     get "/alerts/abc123"
     assert_select ".remedy button"
     assert_select "button[aria-controls=snooze-abc123]", 0
+    assert_select "form[action$='/resolve']", 0
   end
 
   test "the X on a snoozed alert silences exactly this alert, past the next monthly patching" do

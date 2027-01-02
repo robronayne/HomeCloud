@@ -12,26 +12,31 @@ class AlertClosure
   @lock = Mutex.new
 
   class << self
-    def create(alert)
+    # With "resolved_by" it stays in the list under Resolved, and without it is in none
+    def create(alert, resolved_by: nil)
       now = Time.current
+      mark = { SeenAlert::MARK => resolved_by }.compact
       Alertmanager.silence(alert, duration: LASTS, comment: COMMENT)
       Database.try do
-        next if SeenAlert.where(fingerprint: alert.fingerprint, ends_at: nil).update_all(closed_at: now).positive?
+        open = SeenAlert.where(fingerprint: alert.fingerprint, ends_at: nil)
+        # Nobody said when an earlier one ended, but it was before this one started
+        open.where(starts_at: ...(alert.starts_at - 1)).update_all(ends_at: alert.starts_at, closed_at: now)
+        next if open.occurrence(alert).update_all(["closed_at = ?, annotations = annotations || ?::jsonb", now, mark.to_json]).positive?
 
         # Alertmanager could not tell Handrail about it before
         SeenAlert.create!(fingerprint: alert.fingerprint, name: alert.name, labels: alert.labels, starts_at: alert.starts_at, closed_at: now,
-                          annotations: { title: alert.title, message: alert.message })
+                          annotations: { title: alert.title, message: alert.message, **mark })
       end
     end
 
-    # One that is over. Says whether it was there
+    # One under Resolved. Says whether it was there
     def remove(fingerprint, starts_at)
-      Database.try(0) { SeenAlert.where(fingerprint:, starts_at:, closed_at: nil).where.not(ends_at: nil).update_all(closed_at: Time.current) }.positive?
+      Database.try(0) { take_off(SeenAlert.resolved.where(fingerprint:, starts_at:)) }.positive?
     end
 
-    # All that were over by then. Says how many, or nil without the database
+    # All that were under Resolved by then. Says how many, or nil without the database
     def remove_all(time)
-      Database.try { SeenAlert.where(closed_at: nil, ends_at: ..time).update_all(closed_at: Time.current) }
+      Database.try { take_off(SeenAlert.resolved.where("#{SeenAlert::OVER_AT} <= ?", time)) }
     end
 
     # The silences of what was closed: the ID of each, and the labels of its alert
@@ -65,6 +70,8 @@ class AlertClosure
     def reset! = @gone.clear
 
     private
+
+    def take_off(rows) = rows.update_all(["closed_at = COALESCE(closed_at, ?), annotations = annotations - ?", Time.current, SeenAlert::MARK])
 
     def restore(rows, silences, firing)
       rows.each do |row|

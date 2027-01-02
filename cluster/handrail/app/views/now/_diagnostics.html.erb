@@ -55,6 +55,11 @@
     <% elsif fixes.empty? %>
       <p class="quiet">No automated repair matches these results.<%= " Its notifications are snoozed." if @alert.silenced %></p>
       <% unless @alert.silenced || @last_action&.running? %>
+        <%= form_with url: alert_resolution_path(@alert.fingerprint) do |form| %>
+          <%= form.hidden_field :occurrence, value: @alert.starts_at.utc.iso8601(6), id: nil %>
+          <button type="submit" class="button">Mark as resolved</button>
+        <% end %>
+        <p class="quiet">Moves it to Resolved and repairs nothing. It stays silent until the alert ends, and a new one after that is sent as usual.</p>
         <button class="button plain" type="button" aria-haspopup="dialog" aria-controls="snooze-<%= @alert.fingerprint %>">Snooze</button>
         <%= render "now/snooze", item: @alert %>
       <% end %>

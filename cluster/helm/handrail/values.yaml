@@ -10,7 +10,8 @@ metadata:
 # ==============================================================================
 # IMAGE CONFIGURATION
 # ==============================================================================
-# Built by GitHub from ../../handrail. The tag is the appVersion in Chart.yaml
+# Built by GitHub from ../../handrail. The tag is the appVersion in Chart.yaml,
+# which GitHub raises with each release
 image:
   repository: robronayne/handrail
   tag: ""
@@ -143,7 +144,7 @@ homeService:
   home:
     order: 175
     icon: handrail
-    about: What to do when something breaks
+    about: Incident response for HomeCloud
 
 # ==============================================================================
 # RESOURCE MANAGEMENT

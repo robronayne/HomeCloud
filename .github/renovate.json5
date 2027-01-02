@@ -112,7 +112,7 @@
     {
       matchFileNames: ['cluster/handrail/**'],
       groupName: 'Handrail',
-      prBodyNotes: ['Raise `appVersion` in `cluster/helm/handrail/Chart.yaml`, or the Pis keep the old one.'],
+      prBodyNotes: ['Merging this builds and installs a new [version](../blob/main/cluster/handrail/README.md#versions) by itself.'],
     },
     {
       // Merging only changes the file. The next "terraform apply" uses it

@@ -1,22 +1,21 @@
 require_relative "../test_helper"
 
 class IncidentActivityTest < ActiveSupport::TestCase
-  test "sample one day of concurrency including snoozes and exclude closed alerts at the endpoint" do
+  test "each alert counts once, in the hour in which it was triggered" do
     now = Time.current
-    rows = [[now - 26.hours, now - 22.hours], [now - 2.hours, now - 1.hour]]
+    rows = [["a", now - 23.5.hours], ["b", now - 90.minutes], ["c", now - 70.minutes], ["c", now - 10.minutes]]
     replace(Database, :try) { rows }
-    values = IncidentActivity.series([alert("PiHot", starts_at: now - 90.minutes, state: "suppressed")], now:)
-    assert_equal 25, values.length
-    assert_equal [1, 1, 0], values.first(3)
-    assert_equal [2, 1, 1], values.last(3)
+    current = [alert("PiHot", fingerprint: "c", starts_at: now - 10.minutes), alert("PiDown", fingerprint: "d", starts_at: now - 1.minute),
+               alert("PiDown", fingerprint: "e", starts_at: now - 2.days)]
+    values = IncidentActivity.series(current, now:)
+    assert_equal 24, values.size
+    assert_equal [1, 0], values.first(2)
+    assert_equal [0, 2, 2], values.last(3)
+    assert_equal 5, values.sum
   end
 
-  test "incidents between two full hours count in the peak" do
-    now = Time.current
-    rows = [[now - 50.minutes, now - 40.minutes], [now - 45.minutes, now - 30.minutes], [now - 20.minutes, now - 10.minutes],
-            [now - 290.minutes, now - 280.minutes]]
-    replace(Database, :try) { rows }
-    values = IncidentActivity.series([], now:)
-    assert_equal [1, 0, 0, 0, 2, 0], values.last(6)
+  test "there is no chart without the database" do
+    replace(Database, :try) { nil }
+    assert_nil IncidentActivity.series([])
   end
 end

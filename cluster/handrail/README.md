@@ -15,7 +15,7 @@ your phone ──► Handrail ──┬─► Prometheus, Loki, Alertmanager    
 
 | Page | What it shows |
 |---|---|
-| **Incidents** | Search the inbox, inspect 24 hours of concurrent incidents and open an incident for diagnostics, topology, remedies and command evidence. |
+| **Incidents** | Search the inbox, see how many alerts were triggered in each of the last 24 hours, and open an incident for diagnostics, topology, remedies and command evidence. |
 | **History** | Inspect the latest commit and recent infrastructure changes. Expand an automation for its reported outcome and evidence. |
 | **Settings** | Change inbox order, activity chart, compact rows, short logs, snooze duration, appearance and time zone on this device. Dark is the default. |
 
@@ -23,16 +23,24 @@ your phone ──► Handrail ──┬─► Prometheus, Loki, Alertmanager    
 
 Use the crossed bell on an inbox row. The default scope matches that incident's labels. Choosing the entire alert type matches its Alertmanager alertname on every host, including new occurrences. Choose 30 minutes, 1 hour, 4 hours or 8 hours. The Snoozed filter shows active matching incidents. Use the bell there to resume a matching Handrail snooze before it expires.
 
-Alertmanager silences affect all matching receivers, including ntfy and the Handrail webhook. Monitoring continues. Previously delivered messages stay on the phone. Missing webhook events can leave gaps in the 24-hour chart, which combines stored incident lifetimes with current alerts. The local preview only changes its own browser session.
+Alertmanager silences affect all matching receivers, including ntfy and the Handrail webhook. Monitoring continues. Previously delivered messages stay on the phone. An alert that started and ended while snoozed is missing from the 24-hour chart, because nothing told Handrail about it. The local preview only changes its own browser session.
+
+### Marking an alert as resolved
+
+When no button can repair an alert, such as one about security, its page has another button: **Mark as resolved**. Use it once you have looked into it. The alert moves to Resolved and sends no more messages **until it is over**, as with [closing](#closing-an-alert). It repairs nothing.
+
+For a Falco alert, that also covers new matches of the same rule on the same Pi, until there was none for about 25 minutes.
 
 ### Closing an alert
 
-The **X** beside an alert under Snoozed or Resolved removes it from Handrail for good. An open alert has no X: snooze it first, on its row, or on its page when no button can fix it.
+The **X** beside an alert under Snoozed or Resolved removes it from both lists. An open alert has no X: snooze it first, or [mark it as resolved](#marking-an-alert-as-resolved).
+
+Only the lists forget it. The database keeps every alert, and Handrail is not allowed to delete any. So the activity chart, which counts each alert in the hour in which it was triggered, stays the same whatever you close.
 
 | What you close | What happens |
 |---|---|
 | A resolved alert | It disappears from the list |
-| **Close all**, under Resolved | The whole list disappears, also the ones that do not fit on the page. The history on the activity chart stays |
+| **Close all**, under Resolved | The whole list disappears, also the ones that do not fit on the page |
 | A snoozed alert that still fires | It disappears and sends no more messages **until it is over**. When the same problem comes back after that, you get a new alert |
 
 Closing fixes nothing. After a failed patching, for example, that Pi is not updated until the next one works. So an alert that still fires after 35 days comes back.
@@ -152,10 +160,31 @@ Steps that no button can do are Markdown files beside what they are about, such 
 
 1. Change the code
 2. Run the [tests](#testing)
-3. Raise `appVersion` and `version` in the chart's [`Chart.yaml`](../helm/handrail/Chart.yaml). That is the tag of the image, and one that exists is never replaced
-4. Merge to `main`. GitHub runs all tests again and builds the image, and Flux installs it. Flux may be faster than the build, and then tries again every 2 minutes
+3. Merge to `main` with a commit message that starts as [below](#versions). GitHub runs all tests again and releases the next version, and Flux installs it
+
+A change of the [chart](../helm/handrail) itself is live a few minutes after the merge, and the new image about 15 minutes later. So a chart must also work with the image before it.
 
 **A new button** also needs a permission in [`rbac.yaml`](../helm/handrail/templates/rbac.yaml), a rule in [`admission.yaml`](../helm/handrail/templates/admission.yaml) if that permission allows more than the button does, and a line in [`permissions.sh`](../helm/handrail/tests/permissions.sh). For a Pi or the VM, add it to the script and to [`inside.sh`](test/remote/inside.sh).
+
+### Versions
+
+You never write a version. After each merge that changes the app, [GitHub](../../.github/workflows/docker-build-handrail.yml) looks at the commits since the last release, and takes the highest that fits:
+
+| A commit starts with | Release | Example |
+|---|---|---|
+| `feat!:`, `fix!:` or another type with `!`, or its text has `BREAKING CHANGE:` | Major | 1.4.2 → 2.0.0 |
+| `feat:` | Minor | 1.4.2 → 1.5.0 |
+| Anything else, such as `fix:` | Patch | 1.4.2 → 1.4.3 |
+
+With or without a scope, such as `feat(handrail):`. Use a major one when something has to be done by hand, such as running Ansible before the merge. If you squash the commits of a pull request, its title is what counts.
+
+Each release is a tag such as `handrail-v1.5.0`, an image with that version, and an entry under [Releases](https://github.com/robronayne/HomeCloud/releases) with its commits. Last, GitHub writes the version into [`Chart.yaml`](../helm/handrail/Chart.yaml) on `main`, which makes Flux install it. Run `git pull` before your next change, because of that commit.
+
+Changes of only the tests, the simulation or this page release nothing. Every pull request says which version it becomes, under **Handrail Version Check**. To see it yourself: `cluster/handrail/bin/next-version`
+
+If a release fails, open it under **Actions** and choose **Re-run failed jobs**. It goes on with the same version.
+
+**To go back**, revert the change. That is a new release too.
 
 ## Why It Is Made Like This
 

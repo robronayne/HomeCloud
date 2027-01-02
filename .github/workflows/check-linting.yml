@@ -113,20 +113,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # To compare with main
+          fetch-depth: 0  # The commits and tags since the last release
 
-      - name: Check that a change has a new version
+      - name: Test how the version is chosen
+        run: cluster/handrail/test/next-version.sh
+
+      - name: Say which version this becomes
         run: |
-          if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- cluster/handrail \
-            ':!cluster/handrail/sim' ':!cluster/handrail/test' ':!cluster/handrail/bin/test' ':!cluster/handrail/README.md' ':!cluster/handrail/HandrailShowcase.*' ':!cluster/handrail/Dockerfile.dockerignore'; then
-            exit 0
-          fi
-          chart=cluster/helm/handrail/Chart.yaml
-          before=$(git show "origin/$GITHUB_BASE_REF:$chart" 2> /dev/null | grep '^appVersion:' || true)
-          if [ "$before" = "$(grep '^appVersion:' "$chart")" ]; then
-            echo "::error::Handrail changed. Raise the appVersion in $chart, or your phone keeps showing the old one."
-            exit 1
-          fi
+          version=$(cluster/handrail/bin/next-version)
+          echo "::notice title=Handrail::Merging this releases ${version:-no new version}"
 
   image-updates:
     name: Image Update Tests

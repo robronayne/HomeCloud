@@ -4,7 +4,8 @@
  * Description:
  *   Every alert that Alertmanager sent, also after it is over. The same alert at
  *   another time has the same fingerprint, and another starts_at. One with a
- *   closed_at was removed from the lists by hand. It may still be firing.
+ *   closed_at was removed from the lists by hand. It may still be firing. With
+ *   "resolved_by" in its annotations it was marked as resolved, and stays in that list.
  *
  * Modifications:
  *   Only by Handrail, when Alertmanager calls it.
