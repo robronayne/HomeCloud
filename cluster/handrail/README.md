@@ -47,6 +47,8 @@ Closing fixes nothing. After a failed patching, for example, that Pi is not upda
 
 Alertmanager forgets its silences when it restarts. Handrail puts them back within about a minute, so one more message can get through. It needs its database for that. The next occurrence is only recognized once the alert was away for 15 minutes, because a restart of Prometheus looks the same.
 
+An alert stays closed when only its severity or priority changes, such as after a deploy. So it also stays quiet if it becomes a P1.
+
 ### Credential rotation
 
 Credential checks can link to the provider and Vaultwarden for manual rotation. Automatic vault saves require HTTPS on the phone and a separately provisioned, item-restricted HTTPS writer configured through HANDRAIL_VAULT_WRITER_URL or the keys URL. HANDRAIL_VAULT_CA_FILE optionally names a trusted CA file. The existing Bitwarden CLI reader is privileged and must stay restricted to External Secrets. Verify that the affected service accepts a replacement before retiring the previous credential.

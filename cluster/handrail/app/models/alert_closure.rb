@@ -7,6 +7,8 @@ class AlertClosure
   LASTS = 35.days
   # A restart of Prometheus or a Pi makes alerts disappear for some minutes
   GRACE = 15.minutes
+  # How bad it is, and not which alert it is. Without these, a deploy that changes them does not bring back what was closed
+  RATINGS = %w[severity priority].freeze
 
   @gone = {}
   @lock = Mutex.new
@@ -16,7 +18,7 @@ class AlertClosure
     def create(alert, resolved_by: nil)
       now = Time.current
       mark = { SeenAlert::MARK => resolved_by }.compact
-      Alertmanager.silence(alert, duration: LASTS, comment: COMMENT)
+      Alertmanager.silence(alert, duration: LASTS, comment: COMMENT, labels: identity(alert.labels))
       Database.try do
         open = SeenAlert.where(fingerprint: alert.fingerprint, ends_at: nil)
         # Nobody said when an earlier one ended, but it was before this one started
@@ -58,8 +60,9 @@ class AlertClosure
         # Without its sign of life, a missing alert only means that Prometheus is away
         return unless firing.any? { |alert| Alertmanager::HIDDEN.include?(alert.dig("labels", "alertname")) }
 
-        restore(rows, silences, firing)
-        finish(rows, silences, firing.map { |alert| alert["labels"] })
+        labels = firing.map { |alert| alert["labels"] }
+        restore(rows, silences, labels)
+        finish(rows, silences, labels.map { |item| identity(item) })
       ensure
         @lock.unlock
       end
@@ -73,24 +76,42 @@ class AlertClosure
 
     def take_off(rows) = rows.update_all(["closed_at = COALESCE(closed_at, ?), annotations = annotations - ?", Time.current, SeenAlert::MARK])
 
-    def restore(rows, silences, firing)
-      rows.each do |row|
-        left = row.closed_at + LASTS - Time.current
-        next if left <= 0 || silences.value?(row.labels) || firing.none? { |alert| alert["labels"] == row.labels }
+    def identity(labels) = labels.except(*RATINGS)
 
-        Alertmanager.silence(row.to_alert, duration: left.seconds, comment: COMMENT)
+    def restore(rows, silences, firing)
+      # One silence is enough for an alert that is there twice, with the priority from before and the new one
+      rows.sort_by(&:closed_at).reverse.uniq { |row| identity(row.labels) }.each do |row|
+        same = firing.select { |labels| identity(labels) == identity(row.labels) }
+        next if same.empty?
+
+        left = row.closed_at + LASTS - Time.current
+        next if left <= 0
+
+        close_renamed(row)
+        # An older silence can still name the severity and priority from before
+        next if same.all? { |labels| silences.values.any? { |silence| silence <= labels } }
+
+        Alertmanager.silence(row.to_alert, duration: left.seconds, comment: COMMENT, labels: identity(row.labels))
+      end
+    end
+
+    # With another severity or priority, Alertmanager sends it as a new alert. Silenced, it would never be told that it is over
+    def close_renamed(row)
+      Database.try do
+        ids = SeenAlert.where(name: row.name, ends_at: nil, closed_at: nil).select { |other| identity(other.labels) == identity(row.labels) }.map(&:id)
+        SeenAlert.where(id: ids).update_all(closed_at: row.closed_at) if ids.any?
       end
     end
 
     def finish(rows, silences, firing)
-      closed = (rows.map(&:labels) + silences.values).uniq
+      closed = (rows.map(&:labels) + silences.values).map { |labels| identity(labels) }.uniq
       @gone.keep_if { |labels, _| closed.include?(labels) && firing.exclude?(labels) }
       (closed - firing).each do |labels|
         since = @gone[labels] ||= Time.current
         next if since > GRACE.ago
 
-        silences.each { |id, other| Alertmanager.end_silence(id) if other == labels }
-        Database.try { SeenAlert.where(id: rows.select { |row| row.labels == labels }.map(&:id)).update_all(ends_at: since) }
+        silences.each { |id, other| Alertmanager.end_silence(id) if identity(other) == labels }
+        Database.try { SeenAlert.where(id: rows.select { |row| identity(row.labels) == labels }.map(&:id)).update_all(ends_at: since) }
       end
     end
   end
