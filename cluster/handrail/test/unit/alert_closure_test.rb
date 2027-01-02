@@ -68,7 +68,7 @@ class AlertClosureTest < ActionDispatch::IntegrationTest
     assert_select "form[action$='/resolve']", 0
   end
 
-  test "the X on a snoozed alert silences exactly this alert, past the next monthly patching" do
+  test "the X on a snoozed alert silences this alert whatever its priority, past the next monthly patching" do
     snoozed
     get "/?filter=quiet"
     assert_select ".inbox-row form.dismiss button[aria-label^=Close]"
@@ -77,7 +77,7 @@ class AlertClosureTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/?filter=quiet"
     assert_requested(silence.with do |request|
       body = JSON.parse(request.body)
-      body["matchers"].size == @raw[:labels].size && (Time.iso8601(body["endsAt"]) - 35.days.from_now).abs < 5
+      body["matchers"].pluck("name") == %w[alertname] && (Time.iso8601(body["endsAt"]) - 35.days.from_now).abs < 5
     end)
   end
 
@@ -124,6 +124,14 @@ class AlertClosureTest < ActionDispatch::IntegrationTest
     assert_not_requested ended
     travel(AlertClosure::GRACE + 1.minute) { AlertClosure.sweep }
     assert_requested ended
+  end
+
+  test "its silence stays when only the priority changes" do
+    ended = stub_request(:delete, "#{url(:alertmanager)}/api/v2/silence/s2").to_return(status: 200)
+    silences_are(closure("s2"))
+    alerts_are([raw_alert("PatchingStopped", { severity: "critical", priority: "P1" }, fingerprint: "def456"), watchdog])
+    sweep_twice
+    assert_not_requested ended
   end
 
   test "the metrics do not need Alertmanager" do

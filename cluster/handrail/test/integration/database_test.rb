@@ -103,6 +103,42 @@ class DatabaseTest < ActionDispatch::IntegrationTest
     assert_requested silence, times: 2
   end
 
+  test "a closed alert stays closed when a deploy changes its priority, and no other alert is closed with it" do
+    before = raw_alert("PatchFailed", { node: "worker3" }, starts_at: 2.hours.ago)
+    after = raw_alert("PatchFailed", { node: "worker3", priority: "P2" }, fingerprint: "def456", starts_at: 1.minute.ago)
+    other = raw_alert("PatchFailed", { node: "worker1", priority: "P2" }, fingerprint: "aa", starts_at: 1.minute.ago)
+    watchdog = raw_alert("Watchdog", fingerprint: "dd")
+    api = "#{url(:alertmanager)}/api/v2/silences"
+    webhook(before)
+    alerts_are([before])
+    silence = stub_request(:post, api).to_return(json(silenceID: "s1"))
+    AlertClosure.create(Alertmanager.alerts.first)
+
+    webhook(after, other) # Alertmanager restarted, and forgot the silence
+    alerts_are([after, other, watchdog])
+    AlertClosure.sweep
+    matchers = { "alertname" => "PatchFailed", "node" => "worker3" }
+    assert_requested(silence.with { |request| JSON.parse(request.body)["matchers"].to_h { |row| row.values_at("name", "value") } == matchers }, times: 2)
+    assert SeenAlert.find_by(fingerprint: "def456").closed_at
+    assert_nil SeenAlert.find_by(fingerprint: "aa").closed_at
+
+    # One from an older version of Handrail, which named the severity, does not match a changed one
+    old = { id: "s1", createdBy: "handrail", comment: AlertClosure::COMMENT, status: { state: "active" } }
+    rows = ->(labels) { labels.map { |name, value| { name:, value:, isRegex: false, isEqual: true } } }
+    stub_request(:get, api).to_return(json([old.merge(matchers: rows.call(matchers.merge("severity" => "critical")))]))
+    AlertClosure.sweep
+    assert_requested silence, times: 3
+    stub_request(:get, api).to_return(json([old.merge(matchers: rows.call(matchers))]))
+    AlertClosure.sweep
+    assert_requested silence, times: 3
+
+    stub_request(:get, api).to_return(json([]))
+    alerts_are([other, watchdog])
+    AlertClosure.sweep
+    travel(AlertClosure::GRACE + 1.minute) { AlertClosure.sweep }
+    assert_equal ["aa"], SeenAlert.where(ends_at: nil).pluck(:fingerprint)
+  end
+
   test "an alert that is marked as resolved stays under Resolved, also while it still fires" do
     raw = raw_alert("SuspiciousActivity", { rule_name: "A rule" }, starts_at: 2.hours.ago)
     labels = raw[:labels].map { |name, value| { name:, value:, isRegex: false, isEqual: true } }
