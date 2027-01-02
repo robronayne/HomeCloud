@@ -314,7 +314,9 @@ class Verification:
     def itself(self):
         if not getattr(self, "command", None):
             return
-        kept = wait(10, lambda: rows("SELECT action, state FROM handrail.commands WHERE id = :id AND state <> 'running'", id=self.command))
+        # The alert can end while the Pi of the database still restarts. Then Handrail waits 15 s before it asks
+        # the database again, and saves the command when Prometheus reads its metrics next
+        kept = wait(45, lambda: rows("SELECT action, state FROM handrail.commands WHERE id = :id AND state <> 'running'", id=self.command))
         wanted = (self.variant.get("fix") or {}).get("ends", "done")
         self.say("itself", "PostgreSQL has the command", bool(kept) and kept[0][1] == wanted, wanted, kept)
         if kept:
